@@ -303,7 +303,7 @@ export function createEnvironment({ scene, state, textures }) {
           float frostVein = pow(abs(sin(angle * 12.0 + sin(r * 1.4) * 1.6)), 14.0) * smoothstep(2.2, 11.5, r) * 0.14;
           vec2 spCell = floor(vWorldXZ * 9.0);
           vec2 spLocal = fract(vWorldXZ * 9.0) - 0.5;
-          float spDot = smoothstep(0.32, 0.0, length(spLocal));
+          float spDot = 1.0 - smoothstep(0.0, 0.32, length(spLocal));
           float microSparkle = pow(hash(spCell), 18.0) * spDot * (0.35 + 0.65 * sin(uTime * 3.0 + r * 4.0)) * 0.42;
 
           float centerPool = exp(-r * r * 0.058) * (0.30 + uAudioPulse * 0.14);

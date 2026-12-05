@@ -48,6 +48,7 @@ export function setupInteraction({
   let lastPointerX = 0;
   let lastPointerY = 0;
   let lastWakeMoveMs = 0;
+  let introCanceledOnDown = false;
 
   function updateNDC(clientX, clientY) {
     pointerNDC.x = (clientX / window.innerWidth) * 2 - 1;
@@ -157,6 +158,7 @@ export function setupInteraction({
 
     // First tap/drag during Earth orbital intro gracefully reveals the sanctuary without accidentally grabbing hidden objects!
     if (state.introActive) {
+      introCanceledOnDown = true;
       if (cancelIntroIfActive) cancelIntroIfActive();
       updateNDC(e.clientX, e.clientY);
       state.lastDragX = e.clientX;
@@ -166,6 +168,7 @@ export function setupInteraction({
       container.classList.add('dragging');
       return;
     }
+    introCanceledOnDown = false;
 
     updateNDC(e.clientX, e.clientY);
     state.lastDragX = e.clientX;
@@ -298,7 +301,9 @@ export function setupInteraction({
 
     if (state.isDraggingScene) {
       state.isDraggingScene = false;
-      if (state.movedDist < 6 && worldPivot.visible) {
+      const wasIntroSkip = introCanceledOnDown;
+      introCanceledOnDown = false;
+      if (!wasIntroSkip && state.movedDist < 6 && worldPivot.visible) {
         updateNDC(e.clientX, e.clientY);
         raycaster.setFromCamera(pointerNDC, camera);
 

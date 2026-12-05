@@ -475,7 +475,7 @@ export function createTreeArchitecture({ scene, worldPivot, treeGroup, mirrorGro
           vec3 darkCol = vCol * (1.08 + core * 0.45 + starShape * 0.60);
           float darkAlpha = clamp(intensity * vTwinkle, 0.0, 0.94);
 
-          float softTuft = smoothstep(1.0, 0.18, d);
+          float softTuft = 1.0 - smoothstep(0.18, 1.0, d);
           vec3 richCol = pow(max(vCol, vec3(0.01)), vec3(1.38)) * (0.86 + softTuft * 0.18);
           vec3 lightCol = mix(richCol, vCol * 0.94, vStarMask * 0.50);
           float lightAlpha = clamp((softTuft * 0.78 + starShape * 0.55) * ${isReflection ? '0.20' : '0.92'}, 0.0, 0.95);

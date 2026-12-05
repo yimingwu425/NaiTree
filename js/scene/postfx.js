@@ -89,6 +89,7 @@ export function createPostFX(renderer) {
       tBloomTight: { value: null },
       tBloomWide: { value: null },
       uBloomStrength: { value: 0.28 },
+      uBloomEnabled: { value: 1.0 },
       uAnamorphic: { value: 0.11 },
       uLightMode: { value: 0.0 },
       uTimeWarp: { value: 0.0 },
@@ -101,6 +102,7 @@ export function createPostFX(renderer) {
       uniform sampler2D tBloomTight;
       uniform sampler2D tBloomWide;
       uniform float uBloomStrength;
+      uniform float uBloomEnabled;
       uniform float uAnamorphic;
       uniform float uLightMode;
       uniform float uTimeWarp;
@@ -136,27 +138,30 @@ export function createPostFX(renderer) {
             texture2D(tScene, vUv).g,
             texture2D(tScene, uvB).b
           );
-          vec3 radialTrail = (
-            texture2D(tBloomWide, clamp(vUv - centered * 0.035 * warpEffect, 0.0, 1.0)).rgb +
-            texture2D(tBloomWide, clamp(vUv - centered * 0.075 * warpEffect, 0.0, 1.0)).rgb * 0.65
-          ) * (0.32 * warpEffect);
-          baseSrgb += radialTrail;
+          if (uBloomEnabled > 0.5) {
+            vec3 radialTrail = (
+              texture2D(tBloomWide, clamp(vUv - centered * 0.035 * warpEffect, 0.0, 1.0)).rgb +
+              texture2D(tBloomWide, clamp(vUv - centered * 0.075 * warpEffect, 0.0, 1.0)).rgb * 0.65
+            ) * (0.32 * warpEffect);
+            baseSrgb += radialTrail;
+          }
         } else {
           baseSrgb = texture2D(tScene, vUv).rgb;
         }
 
-        vec3 bTight = texture2D(tBloomTight, vUv).rgb;
-        vec3 bWide = texture2D(tBloomWide, vUv).rgb;
-
-        vec3 streak = (
-          texture2D(tBloomWide, vUv + vec2(0.016, 0.0)).rgb +
-          texture2D(tBloomWide, vUv - vec2(0.016, 0.0)).rgb +
-          texture2D(tBloomWide, vUv + vec2(0.038, 0.0)).rgb * 0.45 +
-          texture2D(tBloomWide, vUv - vec2(0.038, 0.0)).rgb * 0.45
-        ) * 0.30;
-
-        float effBloom = uBloomStrength + uTimeWarp * 0.24 + uDiveVeil * 0.36;
-        vec3 glow = bTight * (0.48 * effBloom) + bWide * (0.54 * effBloom) + streak * ((uAnamorphic + uTimeWarp * 0.09) * effBloom);
+        vec3 glow = vec3(0.0);
+        if (uBloomEnabled > 0.5) {
+          vec3 bTight = texture2D(tBloomTight, vUv).rgb;
+          vec3 bWide = texture2D(tBloomWide, vUv).rgb;
+          vec3 streak = (
+            texture2D(tBloomWide, vUv + vec2(0.016, 0.0)).rgb +
+            texture2D(tBloomWide, vUv - vec2(0.016, 0.0)).rgb +
+            texture2D(tBloomWide, vUv + vec2(0.038, 0.0)).rgb * 0.45 +
+            texture2D(tBloomWide, vUv - vec2(0.038, 0.0)).rgb * 0.45
+          ) * 0.30;
+          float effBloom = uBloomStrength + uTimeWarp * 0.24 + uDiveVeil * 0.36;
+          glow = bTight * (0.48 * effBloom) + bWide * (0.54 * effBloom) + streak * ((uAnamorphic + uTimeWarp * 0.09) * effBloom);
+        }
 
         // Warm amber-violet nostalgic tint during Time Warp
         vec3 warpTint = vec3(1.04, 0.99, 1.07);
@@ -167,14 +172,14 @@ export function createPostFX(renderer) {
         vec3 lightCol = clamp(baseSrgb + glow * (0.14 + uTimeWarp * 0.14), 0.0, 1.0);
         vec3 col = mix(darkCol, lightCol, uLightMode);
 
-        // Dreamy layered twilight cloud mist during Earth -> Sanctuary descent (100% full-frame at plateau)
+        // Dreamy layered twilight cloud mist during Earth -> Sanctuary descent (strictly 100% opaque across all corners at plateau)
         if (uDiveVeil > 0.002) {
-          float veilRadial = smoothstep(1.05, 0.0, dist);
+          float veilRadial = 1.0 - smoothstep(0.0, 1.05, dist);
           float cloudWisp = sin(vUv.x * 9.0 + uTime * 0.7) * cos(vUv.y * 7.5 - uTime * 0.5) * 0.5 + 0.5;
           vec3 darkCloud = mix(vec3(0.08, 0.14, 0.28), vec3(0.64, 0.80, 0.98), clamp(veilRadial * 0.72 + cloudWisp * 0.18, 0.0, 1.0));
           vec3 lightCloud = mix(vec3(0.86, 0.91, 0.98), vec3(0.97, 0.98, 1.00), clamp(veilRadial * 0.75 + cloudWisp * 0.15, 0.0, 1.0));
           vec3 cloudMist = mix(darkCloud, lightCloud, uLightMode);
-          float veilAlpha = clamp(pow(uDiveVeil, 0.85) * (0.94 + veilRadial * 0.14), 0.0, 1.0);
+          float veilAlpha = clamp(pow(uDiveVeil, 0.85) * (1.0 + veilRadial * 0.14), 0.0, 1.0);
           col = mix(col, cloudMist, veilAlpha);
         }
 
@@ -239,6 +244,7 @@ export function createPostFX(renderer) {
     compositeMat.uniforms.tBloomTight.value = bloomHalfA.texture;
     compositeMat.uniforms.tBloomWide.value = bloomQtrA.texture;
     compositeMat.uniforms.uBloomStrength.value = enabled ? strength : 0.0;
+    compositeMat.uniforms.uBloomEnabled.value = enabled ? 1.0 : 0.0;
     compositeMat.uniforms.uLightMode.value = lightMode;
     compositeMat.uniforms.uTimeWarp.value = timeWarp;
     compositeMat.uniforms.uDiveVeil.value = diveVeil;

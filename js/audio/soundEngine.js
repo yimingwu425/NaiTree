@@ -216,11 +216,8 @@ export function createSoundEngine({ onAudioPulse } = {}) {
   initAutoAudio();
 
   function unlockAndEnable() {
+    if (!enabled) return;
     const ac = ensureCtx();
-    if (!enabled) {
-      enabled = true;
-      syncIcon();
-    }
     if (!ac) return;
     if (ac.state === 'running') {
       removeResumeListeners();

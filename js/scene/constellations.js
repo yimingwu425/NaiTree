@@ -4,7 +4,6 @@ import { clamp, lerp } from '../utils.js';
 /**
  * Time Machine 3D Starlight Harp Constellations +
  * Sky-style 3D Starlight Guide Beacon & Directional Light-Arrow +
- * Performance Recording & Shareable Replay Link Engine +
  * Floating Musical Notes, Lyric HUD & Dual-Layer Cursor Ribbon
  */
 export function createConstellationSystem({

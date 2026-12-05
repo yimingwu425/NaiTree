@@ -143,7 +143,7 @@ export function createEarthIntro({ scene, textures }) {
         vec3 twilightCol = vec3(0.95, 0.54, 0.36) * twilight * 0.24;
 
         // Twinkling golden night-side city lights along coasts & continents
-        float nightMask = smoothstep(0.10, -0.24, ndl);
+        float nightMask = 1.0 - smoothstep(-0.24, 0.10, ndl);
         float cityNoise = noise3(vLocalPos * 25.0) * noise3(vLocalPos * 52.0 + vec3(2.1));
         float cities = smoothstep(0.40, 0.68, cityNoise) * landMask * (1.0 - polarIce) * nightMask;
         float twinkle = 0.82 + 0.18 * sin(uTime * 2.2 + vLocalPos.x * 38.0 + vLocalPos.z * 34.0);
