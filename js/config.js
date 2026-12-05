@@ -46,7 +46,7 @@ export const GLAZE_TINTS = {
 };
 
 export const CAMERA_LENSES = [
-  { dist: 12.9, camY: 3.92, lookY: 3.95 },
+  { dist: 13.4, camY: 3.95, lookY: 3.55 },
   { dist: 9.8,  camY: 1.45, lookY: 4.55 },
   { dist: 6.4,  camY: 4.10, lookY: 4.00 }
 ];

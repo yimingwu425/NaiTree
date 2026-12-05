@@ -448,6 +448,7 @@ body.gather-active .party-active-row {
   border: none;
   background: transparent;
   color: var(--muted);
+  text-shadow: var(--lyric-shadow);
   font-family: var(--font-sans);
   font-size: 13.5px;
   font-weight: 500;
