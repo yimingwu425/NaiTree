@@ -1,0 +1,122 @@
+/* ==========================================================================
+   1Product Design Language v3.1 · Cold Light Daylight & Obsidian Dark Tokens
+   ========================================================================== */
+:root {
+  color-scheme: light;
+  --font-sans: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+
+  /* Z-Index Single Source */
+  --z-backdrop: -1;
+  --z-base: 1;
+  --z-chrome: 40;
+  --z-dropdown: 100;
+  --z-drawer: 200;
+  --z-modal: 300;
+  --z-toast: 400;
+  --z-tooltip: 500;
+
+  /* Motion Curves */
+  --ease-hover: cubic-bezier(0.2, 0, 0, 1);
+  --ease-apple: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-silk: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* Cold Light Daylight Porcelain Surfaces */
+  --canvas: #f4f7fc;
+  --nav-bg: rgb(238 244 252 / 0.72);
+  --surface-strong: rgb(248 251 255 / 0.92);
+  --surface-glass-btn: rgb(255 255 255 / 0.78);
+  --surface-glass-pill: rgb(255 255 255 / 0.68);
+  --surface-glass-lens: rgb(255 255 255 / 0.76);
+  --surface-hover-ghost: rgb(255 255 255 / 0.88);
+  --subtle: rgb(30 64 175 / 0.065);
+
+  --edge-specular: rgb(255 255 255 / 0.90);
+  --edge-glass: rgb(255 255 255 / 0.85);
+  --control-border: rgb(15 23 42 / 0.18);
+
+  --text: #0f172a;
+  --muted: #525f73;
+  --muted-quiet: #5e6c80;
+
+  --accent: #2563eb;
+  --accent-focus: #2563eb;
+  --focus-ring: rgb(37 99 235 / 0.16);
+  --selection-bg: rgb(37 99 235 / 0.13);
+  --selection-bg-hover: rgb(37 99 235 / 0.20);
+  --selection-fg: #1e3a8a;
+  --code-badge-bg: rgb(37 99 235 / 0.10);
+  --control-active: #3b63b8;
+  --control-active-hover: #3154a0;
+
+  --chronos-gold: #c98a1c;
+  --chronos-glow: rgb(201 138 28 / 0.22);
+
+  --primary-bg: #0f172a;
+  --primary-fg: #ffffff;
+  --primary-hover: #1e293b;
+  --primary-shadow: 0 8px 22px rgb(15 23 42 / 0.16);
+
+  --shadow-btn: 0 4px 14px rgb(37 99 235 / 0.08);
+  --shadow-lens: 0 14px 36px rgb(37 99 235 / 0.12), inset 0 1px 0 rgb(255 255 255 / 0.96);
+  --shadow-modal: 0 24px 64px rgb(15 23 42 / 0.16);
+  --scrim: rgb(15 23 42 / 0.36);
+
+  --lever-track-bg: rgb(226 234 248 / 0.72);
+  --lever-knob-bg: #ffffff;
+  --switch-track-off: rgb(30 64 175 / 0.12);
+
+  --r-nav: 12px;
+  --r-row: 16px;
+  --r-lens: 18px;
+  --r-modal: 22px;
+  --r-pill: 999px;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --canvas: #08090c;
+  --nav-bg: rgb(10 14 23 / 0.64);
+  --surface-strong: rgb(14 19 30 / 0.92);
+  --surface-glass-btn: rgb(255 255 255 / 0.08);
+  --surface-glass-pill: rgb(14 20 34 / 0.66);
+  --surface-glass-lens: rgb(255 255 255 / 0.09);
+  --surface-hover-ghost: rgb(255 255 255 / 0.12);
+  --subtle: rgb(255 255 255 / 0.08);
+
+  --edge-specular: rgb(255 255 255 / 0.14);
+  --edge-glass: rgb(255 255 255 / 0.12);
+  --control-border: rgb(226 234 248 / 0.24);
+
+  --text: #f5f7fb;
+  --muted: rgb(226 234 248 / 0.70);
+  --muted-quiet: rgb(226 234 248 / 0.56);
+
+  --accent: #7a96ff;
+  --accent-focus: #8ca5ff;
+  --focus-ring: rgb(77 107 254 / 0.28);
+  --selection-bg: rgb(96 132 255 / 0.22);
+  --selection-bg-hover: rgb(96 132 255 / 0.30);
+  --selection-fg: #e8eeff;
+  --code-badge-bg: rgb(96 132 255 / 0.20);
+  --control-active: #4d6bfe;
+  --control-active-hover: #627eff;
+
+  --chronos-gold: #ffdf7d;
+  --chronos-glow: rgb(255 223 125 / 0.32);
+
+  --primary-bg: #ffffff;
+  --primary-fg: #08090c;
+  --primary-hover: #e7eeff;
+  --primary-shadow: 0 8px 26px rgb(0 0 0 / 0.42);
+
+  --shadow-btn: 0 6px 20px rgb(0 0 0 / 0.28);
+  --shadow-lens: 0 16px 40px rgb(0 0 0 / 0.36), inset 0 1px 0 rgb(255 255 255 / 0.12);
+  --shadow-modal: 0 28px 72px rgb(0 0 0 / 0.56);
+  --scrim: rgb(4 6 10 / 0.72);
+
+  --lever-track-bg: rgb(6 9 16 / 0.74);
+  --lever-knob-bg: rgb(26 33 48 / 0.96);
+  --switch-track-off: rgb(255 255 255 / 0.12);
+}

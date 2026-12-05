@@ -1,0 +1,222 @@
+/* ==========================================================================
+   Base Reset, Full-Bleed Canvas Layers, Vignette, Zen Mode & Opening Curtain
+   ========================================================================== */
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+@media (min-resolution: 2dppx) {
+  body {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+}
+
+button:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+html {
+  width: 100%;
+  height: 100%;
+  background: var(--canvas);
+}
+
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+  font-family: var(--font-sans);
+  color: var(--text);
+  touch-action: none;
+}
+
+#canvasContainer {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  z-index: var(--z-base);
+}
+
+#canvasContainer.dragging {
+  cursor: grabbing;
+}
+
+#canvasContainer.hovering-interactive {
+  cursor: pointer;
+}
+
+#vignetteOverlay {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+  background:
+    radial-gradient(ellipse 92% 88% at 50% 50%, transparent 56%, rgb(4 6 14 / 0.52) 100%);
+  transition: background 0.6s var(--ease-silk), box-shadow 0.5s ease;
+}
+
+:root[data-theme='light'] #vignetteOverlay {
+  background:
+    radial-gradient(ellipse 66% 52% at 86% 6%, rgb(59 112 254 / 0.09), transparent 64%),
+    radial-gradient(ellipse 56% 46% at 14% 90%, rgb(99 102 241 / 0.05), transparent 60%),
+    radial-gradient(ellipse 96% 92% at 50% 50%, transparent 70%, rgb(15 23 42 / 0.055) 100%);
+}
+
+body.time-warp-active #vignetteOverlay {
+  box-shadow: inset 0 0 110px rgb(255 215 120 / 0.14);
+}
+
+#overlayFxCanvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 4;
+}
+
+/* Subtle Monochrome Feedback Pulse Pill */
+#spatialToast {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  width: 44px;
+  height: 4px;
+  border-radius: var(--r-pill);
+  background: var(--accent);
+  box-shadow: 0 0 16px var(--focus-ring);
+  transform: translate3d(-50%, -6px, 0) scaleX(0.5);
+  opacity: 0;
+  pointer-events: none;
+  z-index: var(--z-toast);
+  transition: opacity 0.36s ease, transform 0.42s var(--ease-apple);
+}
+
+#spatialToast.visible {
+  opacity: 0.9;
+  transform: translate3d(-50%, 0, 0) scaleX(1);
+}
+
+/* Zen Auto-Dim & Pure Gallery Mode (H) */
+#topNavbar,
+#stageFooter {
+  transition: opacity 420ms var(--ease-silk), transform 320ms var(--ease-apple);
+}
+
+body.pure-zen #topNavbar,
+body.pure-zen #stageFooter,
+body.pure-zen #atelierDrawer,
+body.pure-zen #soundWakeBanner {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  transform: translateY(-6px);
+}
+
+body.pure-zen #stageFooter {
+  transform: translateY(8px);
+}
+
+#zenRestoreBtn {
+  position: fixed;
+  bottom: 22px;
+  right: 24px;
+  z-index: var(--z-chrome);
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid var(--edge-specular);
+  background: var(--nav-bg);
+  backdrop-filter: blur(24px) saturate(150%);
+  -webkit-backdrop-filter: blur(24px) saturate(150%);
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transform: scale(0.92);
+  transition: opacity 260ms ease, transform 220ms var(--ease-hover), color 130ms ease;
+}
+
+body.pure-zen #zenRestoreBtn {
+  opacity: 0.65;
+  pointer-events: auto;
+  transform: scale(1);
+}
+
+body.pure-zen #zenRestoreBtn:hover {
+  opacity: 1;
+  color: var(--text);
+  transform: translateY(-1px);
+}
+
+#zenRestoreBtn svg {
+  width: 16px;
+  height: 16px;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Cinematic Opening Curtain Fade */
+#openingCurtain {
+  position: fixed;
+  inset: 0;
+  z-index: 600;
+  background: var(--canvas);
+  pointer-events: none;
+  opacity: 1;
+  transition: opacity 950ms var(--ease-silk);
+}
+
+#openingCurtain.revealed {
+  opacity: 0;
+}
+
+/* Frosted Micro-Tooltip */
+#appleHudTooltip {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: var(--z-tooltip);
+  max-width: 240px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: var(--surface-strong);
+  border: 1px solid var(--edge-glass);
+  box-shadow: var(--shadow-modal);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate3d(-50%, 4px, 0) scale(0.97);
+  transition: opacity 130ms ease, transform 150ms var(--ease-apple);
+}
+
+#appleHudTooltip.visible {
+  opacity: 1;
+  transform: translate3d(-50%, 0, 0) scale(1);
+}

@@ -1,0 +1,235 @@
+/* global THREE */
+
+/**
+ * Dual-Scale Optical Bloom + Anamorphic Starlight Flare +
+ * Real-Time Time-Warp Chromatic Aberration & Star-Tunnel Post-Processor
+ */
+export function createPostFX(renderer) {
+  const fsCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const fsGeo = new THREE.PlaneGeometry(2, 2);
+  const fsScene = new THREE.Scene();
+  const fsQuad = new THREE.Mesh(fsGeo, null);
+  fsScene.add(fsQuad);
+
+  const rtOpts = {
+    minFilter: THREE.LinearFilter,
+    magFilter: THREE.LinearFilter,
+    format: THREE.RGBAFormat
+  };
+
+  const sceneRT = new THREE.WebGLRenderTarget(1, 1, { ...rtOpts, depthBuffer: true, stencilBuffer: false });
+  sceneRT.texture.encoding = THREE.sRGBEncoding;
+  const bloomHalfA = new THREE.WebGLRenderTarget(1, 1, rtOpts);
+  const bloomHalfB = new THREE.WebGLRenderTarget(1, 1, rtOpts);
+  const bloomQtrA = new THREE.WebGLRenderTarget(1, 1, rtOpts);
+  const bloomQtrB = new THREE.WebGLRenderTarget(1, 1, rtOpts);
+
+  const commonVert = `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = vec4(position.xy, 0.0, 1.0);
+    }
+  `;
+
+  const threshMat = new THREE.ShaderMaterial({
+    depthTest: false,
+    depthWrite: false,
+    uniforms: {
+      tDiffuse: { value: null },
+      uThreshold: { value: 0.88 }
+    },
+    vertexShader: commonVert,
+    fragmentShader: `
+      uniform sampler2D tDiffuse;
+      uniform float uThreshold;
+      varying vec2 vUv;
+      void main() {
+        vec3 c = texture2D(tDiffuse, vUv).rgb;
+        float luma = dot(c, vec3(0.2126, 0.7152, 0.0722));
+        float maxCh = max(c.r, max(c.g, c.b));
+        float peak = max(luma, maxCh * 0.94);
+        float soft = smoothstep(uThreshold - 0.06, uThreshold + 0.10, peak);
+        gl_FragColor = vec4(c * soft * soft, 1.0);
+      }
+    `
+  });
+
+  const blurMat = new THREE.ShaderMaterial({
+    depthTest: false,
+    depthWrite: false,
+    uniforms: {
+      tDiffuse: { value: null },
+      uDir: { value: new THREE.Vector2(1, 0) },
+      uTexel: { value: new THREE.Vector2(1 / 512, 1 / 512) }
+    },
+    vertexShader: commonVert,
+    fragmentShader: `
+      uniform sampler2D tDiffuse;
+      uniform vec2 uDir;
+      uniform vec2 uTexel;
+      varying vec2 vUv;
+      void main() {
+        vec2 stepUv = uDir * uTexel;
+        vec3 sum = texture2D(tDiffuse, vUv).rgb * 0.227027;
+        sum += texture2D(tDiffuse, vUv + stepUv * 1.384615).rgb * 0.316216;
+        sum += texture2D(tDiffuse, vUv - stepUv * 1.384615).rgb * 0.316216;
+        sum += texture2D(tDiffuse, vUv + stepUv * 3.230769).rgb * 0.070270;
+        sum += texture2D(tDiffuse, vUv - stepUv * 3.230769).rgb * 0.070270;
+        gl_FragColor = vec4(sum, 1.0);
+      }
+    `
+  });
+
+  const compositeMat = new THREE.ShaderMaterial({
+    depthTest: false,
+    depthWrite: false,
+    uniforms: {
+      tScene: { value: null },
+      tBloomTight: { value: null },
+      tBloomWide: { value: null },
+      uBloomStrength: { value: 0.28 },
+      uAnamorphic: { value: 0.11 },
+      uLightMode: { value: 0.0 },
+      uTimeWarp: { value: 0.0 },
+      uTime: { value: 0 }
+    },
+    vertexShader: commonVert,
+    fragmentShader: `
+      uniform sampler2D tScene;
+      uniform sampler2D tBloomTight;
+      uniform sampler2D tBloomWide;
+      uniform float uBloomStrength;
+      uniform float uAnamorphic;
+      uniform float uLightMode;
+      uniform float uTimeWarp;
+      uniform float uTime;
+      varying vec2 vUv;
+
+      float hash12(vec2 p) {
+        vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+        p3 += dot(p3, p3.yzx + 33.33);
+        return fract((p3.x + p3.y) * p3.z);
+      }
+
+      vec3 acesFilm(vec3 x) {
+        return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+      }
+
+      void main() {
+        vec2 centered = vUv - 0.5;
+        float dist = length(centered);
+        vec2 radDir = dist > 0.0001 ? centered / dist : vec2(0.0);
+
+        // Subtle radial lens breathing + prismatic chromatic aberration during Time Machine Warp
+        float caShift = uTimeWarp * (0.0045 + dist * 0.011);
+        vec2 uvR = clamp(vUv + radDir * caShift, 0.0, 1.0);
+        vec2 uvB = clamp(vUv - radDir * caShift, 0.0, 1.0);
+
+        vec3 baseSrgb;
+        if (uTimeWarp > 0.005) {
+          baseSrgb = vec3(
+            texture2D(tScene, uvR).r,
+            texture2D(tScene, vUv).g,
+            texture2D(tScene, uvB).b
+          );
+          // Radial star-tunnel micro-zoom trail during Time Warp
+          vec3 radialTrail = (
+            texture2D(tBloomWide, clamp(vUv - centered * 0.035 * uTimeWarp, 0.0, 1.0)).rgb +
+            texture2D(tBloomWide, clamp(vUv - centered * 0.075 * uTimeWarp, 0.0, 1.0)).rgb * 0.65
+          ) * (0.32 * uTimeWarp);
+          baseSrgb += radialTrail;
+        } else {
+          baseSrgb = texture2D(tScene, vUv).rgb;
+        }
+
+        vec3 bTight = texture2D(tBloomTight, vUv).rgb;
+        vec3 bWide = texture2D(tBloomWide, vUv).rgb;
+
+        vec3 streak = (
+          texture2D(tBloomWide, vUv + vec2(0.016, 0.0)).rgb +
+          texture2D(tBloomWide, vUv - vec2(0.016, 0.0)).rgb +
+          texture2D(tBloomWide, vUv + vec2(0.038, 0.0)).rgb * 0.45 +
+          texture2D(tBloomWide, vUv - vec2(0.038, 0.0)).rgb * 0.45
+        ) * 0.30;
+
+        float effBloom = uBloomStrength + uTimeWarp * 0.24;
+        vec3 glow = bTight * (0.48 * effBloom) + bWide * (0.54 * effBloom) + streak * ((uAnamorphic + uTimeWarp * 0.09) * effBloom);
+
+        // Warm amber-violet nostalgic tint during Time Warp
+        vec3 warpTint = vec3(1.04, 0.99, 1.07);
+        vec3 lin = pow(max(baseSrgb, vec3(0.0)), vec3(2.2)) * 0.94;
+        vec3 linGlow = pow(max(glow, vec3(0.0)), vec3(1.8)) * 0.88;
+        vec3 darkCol = pow(acesFilm((lin + linGlow) * mix(vec3(1.0), warpTint, uTimeWarp * 0.65)), vec3(1.0 / 2.2));
+
+        vec3 lightCol = clamp(baseSrgb + glow * (0.14 + uTimeWarp * 0.14), 0.0, 1.0);
+        vec3 col = mix(darkCol, lightCol, uLightMode);
+
+        float dither = (hash12(gl_FragCoord.xy + fract(uTime)) - 0.5) * 0.004;
+        gl_FragColor = vec4(clamp(col + dither, 0.0, 1.0), 1.0);
+      }
+    `
+  });
+
+  function resize(w, h, dpr) {
+    const rw = Math.max(2, Math.round(w * dpr));
+    const rh = Math.max(2, Math.round(h * dpr));
+    sceneRT.setSize(rw, rh);
+    bloomHalfA.setSize(Math.max(2, rw >> 1), Math.max(2, rh >> 1));
+    bloomHalfB.setSize(Math.max(2, rw >> 1), Math.max(2, rh >> 1));
+    bloomQtrA.setSize(Math.max(2, rw >> 2), Math.max(2, rh >> 2));
+    bloomQtrB.setSize(Math.max(2, rw >> 2), Math.max(2, rh >> 2));
+  }
+
+  function render(sc, cam, elapsed, strength = 0.56, enabled = true, lightMode = 0.0, timeWarp = 0.0) {
+    if (!enabled) {
+      renderer.setRenderTarget(null);
+      renderer.render(sc, cam);
+      return;
+    }
+
+    renderer.setRenderTarget(sceneRT);
+    renderer.render(sc, cam);
+
+    threshMat.uniforms.tDiffuse.value = sceneRT.texture;
+    fsQuad.material = threshMat;
+    renderer.setRenderTarget(bloomHalfA);
+    renderer.render(fsScene, fsCam);
+
+    fsQuad.material = blurMat;
+    blurMat.uniforms.uTexel.value.set(1.25 / bloomHalfA.width, 1.25 / bloomHalfA.height);
+    blurMat.uniforms.tDiffuse.value = bloomHalfA.texture;
+    blurMat.uniforms.uDir.value.set(1, 0);
+    renderer.setRenderTarget(bloomHalfB);
+    renderer.render(fsScene, fsCam);
+
+    blurMat.uniforms.tDiffuse.value = bloomHalfB.texture;
+    blurMat.uniforms.uDir.value.set(0, 1);
+    renderer.setRenderTarget(bloomHalfA);
+    renderer.render(fsScene, fsCam);
+
+    blurMat.uniforms.uTexel.value.set(1.85 / bloomQtrA.width, 1.85 / bloomQtrA.height);
+    blurMat.uniforms.tDiffuse.value = bloomHalfA.texture;
+    blurMat.uniforms.uDir.value.set(1.4, 0);
+    renderer.setRenderTarget(bloomQtrB);
+    renderer.render(fsScene, fsCam);
+
+    blurMat.uniforms.tDiffuse.value = bloomQtrB.texture;
+    blurMat.uniforms.uDir.value.set(0, 1.2);
+    renderer.setRenderTarget(bloomQtrA);
+    renderer.render(fsScene, fsCam);
+
+    compositeMat.uniforms.tScene.value = sceneRT.texture;
+    compositeMat.uniforms.tBloomTight.value = bloomHalfA.texture;
+    compositeMat.uniforms.tBloomWide.value = bloomQtrA.texture;
+    compositeMat.uniforms.uBloomStrength.value = strength;
+    compositeMat.uniforms.uLightMode.value = lightMode;
+    compositeMat.uniforms.uTimeWarp.value = timeWarp;
+    compositeMat.uniforms.uTime.value = elapsed;
+    fsQuad.material = compositeMat;
+    renderer.setRenderTarget(null);
+    renderer.render(fsScene, fsCam);
+  }
+
+  return { resize, render };
+}
