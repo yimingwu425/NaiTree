@@ -374,11 +374,11 @@ function bootstrap() {
         const diveT = smoothstep(0.38, 0.585, rawT);
         const diveCurve = diveT * diveT * (3 - 2 * diveT);
 
-        orbitOffsetX = lerp(-1.25, 0.0, smoothstep(0.0, 0.52, rawT));
-        const orbitalDist = lerp(10.8 + portraitBoost * 0.6, 9.2 + portraitBoost * 0.5, orbitT);
-        state.camDistCur = lerp(orbitalDist, 4.95, diveCurve);
+        orbitOffsetX = lerp(-1.10, 0.0, smoothstep(0.0, 0.52, rawT));
+        const orbitalDist = lerp(12.2 + portraitBoost * 0.6, 10.4 + portraitBoost * 0.5, orbitT);
+        state.camDistCur = lerp(orbitalDist, 5.15, diveCurve);
         state.camYCur = lerp(4.45, 4.65, diveCurve) + Math.sin(elapsed * 0.42) * 0.06 * (1 - diveCurve);
-        state.lookYCur = lerp(3.85, 4.25, diveCurve);
+        state.lookYCur = lerp(3.92, 4.25, diveCurve);
       } else {
         // Breakthrough inside 100%-opaque starlight cloud plateau -> Descend smoothly from aurora sky!
         if (!sanctuaryRevealed) {

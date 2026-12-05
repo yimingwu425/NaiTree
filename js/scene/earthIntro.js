@@ -3,12 +3,12 @@ import { clamp, lerp, smoothstep } from '../utils.js';
 
 /**
  * Cinema-Grade 3D Planet Earth (Authentic NASA Blue Marble + Black Marble City Lights +
- * NASA Satellite Clouds + Ocean Specular Glint + ISS-Scale Rayleigh Atmospheric Limb +
- * Distant Sun Lens Flare + 3D Starlight Dive Streaks)
+ * NASA Satellite Clouds + Silky Ocean Sun Glint + True Hugging Rayleigh Atmosphere +
+ * World-Aligned Sun Limb Flare + 3D Starlight Dive Streaks)
  */
 export function createEarthIntro({ scene, textures }) {
-  const EARTH_RADIUS = 3.25;
-  const EARTH_CENTER = new THREE.Vector3(0, 3.85, 0);
+  const EARTH_RADIUS = 3.15;
+  const EARTH_CENTER = new THREE.Vector3(0, 4.05, 0);
 
   const loader = new THREE.TextureLoader();
 
@@ -26,15 +26,19 @@ export function createEarthIntro({ scene, textures }) {
   const cloudTex = loadEarthTex('./assets/earth/earth-clouds.webp', true);
   const specTex = loadEarthTex('./assets/earth/earth-spec.webp', false);
 
-  const earthGroup = new THREE.Group();
-  earthGroup.position.copy(EARTH_CENTER);
-  // Iconic orbital axial tilt framing East Asia, Pacific twilight & polar aurora gracefully
-  earthGroup.rotation.z = -0.23;
-  earthGroup.rotation.x = 0.24;
-  scene.add(earthGroup);
+  // Outer container positioned in world space (holds sun flare & atmosphere aligned to sunDir)
+  const earthRoot = new THREE.Group();
+  earthRoot.position.copy(EARTH_CENTER);
+  scene.add(earthRoot);
 
-  // Sculptural side-crescent sunlight illuminating ~58% day & ~42% sparkling night city lights
-  const sunDir = new THREE.Vector3(0.84, 0.24, 0.48).normalize();
+  // Inner tilted rotating planet group
+  const earthGroup = new THREE.Group();
+  earthGroup.rotation.z = -0.22;
+  earthGroup.rotation.x = 0.22;
+  earthRoot.add(earthGroup);
+
+  // Sculptural side-crescent sunlight from upper-right-front (~56% sunlit day, ~44% sparkling golden night!)
+  const sunDir = new THREE.Vector3(0.86, 0.26, 0.44).normalize();
 
   // 1. Photorealistic NASA Multi-Layer Planet Earth Surface
   const surfaceUniforms = {
@@ -90,55 +94,53 @@ export function createEarthIntro({ scene, textures }) {
         vec3 nightSample = texture2D(tNight, vUv).rgb;
         float oceanMask = texture2D(tSpec, vUv).r;
 
-        // Subtle cloud drop-shadow cast onto ocean & continents below
-        vec2 shadowUv = vec2(fract(vUv.x - 0.0032 - uTime * 0.0022), clamp(vUv.y + 0.0018, 0.001, 0.999));
-        float cloudShadow = texture2D(tClouds, shadowUv).a * 0.42;
+        // Subtle cloud drop-shadow onto ocean & continents
+        vec2 shadowUv = vec2(fract(vUv.x - 0.0028 - uTime * 0.0020), clamp(vUv.y + 0.0015, 0.001, 0.999));
+        float cloudShadow = texture2D(tClouds, shadowUv).a * 0.36;
 
-        // Enrich NASA Blue Marble color depth (deep cinematic sapphire ocean + lush emerald land)
-        vec3 dayRich = pow(max(daySample, vec3(0.0)), vec3(1.08));
-        dayRich = mix(dayRich, dayRich * vec3(0.92, 1.02, 1.18), oceanMask * 0.45);
+        // Enrich NASA Blue Marble color depth (deep velvety sapphire ocean + crisp natural land)
+        vec3 dayRich = pow(max(daySample, vec3(0.0)), vec3(1.06));
+        dayRich = mix(dayRich, dayRich * vec3(0.88, 1.00, 1.18), oceanMask * 0.48);
 
         float ndl = dot(N, L);
         float dayLight = smoothstep(-0.14, 0.24, ndl);
         float diffuse = max(ndl, 0.0);
 
-        // Crisp sun specular reflection exclusively across open oceans
+        // Silky, natural ocean sun sheen (tight specular, never a harsh white blob)
         vec3 H = normalize(L + V);
-        float specSharp = pow(max(dot(N, H), 0.0), 56.0) * oceanMask;
-        float specBroad = pow(max(dot(N, H), 0.0), 14.0) * oceanMask * 0.28;
-        vec3 specCol = vec3(1.0, 0.96, 0.88) * (specSharp * 0.72 + specBroad) * smoothstep(0.0, 0.32, ndl) * (1.0 - cloudShadow);
+        float specSharp = pow(max(dot(N, H), 0.0), 96.0) * oceanMask;
+        float specBroad = pow(max(dot(N, H), 0.0), 22.0) * oceanMask * 0.10;
+        vec3 specCol = vec3(1.0, 0.97, 0.92) * (specSharp * 0.42 + specBroad) * smoothstep(0.05, 0.40, ndl) * (1.0 - cloudShadow);
 
-        // Warm golden-amber sunset scattering right along the twilight terminator
-        float terminator = exp(-pow((ndl + 0.015) * 8.5, 2.0));
-        vec3 twilightCol = vec3(1.0, 0.50, 0.24) * terminator * 0.30;
+        // Razor-thin, whisper-subtle sunset scattering along terminator (no muddy orange band!)
+        float terminator = exp(-pow((ndl + 0.01) * 14.0, 2.0));
+        vec3 twilightCol = vec3(0.95, 0.56, 0.38) * terminator * 0.095;
 
         // Authentic NASA Black Marble golden metropolitan city lights on the night hemisphere
-        float nightMask = 1.0 - smoothstep(-0.22, 0.09, ndl);
+        float nightMask = 1.0 - smoothstep(-0.20, 0.08, ndl);
         float cityLuma = dot(nightSample, vec3(0.35, 0.50, 0.15));
-        float twinkle = 0.90 + 0.10 * sin(uTime * 2.6 + vUv.x * 160.0 + vUv.y * 90.0);
-        vec3 cityLights = pow(max(nightSample, vec3(0.0)), vec3(1.12)) * vec3(1.22, 1.04, 0.78) * (1.35 + cityLuma * 0.8) * nightMask * twinkle;
+        float twinkle = 0.92 + 0.08 * sin(uTime * 2.4 + vUv.x * 160.0 + vUv.y * 90.0);
+        vec3 cityLights = pow(max(nightSample, vec3(0.0)), vec3(1.08)) * vec3(1.28, 1.08, 0.78) * (1.55 + cityLuma * 0.95) * nightMask * twinkle;
 
-        // Delicate northern polar aurora veil foreshadowing MochiTree's emerald-gold sanctuary sky
-        float northOval = exp(-pow((vLocalPos.y - 0.84) * 16.0, 2.0));
+        // Delicate northern polar aurora veil foreshadowing MochiTree's sanctuary sky
+        float northOval = exp(-pow((vLocalPos.y - 0.85) * 18.0, 2.0));
         float lon = atan(vLocalPos.z, vLocalPos.x);
         float aurCurtain = sin(lon * 5.0 + uTime * 0.55) * cos(lon * 3.0 - uTime * 0.35) * 0.5 + 0.5;
-        vec3 polarAurora = mix(vec3(0.18, 0.92, 0.68), vec3(0.98, 0.84, 0.48), aurCurtain) * northOval * (0.20 + 0.45 * nightMask);
+        vec3 polarAurora = mix(vec3(0.16, 0.88, 0.66), vec3(0.92, 0.82, 0.52), aurCurtain) * northOval * (0.14 + 0.38 * nightMask);
 
-        // Subtle starlit night-side ocean/land floor + vivid sunlit day hemisphere
-        vec3 nightFloor = dayRich * vec3(0.025, 0.045, 0.095);
-        vec3 dayLit = dayRich * (0.08 + diffuse * 1.12) * (1.0 - cloudShadow * 0.62) + specCol;
+        vec3 nightFloor = dayRich * vec3(0.022, 0.042, 0.092);
+        vec3 dayLit = dayRich * (0.07 + diffuse * 1.12) * (1.0 - cloudShadow * 0.55) + specCol;
         vec3 col = mix(nightFloor, dayLit, dayLight) + twilightCol + cityLights + polarAurora;
 
-        // Realistic ISS-style sapphire Rayleigh atmospheric Fresnel limb scatter
+        // Tight ISS-style luminous sapphire-ice Rayleigh limb scatter hugging the planet edge
         float viewAngle = max(dot(N, V), 0.0);
-        float fresnel = pow(1.0 - viewAngle, 3.4);
-        vec3 atmoDay = vec3(0.32, 0.68, 1.0);
-        vec3 atmoNight = vec3(0.12, 0.30, 0.68);
-        vec3 atmoRim = mix(atmoNight, atmoDay, smoothstep(-0.30, 0.42, ndl));
-        col += atmoRim * fresnel * (0.45 + dayLight * 0.82);
+        float fresnel = pow(1.0 - viewAngle, 3.8);
+        vec3 atmoDay = vec3(0.36, 0.74, 1.0);
+        vec3 atmoNight = vec3(0.10, 0.28, 0.65);
+        vec3 atmoRim = mix(atmoNight, atmoDay, smoothstep(-0.28, 0.42, ndl));
+        col += atmoRim * fresnel * (0.36 + dayLight * 0.88);
 
-        // Soft starlit lift during cloud-dive entry
-        col = mix(col, vec3(0.42, 0.64, 0.92), uDiveGlow * 0.45);
+        col = mix(col, vec3(0.18, 0.42, 0.66), uDiveGlow * 0.42);
 
         gl_FragColor = vec4(col, uOpacity);
       }
@@ -160,7 +162,7 @@ export function createEarthIntro({ scene, textures }) {
   };
 
   const cloudSphere = new THREE.Mesh(
-    new THREE.SphereGeometry(EARTH_RADIUS * 1.014, 72, 48),
+    new THREE.SphereGeometry(EARTH_RADIUS * 1.012, 72, 48),
     new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
@@ -187,20 +189,20 @@ export function createEarthIntro({ scene, textures }) {
         varying vec3 vViewDir;
 
         void main() {
-          vec2 uv = vec2(fract(vUv.x - uTime * 0.0022), vUv.y);
+          vec2 uv = vec2(fract(vUv.x - uTime * 0.0020), vUv.y);
           vec4 cTex = texture2D(tClouds, uv);
-          float alpha = cTex.a * 0.82;
+          float alpha = cTex.a * 0.78;
           if (alpha < 0.01) discard;
 
           vec3 N = normalize(vNormalW);
           vec3 L = normalize(uSunDir);
           float ndl = dot(N, L);
-          float day = smoothstep(-0.18, 0.30, ndl);
-          float sunset = exp(-pow((ndl + 0.01) * 7.8, 2.0));
+          float day = smoothstep(-0.16, 0.28, ndl);
+          float sunset = exp(-pow((ndl + 0.01) * 12.0, 2.0));
 
-          vec3 nightCloud = vec3(0.06, 0.10, 0.20);
+          vec3 nightCloud = vec3(0.05, 0.09, 0.18);
           vec3 dayCloud = vec3(0.98, 0.99, 1.00);
-          vec3 col = mix(nightCloud, dayCloud, day) + vec3(1.0, 0.56, 0.32) * sunset * 0.38;
+          vec3 col = mix(nightCloud, dayCloud, day) + vec3(1.0, 0.62, 0.42) * sunset * 0.16;
 
           float limb = pow(max(dot(N, normalize(vViewDir)), 0.0), 0.25);
           gl_FragColor = vec4(col, alpha * limb * uOpacity);
@@ -210,14 +212,14 @@ export function createEarthIntro({ scene, textures }) {
   );
   earthGroup.add(cloudSphere);
 
-  // 3. Tight, Physically Inspired ISS Atmospheric Rayleigh Halo (BackSide — feathers cleanly to 0!)
+  // 3. Physically Seamless Hugging Rayleigh Atmosphere (BackSide — peaks right at Earth's limb, zero gap!)
   const haloUniforms = {
     uSunDir: { value: sunDir.clone() },
     uOpacity: { value: 1.0 }
   };
 
   const atmoHalo = new THREE.Mesh(
-    new THREE.SphereGeometry(EARTH_RADIUS * 1.135, 64, 48),
+    new THREE.SphereGeometry(EARTH_RADIUS * 1.15, 64, 48),
     new THREE.ShaderMaterial({
       side: THREE.BackSide,
       transparent: true,
@@ -240,59 +242,46 @@ export function createEarthIntro({ scene, textures }) {
         varying vec3 vNormalW;
         varying vec3 vViewDir;
         void main() {
+          // For BackSide sphere R_halo = 1.15 * R_earth:
+          // viewDot = 0 at outer mesh edge, increases smoothly to ~0.494 right at Earth's surface limb!
+          // (Earth's opaque depthWrite occludes viewDot > 0.494, leaving a seamless hugging atmosphere!)
           float viewDot = clamp(dot(-normalize(vNormalW), normalize(vViewDir)), 0.0, 1.0);
-          float outerFeather = smoothstep(0.0, 0.42, viewDot);
-          float innerFocus = pow(clamp(1.0 - max(viewDot - 0.30, 0.0) * 1.48, 0.0, 1.0), 2.8);
-          float halo = outerFeather * innerFocus;
-          float sunSide = 0.22 + 0.78 * smoothstep(-0.32, 0.55, dot(normalize(vNormalW), normalize(uSunDir)));
-          vec3 col = mix(vec3(0.18, 0.52, 1.0), vec3(0.68, 0.90, 1.0), halo);
-          gl_FragColor = vec4(col, halo * sunSide * 0.95 * uOpacity);
+          float halo = pow(smoothstep(0.0, 0.51, viewDot), 3.0);
+          float sunSide = 0.16 + 0.84 * smoothstep(-0.25, 0.58, dot(normalize(vNormalW), normalize(uSunDir)));
+          vec3 col = mix(vec3(0.16, 0.48, 1.0), vec3(0.66, 0.90, 1.0), halo);
+          gl_FragColor = vec4(col, halo * sunSide * 0.92 * uOpacity);
         }
       `
     })
   );
-  earthGroup.add(atmoHalo);
+  earthRoot.add(atmoHalo);
 
-  // 4. Subtle Distant Sun Horizon Lens Flare off Earth's upper-right sunlit limb
+  // 4. World-Aligned Sun Limb Lens Flare (Strictly on the BRIGHT upper-right sunlit horizon!)
   const sunFlareCore = new THREE.Sprite(new THREE.SpriteMaterial({
     map: textures.warmGlowTex,
-    color: 0xfff8e6,
+    color: 0xfff6e0,
     transparent: true,
-    opacity: 0.78,
+    opacity: 0.62,
     blending: THREE.AdditiveBlending,
     depthWrite: false
   }));
-  sunFlareCore.position.set(EARTH_RADIUS * 1.08, EARTH_RADIUS * 0.36, -0.2);
-  sunFlareCore.scale.set(2.4, 2.4, 1);
-  earthGroup.add(sunFlareCore);
+  sunFlareCore.position.set(EARTH_RADIUS * 1.02, EARTH_RADIUS * 0.32, 0.15);
+  sunFlareCore.scale.set(2.1, 2.1, 1);
+  earthRoot.add(sunFlareCore);
 
   const sunFlareStreak = new THREE.Sprite(new THREE.SpriteMaterial({
     map: textures.warmGlowTex,
-    color: 0x99ccff,
+    color: 0x8ec8ff,
     transparent: true,
-    opacity: 0.34,
+    opacity: 0.28,
     blending: THREE.AdditiveBlending,
     depthWrite: false
   }));
   sunFlareStreak.position.copy(sunFlareCore.position);
-  sunFlareStreak.scale.set(7.6, 0.42, 1);
-  earthGroup.add(sunFlareStreak);
+  sunFlareStreak.scale.set(6.8, 0.32, 1);
+  earthRoot.add(sunFlareStreak);
 
-  // 5. Whisper-Soft Sanctuary Sparkle nestled on Earth's twilight coastline
-  const sanctuaryPos = new THREE.Vector3(-0.08, 0.42, 0.904).normalize().multiplyScalar(EARTH_RADIUS * 1.018);
-  const sanctuaryStar = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: textures.warmGlowTex,
-    color: 0xffe8a3,
-    transparent: true,
-    opacity: 0.82,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false
-  }));
-  sanctuaryStar.position.copy(sanctuaryPos);
-  sanctuaryStar.scale.set(0.36, 0.36, 1);
-  earthGroup.add(sanctuaryStar);
-
-  // 6. 3D Starlight Atmospheric Dive Streaks (gliding past camera during the descent!)
+  // 5. 3D Starlight Atmospheric Dive Streaks (rushing softly past camera during the cloud descent)
   const DIVE_PARTICLE_COUNT = 220;
   const diveGeo = new THREE.BufferGeometry();
   const divePositions = new Float32Array(DIVE_PARTICLE_COUNT * 3);
@@ -321,24 +310,17 @@ export function createEarthIntro({ scene, textures }) {
   scene.add(diveStreaks);
 
   function setVisible(vis) {
-    earthGroup.visible = Boolean(vis);
+    earthRoot.visible = Boolean(vis);
     if (!vis) diveStreaks.visible = false;
   }
 
-  /**
-   * 3-Act Orbital -> Starlight Cloud Descent -> MochiTree Sanctuary
-   * - 0.00 -> 0.42: Sweeping IMAX orbital view of NASA Blue Marble + Black Marble city lights
-   * - 0.42 -> 0.58: Curved descent through rushing starlight wisps into luminous twilight cloud veil
-   * - 0.56 -> 0.61: Full-frame luminous cloud veil plateau cleanly hands off to MochiTree Sanctuary
-   * - 0.61 -> 0.74: Cloud veil dissolves gently as camera glides down onto the mirror lake
-   */
   function update(rawT, elapsed) {
     const veilIn = smoothstep(0.47, 0.565, rawT);
     const veilOut = 1.0 - smoothstep(0.605, 0.74, rawT);
     const diveVeil = clamp(veilIn * veilOut, 0, 1);
     const spaceDarkness = 1.0 - smoothstep(0.565, 0.73, rawT);
 
-    // Animate 3D starlight descent streaks rushing smoothly past the lens during dive (0.38 -> 0.74)
+    // 3D starlight descent streaks rushing smoothly past the lens
     const streakIn = smoothstep(0.36, 0.50, rawT);
     const streakOut = 1.0 - smoothstep(0.62, 0.76, rawT);
     const streakAlpha = clamp(streakIn * streakOut, 0, 1);
@@ -357,36 +339,32 @@ export function createEarthIntro({ scene, textures }) {
 
     const earthFade = 1.0 - smoothstep(0.49, 0.58, rawT);
     if (earthFade <= 0.002) {
-      earthGroup.visible = false;
+      earthRoot.visible = false;
       return { earthOpacity: 0, diveVeil, spaceDarkness };
     }
 
-    earthGroup.visible = true;
+    earthRoot.visible = true;
     earthSurfaceMat.depthWrite = earthFade > 0.99;
 
     surfaceUniforms.uTime.value = elapsed;
     cloudUniforms.uTime.value = elapsed;
 
-    // Orient Earth to showcase East Asia / Pacific / Europe transitioning smoothly along the sunlit/night boundary!
+    // Showcase East Asia, Pacific & twilight golden cities rotating gracefully
     const diveAlign = smoothstep(0.24, 0.56, rawT);
-    // Rotation ~ -2.65 rad places East Asia / Pacific twilight gracefully front-and-center!
-    earthGroup.rotation.y = lerp(-3.15, -2.55, diveAlign) + (1.0 - diveAlign) * elapsed * 0.025;
-    earthGroup.rotation.x = lerp(0.24, 0.30, diveAlign);
+    earthGroup.rotation.y = lerp(-3.10, -2.52, diveAlign) + (1.0 - diveAlign) * elapsed * 0.024;
+    earthGroup.rotation.x = lerp(0.22, 0.28, diveAlign);
 
-    // Gentle magnification capped at 1.16 (max cloud r = 3.82 < min dive camDist = 4.95)
+    // Gentle magnification capped at 1.15 (max cloud r = 3.67 < min dive camDist = 5.15)
     const diveExpand = smoothstep(0.40, 0.58, rawT);
-    earthGroup.scale.setScalar(1.0 + diveExpand * 0.16);
+    earthRoot.scale.setScalar(1.0 + diveExpand * 0.15);
 
     surfaceUniforms.uOpacity.value = earthFade;
     surfaceUniforms.uDiveGlow.value = diveVeil;
     cloudUniforms.uOpacity.value = earthFade;
-    haloUniforms.uOpacity.value = earthFade * (1.0 + diveVeil * 0.35);
+    haloUniforms.uOpacity.value = earthFade * (1.0 + diveVeil * 0.30);
 
-    sunFlareCore.material.opacity = (0.76 + Math.sin(elapsed * 2.0) * 0.06) * earthFade;
-    sunFlareStreak.material.opacity = 0.34 * earthFade;
-
-    sanctuaryStar.scale.setScalar(0.34 + Math.sin(elapsed * 3.2) * 0.08 + diveVeil * 0.45);
-    sanctuaryStar.material.opacity = Math.min(1, (0.82 + diveVeil * 0.25) * earthFade);
+    sunFlareCore.material.opacity = (0.60 + Math.sin(elapsed * 2.0) * 0.05) * earthFade;
+    sunFlareStreak.material.opacity = 0.28 * earthFade;
 
     return {
       earthOpacity: earthFade,
@@ -396,7 +374,7 @@ export function createEarthIntro({ scene, textures }) {
   }
 
   return {
-    earthGroup,
+    earthGroup: earthRoot,
     EARTH_CENTER,
     setVisible,
     update

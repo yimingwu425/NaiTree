@@ -133,8 +133,24 @@ body.intro-active #stageFooter {
   transform: translateY(10px);
 }
 
+body.intro-active #timeMachineHud {
+  bottom: clamp(26px, 4.4vh, 44px);
+}
+
+body.intro-active .tm-lyric-line {
+  color: rgb(245 247 251 / 0.92);
+  text-shadow: 0 2px 18px rgb(0 0 0 / 0.72);
+}
+
+body.intro-active .tm-audio-whisper {
+  color: rgb(226 234 248 / 0.78);
+  text-shadow: 0 2px 12px rgb(0 0 0 / 0.72);
+}
+
 body.intro-active .tm-meta-row {
   opacity: 0;
+  max-height: 0;
+  overflow: hidden;
   transform: translateY(4px);
 }
 
