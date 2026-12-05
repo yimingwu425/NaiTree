@@ -6,18 +6,18 @@ import {
   createInitialState,
   createPaletteTargets
 } from './config.js';
-import { createSoundEngine } from './audio/soundEngine.js';
-import { createPostFX } from './scene/postfx.js';
+import { createSoundEngine } from './audio/soundEngine.js?v=3';
+import { createPostFX } from './scene/postfx.js?v=3';
 import { createMochiAtlas } from './scene/mochiAtlas.js';
 import { createEnvironment } from './scene/environment.js';
-import { createEarthIntro } from './scene/earthIntro.js';
+import { createEarthIntro } from './scene/earthIntro.js?v=3';
 import { createTreeArchitecture } from './scene/tree.js';
 import { createEffectsSystem } from './scene/effects.js';
 import { createMochiSystem } from './scene/mochiSystem.js';
 import { createConstellationSystem } from './scene/constellations.js';
 import { setupControls } from './ui/controls.js';
 import { setupModals } from './ui/modals.js';
-import { setupInteraction } from './ui/interaction.js';
+import { setupInteraction } from './ui/interaction.js?v=3';
 
 function bootstrap() {
   const container = document.getElementById('canvasContainer');
