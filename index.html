@@ -34,13 +34,13 @@
   <div id="spatialToast" aria-hidden="true"></div>
   <div id="appleHudTooltip" role="tooltip" aria-hidden="true"></div>
 
-  <!-- First-Visit Sound Wake Invitation Pill -->
-  <button type="button" id="soundWakeBanner" aria-label="开启声音并演奏 Time Machine">
+  <!-- First-Visit Sound Wake & Cinema Opening Invitation Pill -->
+  <button type="button" id="soundWakeBanner" aria-label="开启声场并播放电影开场">
     <span class="wake-dot" aria-hidden="true"></span>
-    <span>轻触唤醒声场 · 划过奶龙弹奏《Time Machine》</span>
+    <span>轻触唤醒声场 · 跟随星光划过奶龙弹奏《Time Machine》</span>
   </button>
 
-  <!-- Floating Poetic Time Machine Lyric & Resonance HUD -->
+  <!-- Floating Poetic Time Machine Lyric, Resonance & Replay Studio HUD -->
   <div id="timeMachineHud" aria-live="polite" aria-hidden="true">
     <div id="tmLyricLine" class="tm-lyric-line">Staring at stars, watching the moon</div>
     <div class="tm-meta-row">
@@ -49,6 +49,14 @@
         <div id="tmResonanceFill" class="tm-resonance-fill"></div>
       </div>
       <span id="tmChordLabel">G♭maj7</span>
+    </div>
+    <div class="tm-studio-bar" role="group" aria-label="演奏录制与时光回放">
+      <button type="button" id="tmRecordBtn" class="tm-mini-btn" data-tip="录制你的演奏">
+        <span class="rec-dot" aria-hidden="true"></span>
+        <span id="tmRecordLabel">录制</span>
+      </button>
+      <button type="button" id="tmReplayBtn" class="tm-mini-btn" hidden data-tip="回放刚才的演奏">回放</button>
+      <button type="button" id="tmShareReplayBtn" class="tm-mini-btn" hidden data-tip="复制时光回放链接">分享回放</button>
     </div>
   </div>
 
@@ -79,6 +87,16 @@
     </nav>
 
     <div class="nav-actions">
+      <button type="button" id="guideModeBtn" class="icon-btn active" aria-label="星光导引 (G)" data-tip="星光导引 · G" aria-pressed="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 2.5l2.2 6.3 6.3 2.2-6.3 2.2-2.2 6.3-2.2-6.3-6.3-2.2 6.3-2.2z"/>
+        </svg>
+      </button>
+      <button type="button" id="cinemaIntroBtn" class="icon-btn" aria-label="电影开场 (O)" data-tip="电影开场 · O">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <polygon points="6.5 4.5 19.5 12 6.5 19.5 6.5 4.5"/>
+        </svg>
+      </button>
       <button type="button" id="timeWarpBtn" class="icon-btn" aria-label="时光倒流 (T)" data-tip="时光倒流 · T" aria-pressed="false">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/>
@@ -181,6 +199,10 @@
       </section>
 
       <section class="drawer-section">
+        <label class="switch-row">
+          <span class="switch-label">星光导引 · 光之竖琴</span>
+          <input type="checkbox" id="guideModeSwitch" class="switch-input" role="switch" checked />
+        </label>
         <label class="switch-row">
           <span class="switch-label">Time Machine 自动演奏</span>
           <input type="checkbox" id="autoConcertBtn" class="switch-input" role="switch" />

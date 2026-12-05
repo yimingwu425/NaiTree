@@ -3,6 +3,8 @@ import { clamp, pulseAura } from '../utils.js';
 import { CAMERA_LENSES, HAUTE_PALETTES } from '../config.js';
 
 const TIP_DICTIONARY = {
+  '星光导引 (G)': '星光导引 · G',
+  '电影开场 (O)': '电影开场 · O',
   '时光倒流 (T)': '时光倒流 · T',
   '星穹烟火': '星穹烟火',
   '写火漆信': '写火漆信',
@@ -20,7 +22,8 @@ export function setupControls({
   environment,
   effects,
   mochiSystem,
-  constellations
+  constellations,
+  startCinemaOpening
 }) {
   const { foliageUniforms, snowGlobeMesh, triggerEnergyWave } = tree;
   const { snowMat, triggerIceRipple } = environment;
@@ -51,29 +54,216 @@ export function setupControls({
   }
   wakeUI();
 
-  // First-Visit Sound Wake Invitation Pill (Click to unlock sound + play opening 4-note prelude!)
+  // First-Visit Sound Wake Pill: unlocks audio AND plays the full Audio+Visual Cinema Opening!
   const soundWakeBanner = document.getElementById('soundWakeBanner');
   if (soundWakeBanner) {
     soundWakeBanner.addEventListener('click', (e) => {
       e.stopPropagation();
       wakeUI();
       sound.unlockAndEnable();
-      sound.resetTimeMachine();
       soundWakeBanner.classList.add('dismissed');
-      // Play the unmistakable opening 4-note phrase "Staring at stars..." across 4 front Nailongs!
-      for (let k = 0; k < 4; k++) {
-        setTimeout(() => {
-          const m = mochiItems[(k * 5) % mochiItems.length];
-          if (!m) return;
-          m.squishVel -= 3.2;
-          m.hoverGlow = 1.0;
-          const noteInfo = sound.playTimeMachineStep((k - 1.5) * 0.25, { fromAuto: true });
-          state.resonance = clamp(state.resonance + 0.08, 0, 1);
-          constellations.onTimeMachineNotePlayed(m, noteInfo);
-          if (noteInfo.hasChordHit) triggerIceRipple(0, 0);
-        }, k * 340);
+      if (startCinemaOpening) startCinemaOpening(true);
+    });
+  }
+
+  // Sky-Style Starlight Guide Mode Toggle (G key, navbar icon, or Atelier switch)
+  const guideModeBtn = document.getElementById('guideModeBtn');
+  const guideModeSwitch = document.getElementById('guideModeSwitch');
+  function setGuideMode(on) {
+    state.guideMode = Boolean(on);
+    if (guideModeBtn) {
+      guideModeBtn.classList.toggle('active', state.guideMode);
+      guideModeBtn.setAttribute('aria-pressed', String(state.guideMode));
+    }
+    if (guideModeSwitch) guideModeSwitch.checked = state.guideMode;
+    if (state.guideMode) {
+      constellations.pickNextGuideTarget(mochiItems, null);
+    }
+    sound.playFoley('click');
+    pulseAura();
+  }
+  if (guideModeBtn) {
+    guideModeBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      wakeUI();
+      sound.unlockAndEnable();
+      setGuideMode(!state.guideMode);
+    });
+  }
+  if (guideModeSwitch) {
+    guideModeSwitch.addEventListener('change', (e) => {
+      e.stopPropagation();
+      wakeUI();
+      sound.unlockAndEnable();
+      setGuideMode(Boolean(guideModeSwitch.checked));
+    });
+  }
+
+  // Replay Choreographed 3.6s Cinema Opening Sequence (O key or navbar play icon)
+  function replayCinemaOpening() {
+    wakeUI();
+    sound.unlockAndEnable();
+    if (soundWakeBanner) soundWakeBanner.classList.add('dismissed');
+    if (startCinemaOpening) startCinemaOpening(true);
+  }
+  const cinemaIntroBtn = document.getElementById('cinemaIntroBtn');
+  if (cinemaIntroBtn) {
+    cinemaIntroBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      replayCinemaOpening();
+    });
+  }
+
+  // Performance Recording, Replay & Shareable Time-Replay Link (#replay=...)
+  const tmRecordBtn = document.getElementById('tmRecordBtn');
+  const tmRecordLabel = document.getElementById('tmRecordLabel');
+  const tmReplayBtn = document.getElementById('tmReplayBtn');
+  const tmShareReplayBtn = document.getElementById('tmShareReplayBtn');
+  let replayTimers = [];
+
+  function stopReplay() {
+    replayTimers.forEach((id) => clearTimeout(id));
+    replayTimers = [];
+    state.isReplaying = false;
+    if (tmReplayBtn) {
+      tmReplayBtn.classList.remove('active');
+      tmReplayBtn.textContent = '回放';
+    }
+  }
+
+  function playRecordedEvents(events) {
+    if (!events || !events.length) return;
+    stopReplay();
+    sound.unlockAndEnable();
+    state.isReplaying = true;
+    constellations.resetChain();
+    if (tmReplayBtn) {
+      tmReplayBtn.hidden = false;
+      tmReplayBtn.classList.add('active');
+      tmReplayBtn.textContent = '停止回放';
+    }
+    if (tmShareReplayBtn) tmShareReplayBtn.hidden = false;
+
+    const lastT = events[events.length - 1].t || 0;
+    events.forEach((ev) => {
+      const tid = setTimeout(() => {
+        if (!state.isReplaying) return;
+        const m = mochiItems[ev.i % mochiItems.length];
+        if (!m) return;
+        const pan = clamp(m.curPos.x / 3.8, -0.78, 0.78);
+        const noteInfo = sound.playTimeMachineNoteAt(ev.n, pan);
+        m.squishVel -= 3.2;
+        m.velZ += 2.2;
+        m.hoverGlow = 1.0;
+        state.resonance = clamp(state.resonance + 0.08, 0, 1);
+        constellations.onTimeMachineNotePlayed(m, noteInfo, { isGuidedHit: true });
+        if (noteInfo.hasChordHit) triggerIceRipple(clamp(m.curPos.x * 0.6, -5, 5), clamp(m.curPos.z * 0.6, -5, 5));
+        if (noteInfo.climax) {
+          triggerTimeMachineClimax();
+          sound.playTimeWarp(true);
+        }
+      }, ev.t);
+      replayTimers.push(tid);
+    });
+    const endTid = setTimeout(() => {
+      stopReplay();
+    }, lastT + 1200);
+    replayTimers.push(endTid);
+  }
+
+  if (tmRecordBtn) {
+    tmRecordBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      wakeUI();
+      sound.unlockAndEnable();
+      stopReplay();
+
+      if (!state.isRecording) {
+        state.isRecording = true;
+        state.recordedEvents = [];
+        state.recordStartMs = performance.now();
+        sound.resetTimeMachine();
+        constellations.resetChain();
+        tmRecordBtn.classList.add('recording');
+        if (tmRecordLabel) tmRecordLabel.textContent = '停止录制';
+        if (tmReplayBtn) tmReplayBtn.hidden = true;
+        if (tmShareReplayBtn) tmShareReplayBtn.hidden = true;
+        const hudEl = document.getElementById('timeMachineHud');
+        if (hudEl) hudEl.classList.add('visible');
+        pulseAura();
+      } else {
+        state.isRecording = false;
+        tmRecordBtn.classList.remove('recording');
+        if (tmRecordLabel) tmRecordLabel.textContent = '录制';
+        const hasRec = state.recordedEvents.length > 0;
+        if (tmReplayBtn) tmReplayBtn.hidden = !hasRec;
+        if (tmShareReplayBtn) tmShareReplayBtn.hidden = !hasRec;
+        if (hasRec) {
+          sound.playFoley('reveal');
+          playRecordedEvents(state.recordedEvents);
+        }
       }
     });
+  }
+
+  if (tmReplayBtn) {
+    tmReplayBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      wakeUI();
+      if (state.isReplaying) {
+        stopReplay();
+      } else {
+        playRecordedEvents(state.recordedEvents);
+      }
+    });
+  }
+
+  if (tmShareReplayBtn) {
+    tmShareReplayBtn.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      wakeUI();
+      const encoded = constellations.encodeReplayEvents(state.recordedEvents);
+      if (!encoded) return;
+      const shareUrl = `${window.location.href.split('#')[0]}#replay=${encodeURIComponent(encoded)}`;
+      let copied = false;
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(shareUrl);
+          copied = true;
+        }
+      } catch (_) {}
+      if (!copied) {
+        const ta = document.createElement('textarea');
+        ta.value = shareUrl;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); } catch (_) {}
+        document.body.removeChild(ta);
+      }
+      const prevTxt = tmShareReplayBtn.textContent;
+      tmShareReplayBtn.textContent = '已复制链接 ✓';
+      tmShareReplayBtn.classList.add('active');
+      pulseAura();
+      setTimeout(() => {
+        tmShareReplayBtn.textContent = prevTxt;
+        tmShareReplayBtn.classList.remove('active');
+      }, 2200);
+    });
+  }
+
+  // Auto-load & play shared #replay=... URL if present!
+  const sharedReplay = constellations.decodeReplayHash(window.location.hash);
+  if (sharedReplay && sharedReplay.length) {
+    state.recordedEvents = sharedReplay;
+    if (tmReplayBtn) tmReplayBtn.hidden = false;
+    if (tmShareReplayBtn) tmShareReplayBtn.hidden = false;
+    setTimeout(() => {
+      const hudEl = document.getElementById('timeMachineHud');
+      if (hudEl) hudEl.classList.add('visible');
+      playRecordedEvents(sharedReplay);
+    }, 1100);
   }
 
   // Time Warp / Time Rewind Toggle (T key, navbar button, or drawer switch)
@@ -760,6 +950,8 @@ export function setupControls({
     wakeUI,
     setAtelierOpen,
     setPureZen,
+    setGuideMode,
+    replayCinemaOpening,
     setTimeWarp,
     toggleCinemaTour,
     applyHautePalette,

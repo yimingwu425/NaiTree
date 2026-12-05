@@ -1,11 +1,20 @@
 /* global THREE */
-import { clamp } from '../utils.js';
+import { clamp, lerp } from '../utils.js';
 
 /**
- * Time Machine 3D Starlight Harp Constellations + Floating Musical Notes +
- * Lyric Whisper HUD + Dual-Layer Cursor Stardust Ribbon
+ * Time Machine 3D Starlight Harp Constellations +
+ * Sky-style 3D Starlight Guide Beacon & Directional Light-Arrow +
+ * Performance Recording & Shareable Replay Link Engine +
+ * Floating Musical Notes, Lyric HUD & Dual-Layer Cursor Ribbon
  */
-export function createConstellationSystem({ treeGroup, camera, state, overlayCanvas, foliageUniforms }) {
+export function createConstellationSystem({
+  treeGroup,
+  camera,
+  state,
+  overlayCanvas,
+  foliageUniforms,
+  textures
+}) {
   const overlayCtx = overlayCanvas.getContext('2d');
   const activeStrings = [];
   const floatingNotes = [];
@@ -23,6 +32,146 @@ export function createConstellationSystem({ treeGroup, camera, state, overlayCan
   const SEGMENTS = 22;
   const GLYPHS = ['♪', '♫', '✦', '✧'];
 
+  // =========================================================================
+  // 1. Sky-Style 3D Starlight Guide Beacon (Breathing Halo + Curved Light Arrow)
+  // =========================================================================
+  let guideTargetMochi = null;
+  let guidePrevMochi = null;
+  let guidePhase = 0;
+
+  const guideBeaconGroup = new THREE.Group();
+  guideBeaconGroup.visible = false;
+  treeGroup.add(guideBeaconGroup);
+
+  const guideOuterMat = new THREE.MeshBasicMaterial({
+    color: 0xffe484,
+    transparent: true,
+    opacity: 0.85,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide
+  });
+  const guideOuterRing = new THREE.Mesh(new THREE.RingGeometry(0.38, 0.43, 40), guideOuterMat);
+  guideBeaconGroup.add(guideOuterRing);
+
+  const guideInnerMat = new THREE.MeshBasicMaterial({
+    color: 0xffffff,
+    transparent: true,
+    opacity: 0.72,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide
+  });
+  const guideInnerRing = new THREE.Mesh(new THREE.RingGeometry(0.28, 0.305, 36), guideInnerMat);
+  guideBeaconGroup.add(guideInnerRing);
+
+  const guideCoreGlow = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: textures.warmGlowTex,
+    color: 0xffe896,
+    transparent: true,
+    opacity: 0.55,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false
+  }));
+  guideCoreGlow.scale.set(1.25, 1.25, 1);
+  guideBeaconGroup.add(guideCoreGlow);
+
+  // Curved 3D Directional Starlight Guide Arc flowing from Prev Nailong -> Next Target Nailong
+  const GUIDE_ARC_SEGS = 28;
+  const guideArcPos = new Float32Array((GUIDE_ARC_SEGS + 1) * 3);
+  const guideArcGeo = new THREE.BufferGeometry();
+  guideArcGeo.setAttribute('position', new THREE.BufferAttribute(guideArcPos, 3));
+  const guideArcMat = new THREE.LineBasicMaterial({
+    color: 0xffe484,
+    transparent: true,
+    opacity: 0.58,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false
+  });
+  const guideArcLine = new THREE.Line(guideArcGeo, guideArcMat);
+  guideArcLine.visible = false;
+  treeGroup.add(guideArcLine);
+
+  // Gliding Comet Arrowhead travelling repeatedly along the guide arc!
+  const guideCometSprite = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: textures.warmGlowTex,
+    color: 0xfff8d6,
+    transparent: true,
+    opacity: 0.95,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false
+  }));
+  guideCometSprite.scale.set(0.46, 0.46, 1);
+  guideCometSprite.visible = false;
+  treeGroup.add(guideCometSprite);
+
+  const tmpWp = new THREE.Vector3();
+  const tmpCamDirXZ = new THREE.Vector2();
+
+  function isFrontVisible(item) {
+    tmpWp.copy(item.anchor.position).applyMatrix4(treeGroup.matrixWorld);
+    tmpCamDirXZ.set(camera.position.x, camera.position.z).normalize();
+    const radial = Math.hypot(tmpWp.x, tmpWp.z);
+    if (radial < 0.45) return true;
+    // Dot > 0.22 keeps the guided Nailongs comfortably on the front face facing the user!
+    const facing = (tmpWp.x * tmpCamDirXZ.x + tmpWp.z * tmpCamDirXZ.y) / radial;
+    return facing > 0.22;
+  }
+
+  function pickNextGuideTarget(mochiItems, fromMochi = null) {
+    const frontPool = mochiItems.filter((m) => m !== fromMochi && isFrontVisible(m));
+    if (!frontPool.length) {
+      guideTargetMochi = mochiItems[0] || null;
+      return guideTargetMochi;
+    }
+
+    if (!fromMochi) {
+      // Pick a prominent center-front mid-height Nailong as the inviting first note!
+      let best = frontPool[0];
+      let bestScore = -1e9;
+      for (const m of frontPool) {
+        tmpWp.copy(m.anchor.position).applyMatrix4(treeGroup.matrixWorld);
+        const hScore = 1.0 - Math.abs(m.hNorm - 0.36) * 2.2;
+        const centerScore = 1.0 - Math.abs(tmpWp.x) * 0.25;
+        const sc = hScore + centerScore;
+        if (sc > bestScore) {
+          bestScore = sc;
+          best = m;
+        }
+      }
+      guidePrevMochi = null;
+      guideTargetMochi = best;
+      return best;
+    }
+
+    // Choose a comfortable neighbor 1.05..2.55 units away in a graceful harp-sweep curve
+    let best = frontPool[0];
+    let bestScore = -1e9;
+    const fromPos = fromMochi.curPos;
+    for (const m of frontPool) {
+      const dist = m.curPos.distanceTo(fromPos);
+      // Sweet spot distance: close enough for an intuitive swipe, far enough to feel spatial!
+      const distScore = 1.0 - Math.abs(dist - 1.65) * 0.65;
+      // Gentle bias to sweep diagonally across the tree
+      const heightBias = (fromMochi.hNorm > 0.72) ? (fromMochi.hNorm - m.hNorm) * 0.8 : (m.hNorm - fromMochi.hNorm) * 0.35;
+      const sc = distScore + heightBias + Math.random() * 0.22;
+      if (sc > bestScore) {
+        bestScore = sc;
+        best = m;
+      }
+    }
+    guidePrevMochi = fromMochi;
+    guideTargetMochi = best;
+    return best;
+  }
+
+  function getGuideTarget() {
+    return guideTargetMochi;
+  }
+
+  // =========================================================================
+  // 2. Lyric HUD + Vibrating 3D Harp Strings + Floating Note Glyphs
+  // =========================================================================
   function showLyricHud(noteInfo) {
     if (!hudEl) return;
     if (lyricEl && lyricEl.textContent !== noteInfo.lyric) {
@@ -40,18 +189,26 @@ export function createConstellationSystem({ treeGroup, camera, state, overlayCan
     hudEl.classList.add('visible');
     if (hudHideTimer) clearTimeout(hudHideTimer);
     hudHideTimer = setTimeout(() => {
-      if (!state.autoConcert) hudEl.classList.remove('visible');
-    }, 5200);
+      if (!state.autoConcert && !state.isRecording && !state.isReplaying) {
+        hudEl.classList.remove('visible');
+      }
+    }, 5600);
   }
 
-  /**
-   * Weaves a glowing, vibrating 3D Bezier harp string between the previous
-   * touched Nailong and the newly touched Nailong, and launches a 2D note glint!
-   */
-  function onTimeMachineNotePlayed(mochiItem, noteInfo) {
+  function onTimeMachineNotePlayed(mochiItem, noteInfo, { isGuidedHit = false } = {}) {
     showLyricHud(noteInfo);
 
-    // 1. Spawn a floating translucent musical glyph at the Nailong's projected screen coords
+    // Record event if Performance Recording is active!
+    if (state.isRecording && state.recordedEvents.length < 160) {
+      const now = performance.now();
+      if (state.recordedEvents.length === 0) state.recordStartMs = now;
+      state.recordedEvents.push({
+        i: mochiItem.index,
+        t: Math.round(now - state.recordStartMs),
+        n: noteInfo.index
+      });
+    }
+
     const wp = new THREE.Vector3();
     mochiItem.anchor.getWorldPosition(wp);
     wp.y -= 0.22;
@@ -63,28 +220,25 @@ export function createConstellationSystem({ treeGroup, camera, state, overlayCan
         x: sx,
         y: sy,
         vx: (Math.random() - 0.5) * 32,
-        vy: -(48 + Math.random() * 26),
-        glyph: noteInfo.climax ? '✦' : GLYPHS[noteInfo.index % GLYPHS.length],
-        noteName: noteInfo.noteName,
-        isChorus: noteInfo.chorus,
+        vy: -(50 + Math.random() * 26),
+        glyph: (noteInfo.climax || isGuidedHit) ? '✦' : GLYPHS[noteInfo.index % GLYPHS.length],
+        isChorus: noteInfo.chorus || isGuidedHit,
         isClimax: noteInfo.climax,
         age: 0,
-        life: noteInfo.climax ? 2.1 : 1.35
+        life: noteInfo.climax ? 2.1 : 1.4
       });
     }
 
-    // 2. Connect previous Nailong -> current Nailong with a vibrating 3D starlight harp string!
     if (lastMochiAnchor && lastMochiAnchor !== mochiItem) {
       const p0 = lastMochiAnchor.curPos.clone();
       const p1 = mochiItem.curPos.clone();
       p0.y -= 0.30;
       p1.y -= 0.30;
 
-      if (p0.distanceTo(p1) < 7.5) {
+      if (p0.distanceTo(p1) < 7.8) {
         const mid = p0.clone().add(p1).multiplyScalar(0.5);
-        // Arch gently outward from the tree spine for sculptural silhouette
         const outward = new THREE.Vector3(mid.x, 0, mid.z);
-        if (outward.lengthSq() > 0.001) outward.normalize().multiplyScalar(0.45);
+        if (outward.lengthSq() > 0.001) outward.normalize().multiplyScalar(0.48);
         mid.add(outward);
         mid.y += 0.24;
 
@@ -92,8 +246,8 @@ export function createConstellationSystem({ treeGroup, camera, state, overlayCan
         const geo = new THREE.BufferGeometry();
         geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
 
-        const stringColor = noteInfo.climax
-          ? new THREE.Color('#fff4b8')
+        const stringColor = (noteInfo.climax || isGuidedHit)
+          ? new THREE.Color('#fff2a6')
           : (noteInfo.chorus
             ? foliageUniforms.uPal4.value.clone().lerp(new THREE.Color('#ffffff'), 0.45)
             : foliageUniforms.uPal3.value.clone().lerp(new THREE.Color('#fff8dc'), 0.4));
@@ -101,7 +255,7 @@ export function createConstellationSystem({ treeGroup, camera, state, overlayCan
         const mat = new THREE.LineBasicMaterial({
           color: stringColor,
           transparent: true,
-          opacity: 0.92,
+          opacity: 0.94,
           blending: THREE.AdditiveBlending,
           depthWrite: false
         });
@@ -116,13 +270,12 @@ export function createConstellationSystem({ treeGroup, camera, state, overlayCan
           toItem: mochiItem,
           midOffset: outward.setY(0.24),
           age: 0,
-          life: noteInfo.climax ? 3.8 : 2.35,
+          life: noteInfo.climax ? 3.8 : 2.5,
           freq: 22 + (noteInfo.midi - 68) * 1.6,
-          amp: noteInfo.chorus ? 0.14 : 0.095
+          amp: (noteInfo.chorus || isGuidedHit) ? 0.15 : 0.10
         });
 
-        // Cap active strings for silky 60fps
-        while (activeStrings.length > 26) {
+        while (activeStrings.length > 28) {
           const old = activeStrings.shift();
           treeGroup.remove(old.line);
           old.geo.dispose();
@@ -143,15 +296,123 @@ export function createConstellationSystem({ treeGroup, camera, state, overlayCan
     if (cursorTrail.length > 26) cursorTrail.shift();
   }
 
-  function update(dt) {
-    const lm = state.lightModeBlend;
+  // Compact Shareable Replay Encoder/Decoder (#replay=i.t.n,i.t.n,...)
+  function encodeReplayEvents(events) {
+    if (!events || !events.length) return '';
+    return events.map((e) => `${e.i}.${e.t}.${e.n}`).join(',');
+  }
 
-    // Update resonance bar smoothly as it decays
+  function decodeReplayHash(hashStr) {
+    if (!hashStr || !hashStr.startsWith('#replay=')) return null;
+    try {
+      const raw = decodeURIComponent(hashStr.slice(8));
+      const events = raw.split(',').map((chunk) => {
+        const parts = chunk.split('.');
+        if (parts.length < 3) return null;
+        const i = parseInt(parts[0], 10);
+        const t = parseInt(parts[1], 10);
+        const n = parseInt(parts[2], 10);
+        if (Number.isNaN(i) || Number.isNaN(t) || Number.isNaN(n)) return null;
+        return { i, t: clamp(t, 0, 120000), n };
+      }).filter(Boolean);
+      return events.length ? events.slice(0, 160) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function update(dt, mochiItems) {
+    const lm = state.lightModeBlend;
+    guidePhase += dt;
+
     if (resonanceFillEl) {
       resonanceFillEl.style.width = `${Math.round(clamp(state.resonance, 0, 1) * 100)}%`;
     }
 
-    // 1. Update 3D Plucked Starlight Harp Strings
+    // 1. Update Sky-Style 3D Starlight Guide Beacon & Curved Light Arrow
+    const showGuide = state.guideMode && !state.autoConcert && !state.isReplaying && !state.introActive;
+    if (showGuide && mochiItems && mochiItems.length) {
+      // Ensure target stays on the front camera-facing hemisphere as user rotates!
+      if (!guideTargetMochi || !isFrontVisible(guideTargetMochi)) {
+        pickNextGuideTarget(mochiItems, null);
+      }
+
+      // Apply glowing lantern uniform exclusively to the target Nailong
+      for (let i = 0; i < mochiItems.length; i++) {
+        const m = mochiItems[i];
+        const targetVal = (m === guideTargetMochi) ? (0.65 + 0.35 * Math.sin(guidePhase * 4.2)) : 0.0;
+        m.rig.shaderMat.uniforms.uGuideGlow.value = lerp(m.rig.shaderMat.uniforms.uGuideGlow.value, targetVal, Math.min(1, dt * 8));
+      }
+
+      if (guideTargetMochi) {
+        guideBeaconGroup.visible = true;
+        guideBeaconGroup.position.set(
+          guideTargetMochi.curPos.x,
+          guideTargetMochi.curPos.y - 0.34 + guideTargetMochi.hopOffset,
+          guideTargetMochi.curPos.z
+        );
+        // Face camera cleanly
+        guideBeaconGroup.lookAt(camera.position);
+
+        const breath = 1.0 + Math.sin(guidePhase * 4.0) * 0.14;
+        const rippleCycle = (guidePhase * 0.95) % 1.0;
+        guideOuterRing.scale.setScalar(0.95 + rippleCycle * 0.55);
+        guideOuterMat.opacity = (1.0 - rippleCycle) * (lm > 0.5 ? 0.65 : 0.92);
+        guideInnerRing.scale.setScalar(breath);
+        guideInnerMat.opacity = (0.55 + 0.35 * Math.sin(guidePhase * 4.0)) * (lm > 0.5 ? 0.55 : 0.85);
+        guideCoreGlow.scale.setScalar(1.15 + Math.sin(guidePhase * 3.6) * 0.2);
+        guideCoreGlow.material.opacity = (lm > 0.5 ? 0.25 : 0.52);
+
+        // Draw flowing 3D curved light-arrow from previous Nailong -> next target Nailong!
+        if (guidePrevMochi && guidePrevMochi !== guideTargetMochi && isFrontVisible(guidePrevMochi)) {
+          guideArcLine.visible = true;
+          guideCometSprite.visible = true;
+          const p0 = guidePrevMochi.curPos;
+          const p1 = guideTargetMochi.curPos;
+          const mx = (p0.x + p1.x) * 0.5;
+          const my = (p0.y + p1.y) * 0.5 - 0.32 + 0.38;
+          const mz = (p0.z + p1.z) * 0.5;
+          const rad = Math.hypot(mx, mz) || 1;
+          const ox = mx + (mx / rad) * 0.52;
+          const oz = mz + (mz / rad) * 0.52;
+
+          for (let k = 0; k <= GUIDE_ARC_SEGS; k++) {
+            const t = k / GUIDE_ARC_SEGS;
+            const it = 1 - t;
+            guideArcPos[k * 3]     = it * it * p0.x + 2 * it * t * ox + t * t * p1.x;
+            guideArcPos[k * 3 + 1] = it * it * (p0.y - 0.32) + 2 * it * t * my + t * t * (p1.y - 0.32);
+            guideArcPos[k * 3 + 2] = it * it * p0.z + 2 * it * t * oz + t * t * p1.z;
+          }
+          guideArcGeo.attributes.position.needsUpdate = true;
+          guideArcMat.opacity = (0.32 + 0.22 * Math.sin(guidePhase * 3.8)) * (lm > 0.5 ? 0.65 : 1.0);
+
+          // Gliding luminous comet bead travelling along the arc to show swipe direction!
+          const ct = (guidePhase * 1.15) % 1.0;
+          const cit = 1 - ct;
+          guideCometSprite.position.set(
+            cit * cit * p0.x + 2 * cit * ct * ox + ct * ct * p1.x,
+            cit * cit * (p0.y - 0.32) + 2 * cit * ct * my + ct * ct * (p1.y - 0.32),
+            cit * cit * p0.z + 2 * cit * ct * oz + ct * ct * p1.z
+          );
+          guideCometSprite.material.opacity = Math.sin(ct * Math.PI) * 0.95;
+        } else {
+          guideArcLine.visible = false;
+          guideCometSprite.visible = false;
+        }
+      }
+    } else {
+      guideBeaconGroup.visible = false;
+      guideArcLine.visible = false;
+      guideCometSprite.visible = false;
+      if (mochiItems) {
+        for (let i = 0; i < mochiItems.length; i++) {
+          const uG = mochiItems[i].rig.shaderMat.uniforms.uGuideGlow;
+          if (uG.value > 0.002) uG.value = lerp(uG.value, 0, Math.min(1, dt * 8));
+        }
+      }
+    }
+
+    // 2. Update 3D Plucked Starlight Harp Strings
     for (let i = activeStrings.length - 1; i >= 0; i--) {
       const s = activeStrings[i];
       s.age += dt;
@@ -176,20 +437,16 @@ export function createConstellationSystem({ treeGroup, camera, state, overlayCan
       for (let k = 0; k <= SEGMENTS; k++) {
         const t = k / SEGMENTS;
         const it = 1 - t;
-        // Quadratic Bezier + standing-wave harp vibration
-        const bx = it * it * p0.x + 2 * it * t * mx + t * t * p1.x;
-        const by = it * it * (p0.y - 0.30) + 2 * it * t * my + t * t * (p1.y - 0.30) + Math.sin(t * Math.PI) * vib;
-        const bz = it * it * p0.z + 2 * it * t * mz + t * t * p1.z;
-        arr[k * 3]     = bx;
-        arr[k * 3 + 1] = by;
-        arr[k * 3 + 2] = bz;
+        arr[k * 3]     = it * it * p0.x + 2 * it * t * mx + t * t * p1.x;
+        arr[k * 3 + 1] = it * it * (p0.y - 0.30) + 2 * it * t * my + t * t * (p1.y - 0.30) + Math.sin(t * Math.PI) * vib;
+        arr[k * 3 + 2] = it * it * p0.z + 2 * it * t * mz + t * t * p1.z;
       }
       s.geo.attributes.position.needsUpdate = true;
       const fade = Math.pow(1 - s.age / s.life, 1.4);
       s.mat.opacity = fade * (lm > 0.5 ? 0.52 : 0.92);
     }
 
-    // 2. Render 2D Overlay: Cursor Stardust Ribbon + Sparkles + Floating Musical Notes
+    // 3. Render 2D Overlay: Cursor Stardust Ribbon + Sparkles + Floating Musical Notes
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     overlayCtx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
 
@@ -270,7 +527,6 @@ export function createConstellationSystem({ treeGroup, camera, state, overlayCan
       overlayCtx.fill();
     }
 
-    // Floating Musical Note Glyphs rising from played Nailongs
     overlayCtx.textAlign = 'center';
     overlayCtx.textBaseline = 'middle';
     for (let i = floatingNotes.length - 1; i >= 0; i--) {
@@ -297,8 +553,12 @@ export function createConstellationSystem({ treeGroup, camera, state, overlayCan
 
   return {
     onTimeMachineNotePlayed,
+    pickNextGuideTarget,
+    getGuideTarget,
     resetChain,
     pushCursorPoint,
+    encodeReplayEvents,
+    decodeReplayHash,
     update
   };
 }

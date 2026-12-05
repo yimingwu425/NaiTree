@@ -162,15 +162,26 @@ export function createInitialState() {
     sitLookPitch: 0.14,
 
     lensIdx: 0,
-    camDistCur: 14.6,
-    camYCur: 1.55,
-    lookYCur: 4.85,
+    camDistCur: 16.4,
+    camYCur: 0.78,
+    lookYCur: 4.95,
     introProgress: 0,
+    introActive: true,
+    introElapsed: 0,
+    introDuration: 3.6,
 
-    yaw: -0.45,
+    yaw: -1.12,
     yawVel: 0.0042,
     pitchOffset: 0.0,
     targetPitchOffset: 0.0,
+
+    // Starlight Harp Guide, Macro Jelly SSS & Recording/Replay
+    guideMode: true,
+    macroJellyFactor: 0,
+    isRecording: false,
+    isReplaying: false,
+    recordedEvents: [],
+    recordStartMs: 0,
 
     pointerNormX: 0,
     pointerNormY: 0,

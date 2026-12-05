@@ -166,6 +166,12 @@
   box-shadow: 0 0 18px var(--chronos-glow);
 }
 
+#guideModeBtn.active {
+  background: var(--chronos-glow);
+  color: var(--chronos-gold);
+  box-shadow: 0 0 14px var(--chronos-glow);
+}
+
 #timeWarpBtn.active svg {
   animation: chronosSpinReverse 3.2s linear infinite;
 }
@@ -378,6 +384,67 @@
   background: linear-gradient(90deg, var(--accent), var(--chronos-gold));
   box-shadow: 0 0 10px var(--chronos-glow);
   transition: width 240ms var(--ease-apple);
+}
+
+/* Compact Recording / Replay / Share Pill Bar */
+.tm-studio-bar {
+  margin-top: 2px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 6px;
+  border-radius: var(--r-pill);
+  background: var(--surface-glass-pill);
+  border: 1px solid var(--edge-glass);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  pointer-events: auto;
+}
+
+.tm-mini-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: var(--r-pill);
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.tm-mini-btn:hover {
+  background: var(--subtle);
+  color: var(--text);
+}
+
+.tm-mini-btn.recording {
+  background: rgb(239 68 68 / 0.22);
+  color: #f87171;
+  font-weight: 600;
+}
+
+.tm-mini-btn.active {
+  background: var(--chronos-glow);
+  color: var(--chronos-gold);
+  font-weight: 600;
+}
+
+.rec-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.tm-mini-btn.recording .rec-dot {
+  animation: wakePulse 1s ease-in-out infinite;
 }
 
 /* =========================================================================

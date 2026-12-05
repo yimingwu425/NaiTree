@@ -21,6 +21,7 @@ export function setupInteraction({
   const {
     mochiItems,
     mochiHitMeshes,
+    treeOccluderMesh,
     partySeats,
     partyCupHits,
     photoHitMeshes,
@@ -40,6 +41,7 @@ export function setupInteraction({
   const dragHitWorld = new THREE.Vector3();
   const forcePlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
   const forceHit = new THREE.Vector3();
+  const tmpHitWorld = new THREE.Vector3();
 
   let lastHoveredMochi = null;
   let lastPointerX = 0;
@@ -57,10 +59,89 @@ export function setupInteraction({
     lastPointerY = clientY;
   }
 
+  /**
+   * Front-Hemisphere + Inner Tree Core Occlusion Raycast:
+   * Strictly prevents clicking, dragging, or brushing through gaps onto Nailongs
+   * on the opposite (back) side of the tree!
+   */
+  function findFrontMochiHit() {
+    const hits = raycaster.intersectObjects(mochiHitMeshes, false);
+    if (!hits.length) return null;
+
+    let maxAllowedDist = Infinity;
+    if (state.spatialMode === 'tree' && !state.gatherActive) {
+      const occHits = raycaster.intersectObject(treeOccluderMesh, false);
+      if (occHits.length > 0) {
+        maxAllowedDist = occHits[0].distance + 0.14;
+      }
+    }
+
+    const camXZLen = Math.hypot(camera.position.x, camera.position.z);
+    const camDirX = camXZLen > 0.001 ? camera.position.x / camXZLen : 0;
+    const camDirZ = camXZLen > 0.001 ? camera.position.z / camXZLen : 1;
+
+    for (let i = 0; i < hits.length; i++) {
+      const h = hits[i];
+      if (h.distance > maxAllowedDist) continue;
+      const item = h.object.userData.mochiItem;
+      if (!item) continue;
+
+      if (state.spatialMode !== 'scatter' && !state.sitPovActive) {
+        item.anchor.getWorldPosition(tmpHitWorld);
+        const radXZ = Math.hypot(tmpHitWorld.x, tmpHitWorld.z);
+        if (radXZ > 0.35) {
+          const facing = (tmpHitWorld.x * camDirX + tmpHitWorld.z * camDirZ) / radXZ;
+          if (facing < -0.05) continue;
+        }
+      }
+      return item;
+    }
+    return null;
+  }
+
+  function handleQuantizedNoteFired(m, noteInfo) {
+    const isGuidedHit = Boolean(state.guideMode && constellations.getGuideTarget() === m);
+
+    m.squishVel -= (isGuidedHit ? 3.4 : 2.5) * (0.5 + state.bounciness * 0.65);
+    m.velZ += (Math.random() - 0.5) * 3.0;
+    if (isGuidedHit) m.hopVel = Math.max(m.hopVel, 1.35);
+    m.hoverGlow = 1.0;
+
+    state.resonance = clamp(state.resonance + (isGuidedHit ? 0.11 : (noteInfo.chorus ? 0.085 : 0.06)), 0, 1);
+    state.comboCount += 1;
+    state.lastBrushMs = performance.now();
+
+    constellations.onTimeMachineNotePlayed(m, noteInfo, { isGuidedHit });
+
+    // Advance the Sky-style Starlight Guide Beacon to the next front-facing Nailong!
+    if (state.guideMode) {
+      constellations.pickNextGuideTarget(mochiItems, m);
+    }
+
+    if (noteInfo.hasChordHit || noteInfo.chorus || isGuidedHit) {
+      const wp = new THREE.Vector3();
+      m.anchor.getWorldPosition(wp);
+      triggerIceRipple(clamp(wp.x * 0.7, -6, 6), clamp(wp.z * 0.7, -6, 6));
+      effects.spawnStardustBurst(
+        wp.clone().add(new THREE.Vector3(0, -0.25, 0)),
+        isGuidedHit ? 14 : (noteInfo.chorus ? 8 : 5),
+        isGuidedHit && Math.random() > 0.65
+      );
+    }
+
+    if (noteInfo.climax) {
+      triggerTimeMachineClimax();
+      sound.playTimeWarp(true);
+    }
+  }
+
   container.addEventListener('pointerdown', (e) => {
     controls.wakeUI();
     sound.unlockAndEnable();
     controls.setAtelierOpen(false);
+
+    // Yield cinematic opening crane shot smoothly if user grabs the scene early
+    if (state.introActive) state.introActive = false;
 
     updateNDC(e.clientX, e.clientY);
     state.lastDragX = e.clientX;
@@ -68,23 +149,20 @@ export function setupInteraction({
     state.movedDist = 0;
 
     raycaster.setFromCamera(pointerNDC, camera);
-    const hits = raycaster.intersectObjects(mochiHitMeshes, false);
-    if (hits.length > 0 && !state.sitPovActive) {
-      const picked = hits[0].object.userData.mochiItem;
-      if (picked) {
-        state.draggedMochi = picked;
-        picked.isDragged = true;
-        const wp = new THREE.Vector3();
-        picked.anchor.getWorldPosition(wp);
-        const camDir = new THREE.Vector3();
-        camera.getWorldDirection(camDir);
-        dragPlane.setFromNormalAndCoplanarPoint(camDir.negate(), wp);
-        picked.dragLocalTarget.copy(picked.curPos);
-        picked.squishVel -= 3.2;
-        sound.playFoley('extrude');
-        container.classList.add('dragging');
-        return;
-      }
+    const picked = !state.sitPovActive ? findFrontMochiHit() : null;
+    if (picked) {
+      state.draggedMochi = picked;
+      picked.isDragged = true;
+      const wp = new THREE.Vector3();
+      picked.anchor.getWorldPosition(wp);
+      const camDir = new THREE.Vector3();
+      camera.getWorldDirection(camDir);
+      dragPlane.setFromNormalAndCoplanarPoint(camDir.negate(), wp);
+      picked.dragLocalTarget.copy(picked.curPos);
+      picked.squishVel -= 3.2;
+      sound.playFoley('extrude');
+      container.classList.add('dragging');
+      return;
     }
 
     state.isDraggingScene = true;
@@ -96,7 +174,6 @@ export function setupInteraction({
     constellations.pushCursorPoint(e.clientX, e.clientY);
 
     raycaster.setFromCamera(pointerNDC, camera);
-    // Project pointer onto mid-tree plane so snow/stardust swirls organically around the cursor!
     if (raycaster.ray.intersectPlane(forcePlane, forceHit)) {
       state.pointerWorld3D.lerp(forceHit, 0.35);
     }
@@ -134,45 +211,21 @@ export function setupInteraction({
       return;
     }
 
-    const hoverHits = raycaster.intersectObjects([starHitMesh, ...mochiHitMeshes, ...greetingCardHits, ...photoHitMeshes], false);
-    container.classList.toggle('hovering-interactive', hoverHits.length > 0);
+    const frontMochi = findFrontMochiHit();
+    const otherHits = frontMochi ? [] : raycaster.intersectObjects([starHitMesh, ...greetingCardHits, ...photoHitMeshes], false);
+    container.classList.toggle('hovering-interactive', Boolean(frontMochi) || otherHits.length > 0);
 
-    if (hoverHits.length > 0 && hoverHits[0].object.userData.mochiItem) {
-      const m = hoverHits[0].object.userData.mochiItem;
-      const nowMs = performance.now();
-      if (m !== lastHoveredMochi && (nowMs - state.lastBrushMs) >= 80) {
-        lastHoveredMochi = m;
-        m.squishVel -= 2.5 * (0.5 + state.bounciness * 0.65);
-        m.velZ += (Math.random() - 0.5) * 2.8;
-        m.hoverGlow = 1.0;
+    if (frontMochi && !state.autoConcert && !state.isReplaying) {
+      if (frontMochi !== lastHoveredMochi) {
+        lastHoveredMochi = frontMochi;
+        // Immediate tactile jelly squish feedback on touch, while audio snaps to steady waltz tempo!
+        frontMochi.squishVel -= 1.5;
+        frontMochi.hoverGlow = Math.max(frontMochi.hoverGlow, 0.72);
 
-        // Brush across Nailongs -> Play sequential note of《Time Machine》!
         const pan = clamp(pointerNDC.x * 0.8, -0.8, 0.8);
-        const noteInfo = sound.playTimeMachineStep(pan);
-
-        // Build Harmonic Resonance (wakes up 3D Chronos Astrolabe Rings & Aurora!)
-        state.resonance = clamp(state.resonance + (noteInfo.chorus ? 0.085 : 0.06), 0, 1);
-        state.comboCount += 1;
-        state.lastBrushMs = nowMs;
-
-        // Weave vibrating 3D Starlight Harp Constellation String + Floating Note + Lyric HUD!
-        constellations.onTimeMachineNotePlayed(m, noteInfo);
-
-        // Send a delicate concentric frequency ripple across the mirror lake on chord hits!
-        if (noteInfo.hasChordHit || noteInfo.chorus) {
-          const wp = new THREE.Vector3();
-          m.anchor.getWorldPosition(wp);
-          triggerIceRipple(clamp(wp.x * 0.7, -6, 6), clamp(wp.z * 0.7, -6, 6));
-          effects.spawnStardustBurst(wp.clone().add(new THREE.Vector3(0, -0.25, 0)), noteInfo.chorus ? 8 : 5, false);
-        }
-
-        // Climax finale ("I wish I could go back in time") -> Automatic Time Warp Spectacle!
-        if (noteInfo.climax) {
-          triggerTimeMachineClimax();
-          sound.playTimeWarp(true);
-        }
+        sound.requestQuantizedTimeMachineStep(frontMochi, pan, handleQuantizedNoteFired);
       }
-    } else {
+    } else if (!frontMochi) {
       lastHoveredMochi = null;
     }
   });
@@ -278,6 +331,7 @@ export function setupInteraction({
   container.addEventListener('wheel', (e) => {
     e.preventDefault();
     controls.wakeUI();
+    if (state.introActive) state.introActive = false;
     CAMERA_LENSES[state.lensIdx].dist = clamp(CAMERA_LENSES[state.lensIdx].dist + e.deltaY * 0.005, 5.0, 16.5);
   }, { passive: false });
 
@@ -300,6 +354,8 @@ export function setupInteraction({
     else if (e.key === '4') setSpatialMode('nebula');
     else if (e.key === '5') setSpatialMode('vortex');
     else if (e.key === '6') setSpatialMode('helix');
+    else if (k === 'g') controls.setGuideMode(!state.guideMode);
+    else if (k === 'o') controls.replayCinemaOpening();
     else if (k === 't') controls.setTimeWarp(!state.timeWarpActive);
     else if (k === 'w') triggerMochiDominoWave();
     else if (k === 'f') effects.launchFireworkVolley(4);

@@ -523,11 +523,68 @@ export function createSoundEngine({ onAudioPulse } = {}) {
     } catch (_) {}
   }
 
+  // =========================================================================
+  // Steady-Tempo Quantized Brush Engine
+  // - Notes ONLY sound when the user genuinely brushes a Nailong
+  // - Tempo stays locked to a smooth, musical《Time Machine》waltz groove
+  //   (fast swipes queue at most 1 next-beat note; stopping stops immediately)
+  // =========================================================================
+  let nextBeatAllowedMs = 0;
+  let pendingBrush = null;
+  let pendingTimer = null;
+
+  function cancelQuantizedQueue() {
+    if (pendingTimer) {
+      clearTimeout(pendingTimer);
+      pendingTimer = null;
+    }
+    pendingBrush = null;
+  }
+
+  function fireQuantizedBrush(payload) {
+    const noteInfo = playTimeMachineStep(payload.panX);
+    // Steady musical beat interval derived from the real waltz score (never erratic!)
+    const beatMs = clamp(Math.round((noteInfo.nextDelayMs || 360) * 0.86), 275, 480);
+    nextBeatAllowedMs = performance.now() + beatMs;
+    if (payload.onFire) payload.onFire(payload.mochiItem, noteInfo);
+  }
+
+  function requestQuantizedTimeMachineStep(mochiItem, panX, onFire) {
+    const now = performance.now();
+    if (now >= nextBeatAllowedMs) {
+      cancelQuantizedQueue();
+      fireQuantizedBrush({ mochiItem, panX, onFire });
+      return true;
+    }
+    // User brushed ahead of the beat: hold ONLY the latest touched Nailong for the exact next beat
+    pendingBrush = { mochiItem, panX, onFire };
+    if (!pendingTimer) {
+      const waitMs = Math.max(12, nextBeatAllowedMs - now);
+      pendingTimer = setTimeout(() => {
+        pendingTimer = null;
+        const job = pendingBrush;
+        pendingBrush = null;
+        if (job) fireQuantizedBrush(job);
+      }, waitMs);
+    }
+    return false;
+  }
+
+  // Exact indexed playback for Shareable Time-Replay mode
+  function playTimeMachineNoteAt(scoreIdx, panX = 0) {
+    const safeIdx = ((scoreIdx % TIME_MACHINE_SCORE.length) + TIME_MACHINE_SCORE.length) % TIME_MACHINE_SCORE.length;
+    songCursor = safeIdx;
+    return playTimeMachineStep(panX, { fromAuto: true });
+  }
+
   return {
     unlockAndEnable,
     toggle,
     isEnabled,
     playTimeMachineStep,
+    requestQuantizedTimeMachineStep,
+    cancelQuantizedQueue,
+    playTimeMachineNoteAt,
     resetTimeMachine,
     playTimeWarp,
     playFoley

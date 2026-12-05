@@ -32,6 +32,17 @@ export function createMochiSystem({
   const sharedMochiRimA = { value: new THREE.Color(initPal.auroraA) };
   const sharedMochiRimB = { value: new THREE.Color(initPal.auroraB) };
   const sharedMochiLightMode = { value: state.lightModeBlend };
+  const sharedMochiMacroJelly = { value: 0.0 };
+  const sharedMochiTime = { value: 0.0 };
+  const sharedMochiCamYaw = { value: 0.0 };
+
+  // Invisible conical tree core occluder: blocks raycasts from passing through the tree onto back-side Nailongs!
+  const treeOccluderMesh = new THREE.Mesh(
+    new THREE.ConeGeometry(TREE_BASE_RADIUS * 0.86, TREE_HEIGHT * 0.96, 24),
+    new THREE.MeshBasicMaterial({ visible: false })
+  );
+  treeOccluderMesh.position.y = TREE_BASE_Y + TREE_HEIGHT * 0.48;
+  treeGroup.add(treeOccluderMesh);
 
   const mochiQuadGeo = new THREE.PlaneGeometry(0.76, 0.78, 10, 18);
   mochiQuadGeo.translate(0, -0.36, 0);
@@ -58,9 +69,13 @@ export function createMochiSystem({
         uCrownPinch: { value: 0.0 },
         uClipTopV: { value: 0.0 },
         uHoverGlow: { value: 0.0 },
+        uGuideGlow: { value: 0.0 },
         uRimColorA: sharedMochiRimA,
         uRimColorB: sharedMochiRimB,
-        uLightMode: sharedMochiLightMode
+        uLightMode: sharedMochiLightMode,
+        uMacroJelly: sharedMochiMacroJelly,
+        uTime: sharedMochiTime,
+        uCamYaw: sharedMochiCamYaw
       },
       vertexShader: `
         uniform float uSquish;
@@ -99,9 +114,13 @@ export function createMochiSystem({
         uniform float uFlipX;
         uniform float uClipTopV;
         uniform float uHoverGlow;
+        uniform float uGuideGlow;
         uniform vec3 uRimColorA;
         uniform vec3 uRimColorB;
         uniform float uLightMode;
+        uniform float uMacroJelly;
+        uniform float uTime;
+        uniform float uCamYaw;
         varying vec2 vUv;
 
         vec4 sampleCell(float idx, float flip) {
@@ -129,14 +148,55 @@ export function createMochiSystem({
 
           if (texel.a < 0.06) discard;
 
-          vec2 centered = (vUv - vec2(0.5, 0.48)) * vec2(2.15, 2.0);
-          float rad = clamp(length(centered), 0.0, 1.0);
-          float rimMask = smoothstep(0.68, 0.98, rad) * (0.07 + uHoverGlow * 0.28);
+          // 1. Procedural 3D Soft-Body Dome Normal for MatCap & Subsurface Jelly Shading
+          vec2 centered = (vUv - vec2(0.5, 0.48)) * vec2(2.12, 1.98);
+          float r2 = dot(centered, centered);
+          float rad = clamp(sqrt(r2), 0.0, 1.0);
+          vec3 N = normalize(vec3(centered.x * 0.78, centered.y * 0.72, sqrt(max(0.08, 1.0 - min(r2, 0.92)))));
+          vec3 V = vec3(0.0, 0.0, 1.0);
+
+          // Avoid washing out jet-black pupils/face details: detect dark ink regions
+          float texLuma = dot(texel.rgb, vec3(0.299, 0.587, 0.114));
+          float bodyMask = smoothstep(0.14, 0.38, texLuma);
+
+          // 2. Real-Time Orbiting Studio MatCap Specular Sheen (glides softly as tree rotates!)
+          vec3 keyDir = normalize(vec3(0.36 + sin(uCamYaw) * 0.25, 0.62, 0.72));
+          vec3 halfKey = normalize(keyDir + V);
+          float specBroad = pow(max(0.0, dot(N, halfKey)), 14.0) * 0.14;
+          float specGloss = pow(max(0.0, dot(N, halfKey)), 52.0) * (0.24 + uMacroJelly * 0.26);
+
+          // 3. Subsurface Gummy / Jelly Translucency (SSS) — intensifies in Macro close-up & when singing!
+          float fresnel = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 2.35);
+          float jellyAmt = clamp(0.22 + uMacroJelly * 0.68 + uHoverGlow * 0.42 + uGuideGlow * 0.35, 0.0, 1.2);
+          vec3 sssTint = mix(vec3(1.0, 0.76, 0.36), uRimColorA, 0.35);
+          vec3 sssGlow = sssTint * fresnel * jellyAmt * (0.34 * bodyMask) * mix(1.0, 0.58, uLightMode);
+
+          // 4. Internal Breathing Heartbeat Core Luminescence (warm belly glow on music & guide pulse)
+          float bellyDist = length((vUv - vec2(0.5, 0.38)) * vec2(2.4, 2.2));
+          float coreBreath = exp(-bellyDist * bellyDist * 2.6) * (0.04 + 0.025 * sin(uTime * 2.4) + uHoverGlow * 0.24 + uGuideGlow * 0.22);
+          vec3 innerLum = mix(vec3(1.0, 0.90, 0.58), uRimColorA, 0.35) * coreBreath * bodyMask;
+
+          // 5. Soft Grounded Bottom Contact Shadow Occlusion for 3D sculptural depth
+          float bottomAO = mix(1.0, 0.87, smoothstep(0.74, 0.98, v) * (1.0 - uHoverGlow * 0.5));
+
+          // 6. Palette Aurora Fresnel Rim + Starlight Guide Lantern Halo
+          float rimMask = smoothstep(0.62, 0.98, rad) * (0.08 + uHoverGlow * 0.30 + uGuideGlow * 0.42);
           vec3 rimTint = mix(uRimColorA, uRimColorB, smoothstep(-0.6, 0.6, centered.x));
           vec3 studioRim = mix(rimTint, vec3(0.32, 0.54, 0.92), uLightMode * 0.45);
-          vec3 lit = texel.rgb * mix(0.93, 0.99, uLightMode) + studioRim * rimMask * mix(1.0, 0.55, uLightMode) + vec3(1.0, 0.98, 0.92) * (uHoverGlow * 0.10);
+          vec3 guideCol = vec3(1.0, 0.91, 0.58) * (uGuideGlow * (0.14 + fresnel * 0.38));
 
-          gl_FragColor = vec4(lit, texel.a);
+          vec3 baseCol = texel.rgb * mix(0.92, 0.98, uLightMode) * bottomAO;
+          vec3 lit = baseCol
+            + sssGlow
+            + innerLum
+            + studioRim * rimMask * mix(1.0, 0.55, uLightMode)
+            + guideCol
+            + vec3(1.0, 0.99, 0.95) * ((specBroad + specGloss) * bodyMask * mix(0.95, 0.65, uLightMode))
+            + vec3(1.0, 0.98, 0.92) * (uHoverGlow * 0.08 * bodyMask);
+
+          // In Macro Close-Up, gently soften outer jelly silhouette alpha for translucent gummy edge feel
+          float jellyAlpha = texel.a * (1.0 - fresnel * uMacroJelly * 0.14 * bodyMask);
+          gl_FragColor = vec4(lit, clamp(jellyAlpha, 0.0, 1.0));
         }
       `
     });
@@ -757,6 +817,12 @@ export function createMochiSystem({
     sharedMochiLightMode.value = lm;
     sharedMochiRimA.value.lerp(paletteTargets.auroraA, cRate);
     sharedMochiRimB.value.lerp(paletteTargets.auroraB, cRate);
+    // Smoothly ramp Subsurface Jelly Translucency (SSS) when zooming close or in Macro lens!
+    const macroTarget = state.lensIdx === 2 ? 1.0 : clamp((9.6 - state.camDistCur) / 3.8, 0.0, 1.0);
+    state.macroJellyFactor = lerp(state.macroJellyFactor, macroTarget, Math.min(1, dt * 4.5));
+    sharedMochiMacroJelly.value = state.macroJellyFactor;
+    sharedMochiTime.value = elapsed;
+    sharedMochiCamYaw.value = state.yaw;
 
     if (!state.isDraggingLever && state.leverPull > 0.002) {
       updateLeverVisuals(lerp(state.leverPull, 0, Math.min(1, dt * 10)));
@@ -925,6 +991,7 @@ export function createMochiSystem({
   return {
     mochiItems,
     mochiHitMeshes,
+    treeOccluderMesh,
     partySeats,
     partyCupHits,
     photoCards,
