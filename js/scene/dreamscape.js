@@ -2,10 +2,11 @@
 import { clamp, lerp } from '../utils.js';
 
 /**
- * Dreamscape Atmospheric Layer (Fusing open-source Three.js / GLSL concepts:
- *  - 3D Volumetric Flowing Silk Aurora Curtains
- *  - GPU 3D Divergence-Free Curl-Noise Bioluminescent Firefly Spirit Stream
- *  - Floating Candle-Lit Sky Wish Lanterns + Obsidian Mirror Lake Reflections)
+ * MochiTree Dreamscape Atmospheric Layer (Fusing GitHub Three.js / GLSL shader art):
+ *  1. Vivid 3D Volumetric Flowing Silk Aurora Curtains + Mirror Lake Aurora Reflections
+ *  2. Midground Candle-Lit Floating Sky Wish Lanterns (Tangled / Studio Ghibli style) + Water Reflections
+ *  3. GPU 3D Divergence-Free Curl-Noise Bioluminescent Firefly Orbs
+ *  4. Tilted Holographic Celestial Starlight Orbital Rings + Mirror-Lake Harmonic Resonance Caustics
  *
  * Strictly Apple-Metal / Safari WebGL compliant (zero reversed smoothstep).
  */
@@ -14,7 +15,7 @@ export function createDreamscape({ scene, state, textures }) {
   scene.add(dreamscapeGroup);
 
   // =========================================================================
-  // 1. 3D Volumetric Flowing Silk Aurora Curtains
+  // 1. Vivid 3D Volumetric Flowing Silk Aurora Curtains (+ Lake Reflection)
   // =========================================================================
   const auroraGroup = new THREE.Group();
   dreamscapeGroup.add(auroraGroup);
@@ -36,8 +37,8 @@ export function createDreamscape({ scene, state, textures }) {
     arcCenter,
     baseY,
     height,
-    segU = 96,
-    segV = 24,
+    segU = 110,
+    segV = 26,
     phase = 0
   }) {
     const geo = new THREE.BufferGeometry();
@@ -53,11 +54,11 @@ export function createDreamscape({ scene, state, textures }) {
       for (let iu = 0; iu <= segU; iu++) {
         const u = iu / segU;
         const ang = arcCenter + (u - 0.5) * arcSpan;
-        const drape = Math.sin(u * Math.PI * 3.0 + phase) * 1.65 + Math.cos(u * Math.PI * 5.0 - phase) * 0.65;
-        const r = radius + drape + v * 1.15;
+        const drape = Math.sin(u * Math.PI * 3.0 + phase) * 1.85 + Math.cos(u * Math.PI * 5.0 - phase) * 0.72;
+        const r = radius + drape + v * 1.25;
         const x = Math.sin(ang) * r;
         const z = -Math.cos(ang) * r;
-        const arch = Math.sin(u * Math.PI) * 1.4;
+        const arch = Math.sin(u * Math.PI) * 1.35;
         const y = baseY + arch + v * height;
 
         positions[p++] = x;
@@ -108,13 +109,13 @@ export function createDreamscape({ scene, state, textures }) {
         void main() {
           vUv = uv;
           vec3 pos = position;
-          float dir = mix(1.0, -1.65, uWarp);
+          float dir = mix(1.0, -1.7, uWarp);
           float t = uTime * dir;
-          float sway = sin(uv.x * 8.5 + t * 0.42 + uLayerSeed) * 1.05
-                     + cos(uv.x * 15.0 - t * 0.30 + uLayerSeed * 1.7) * 0.42;
-          float lift = sin(uv.x * 5.0 - t * 0.28 + uLayerSeed) * 0.55;
+          float sway = sin(uv.x * 9.0 + t * 0.48 + uLayerSeed) * 1.15
+                     + cos(uv.x * 16.0 - t * 0.34 + uLayerSeed * 1.7) * 0.48;
+          float lift = sin(uv.x * 5.2 - t * 0.30 + uLayerSeed) * 0.62;
           pos.x += sway * (0.35 + uv.y * 0.65);
-          pos.z += cos(uv.x * 7.2 + t * 0.34 + uLayerSeed) * 0.85 * (0.4 + uv.y * 0.6);
+          pos.z += cos(uv.x * 7.5 + t * 0.38 + uLayerSeed) * 0.95 * (0.4 + uv.y * 0.6);
           pos.y += lift * uv.y;
           vWave = sway;
           gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
@@ -156,41 +157,40 @@ export function createDreamscape({ scene, state, textures }) {
           float a = 0.52;
           for (int i = 0; i < 4; i++) {
             s += a * vnoise(p);
-            p = p * 2.03 + vec2(11.3, 5.7);
+            p = p * 2.02 + vec2(11.3, 5.7);
             a *= 0.5;
           }
           return s;
         }
 
         void main() {
-          float dir = mix(1.0, -1.6, uWarp);
+          float dir = mix(1.0, -1.65, uWarp);
           float t = uTime * dir;
 
-          // Edge envelopes (strictly ascending smoothstep bounds for Apple Metal)
-          float edgeX = smoothstep(0.0, 0.18, vUv.x) * (1.0 - smoothstep(0.82, 1.0, vUv.x));
-          float edgeBottom = smoothstep(0.0, 0.24, vUv.y);
-          float edgeTop = 1.0 - smoothstep(0.32, 1.0, vUv.y);
-          float verticalRibbon = edgeBottom * pow(max(0.0, edgeTop), 1.35);
+          float edgeX = smoothstep(0.0, 0.16, vUv.x) * (1.0 - smoothstep(0.84, 1.0, vUv.x));
+          float edgeBottom = smoothstep(0.0, 0.18, vUv.y);
+          float edgeTop = 1.0 - smoothstep(0.30, 1.0, vUv.y);
+          float verticalRibbon = edgeBottom * pow(max(0.0, edgeTop), 1.15);
 
-          // Flowing vertical aurora silk rays
-          float xWarp = vUv.x * 7.2 + sin(vUv.y * 2.4 - t * 0.26 + uLayerSeed) * 0.45;
-          float curtainA = fbm(vec2(xWarp + t * 0.08, vUv.y * 1.15 - t * 0.04 + uLayerSeed));
-          float curtainB = fbm(vec2(xWarp * 2.1 - t * 0.11, vUv.y * 2.0 + uLayerSeed * 2.3));
-          float fineRays = pow(clamp(curtainA * 0.65 + curtainB * 0.52, 0.0, 1.0), 1.65);
+          // Crisp shimmering vertical aurora silk folds
+          float xWarp = vUv.x * 8.5 + sin(vUv.y * 2.6 - t * 0.30 + uLayerSeed) * 0.52;
+          float curtainA = fbm(vec2(xWarp + t * 0.10, vUv.y * 0.95 - t * 0.05 + uLayerSeed));
+          float curtainB = fbm(vec2(xWarp * 2.3 - t * 0.13, vUv.y * 1.65 + uLayerSeed * 2.1));
+          float fineRays = pow(clamp(curtainA * 0.62 + curtainB * 0.58, 0.0, 1.0), 1.28);
 
-          // Luminous bottom skirt + ethereal upper fade
-          float skirt = exp(-pow((vUv.y - 0.18) / 0.15, 2.0)) * 0.85;
-          float intensity = (fineRays * 1.15 + skirt * curtainA) * edgeX * verticalRibbon;
+          // Vivid glowing silk ribbon base edge (iconic northern lights curtain!)
+          float skirt = exp(-pow((vUv.y - 0.15) / 0.13, 2.0)) * 1.25;
+          float intensity = (fineRays * 1.38 + skirt * (0.45 + curtainA * 0.9)) * edgeX * verticalRibbon;
 
-          vec3 col = mix(uColB, uColA, smoothstep(0.06, 0.42, vUv.y));
-          col = mix(col, uColC, smoothstep(0.38, 0.88, vUv.y) * 0.78 + smoothstep(-0.8, 0.8, vWave) * 0.22);
-          col += vec3(0.95, 0.98, 1.0) * (skirt * fineRays * 0.28);
+          vec3 col = mix(uColB, uColA, smoothstep(0.05, 0.38, vUv.y));
+          col = mix(col, uColC, smoothstep(0.34, 0.86, vUv.y) * 0.82 + smoothstep(-0.9, 0.9, vWave) * 0.25);
+          col += vec3(0.95, 0.99, 1.0) * (skirt * fineRays * 0.38);
 
-          float musicGlow = 1.0 + uPulse * 0.42;
-          float lightFade = mix(1.0, 0.18, uLightMode);
-          float alpha = clamp(intensity * uOpacityScale * musicGlow * lightFade * uVisibility, 0.0, 0.62);
+          float musicGlow = 1.0 + uPulse * 0.45;
+          float lightFade = mix(1.0, 0.22, uLightMode);
+          float alpha = clamp(intensity * uOpacityScale * musicGlow * lightFade * uVisibility, 0.0, 0.74);
           if (alpha < 0.004) discard;
-          gl_FragColor = vec4(col * (1.05 + uPulse * 0.22), alpha);
+          gl_FragColor = vec4(col * (1.28 + uPulse * 0.26), alpha);
         }
       `,
       transparent: true,
@@ -200,10 +200,11 @@ export function createDreamscape({ scene, state, textures }) {
     });
   }
 
+  // Sweeping mid-sky aurora ribbons framed directly behind MochiTree
   const auroraSpecs = [
-    { radius: 18.8, arcSpan: Math.PI * 1.12, arcCenter: 0.0, baseY: 5.4, height: 8.8, phase: 0.4, seed: 1.1, op: 0.44 },
-    { radius: 22.4, arcSpan: Math.PI * 1.24, arcCenter: 0.28, baseY: 6.4, height: 9.6, phase: 2.3, seed: 3.7, op: 0.34 },
-    { radius: 16.5, arcSpan: Math.PI * 0.88, arcCenter: -0.34, baseY: 4.8, height: 7.4, phase: 4.6, seed: 6.2, op: 0.28 }
+    { radius: 12.2, arcSpan: Math.PI * 1.15, arcCenter: 0.0,   baseY: 2.1, height: 8.2, phase: 0.3, seed: 1.1, op: 0.62 },
+    { radius: 15.2, arcSpan: Math.PI * 1.28, arcCenter: 0.25,  baseY: 3.1, height: 9.0, phase: 2.4, seed: 3.7, op: 0.50 },
+    { radius: 10.6, arcSpan: Math.PI * 0.95, arcCenter: -0.32, baseY: 1.5, height: 6.8, phase: 4.5, seed: 6.2, op: 0.44 }
   ];
 
   auroraSpecs.forEach((sp) => {
@@ -215,33 +216,224 @@ export function createDreamscape({ scene, state, textures }) {
     auroraGroup.add(mesh);
   });
 
+  // Soft mirrored aurora shimmer under the obsidian lake
+  const auroraMirror = new THREE.Mesh(
+    createAuroraRibbonGeometry({ radius: 12.2, arcSpan: Math.PI * 1.12, arcCenter: 0.0, baseY: 1.8, height: 6.4, phase: 0.3 }),
+    makeAuroraMaterial(1.1, 0.24)
+  );
+  auroraMirror.scale.y = -0.58;
+  auroraMirror.frustumCulled = false;
+  auroraMirror.renderOrder = 2;
+  auroraGroup.add(auroraMirror);
+
   // =========================================================================
-  // 2. GPU 3D Divergence-Free Curl-Noise Bioluminescent Firefly Spirit Stream
+  // 2. Tilted Holographic Celestial Starlight Orbital Rings + Gliding Pearls
   // =========================================================================
-  const FIREFLY_COUNT = 420;
+  const ringsGroup = new THREE.Group();
+  ringsGroup.position.set(0, 3.65, 0);
+  dreamscapeGroup.add(ringsGroup);
+
+  const ringUniforms = {
+    uTime: { value: 0 },
+    uColA: { value: new THREE.Color('#ffdf7d') },
+    uColB: { value: new THREE.Color('#2ce09b') },
+    uColC: { value: new THREE.Color('#f46d85') },
+    uPulse: { value: 0 },
+    uVisibility: { value: 1.0 },
+    uLightMode: { value: 0.0 },
+    uWarp: { value: 0.0 }
+  };
+
+  function makeOrbitalRing(radius, tubeWidth, tiltX, tiltZ, speed, seed) {
+    const holder = new THREE.Group();
+    holder.rotation.set(tiltX, 0, tiltZ);
+
+    const geo = new THREE.RingGeometry(radius - tubeWidth * 0.5, radius + tubeWidth * 0.5, 128, 1);
+    geo.rotateX(-Math.PI / 2);
+
+    const mat = new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: ringUniforms.uTime,
+        uColA: ringUniforms.uColA,
+        uColB: ringUniforms.uColB,
+        uColC: ringUniforms.uColC,
+        uPulse: ringUniforms.uPulse,
+        uVisibility: ringUniforms.uVisibility,
+        uLightMode: ringUniforms.uLightMode,
+        uWarp: ringUniforms.uWarp,
+        uSeed: { value: seed }
+      },
+      vertexShader: `
+        varying vec2 vUv;
+        varying vec3 vPos;
+        void main() {
+          vUv = uv;
+          vPos = position;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        uniform vec3 uColA;
+        uniform vec3 uColB;
+        uniform vec3 uColC;
+        uniform float uPulse;
+        uniform float uVisibility;
+        uniform float uLightMode;
+        uniform float uWarp;
+        uniform float uSeed;
+        varying vec2 vUv;
+        varying vec3 vPos;
+
+        void main() {
+          float dir = mix(1.0, -1.8, uWarp);
+          float t = uTime * dir;
+          float ang = atan(vPos.z, vPos.x);
+
+          // Radial filament softness across ribbon width
+          float radial = 1.0 - abs(vUv.y * 2.0 - 1.0);
+          float coreLine = pow(max(0.0, radial), 4.0);
+          float softHalo = pow(max(0.0, radial), 1.4) * 0.45;
+
+          // Flowing luminous comet arcs + delicate starlight ticks around the ring
+          float flow1 = pow(0.5 + 0.5 * sin(ang * 2.0 - t * 0.95 + uSeed), 2.2);
+          float flow2 = pow(0.5 + 0.5 * sin(ang * 5.0 + t * 1.45 - uSeed), 3.0);
+          float fineTicks = 0.65 + 0.35 * sin(ang * 48.0 - t * 0.6);
+
+          float energy = (coreLine * (0.45 + flow1 * 0.95 + flow2 * 0.55) + softHalo * (0.35 + flow1 * 0.65)) * fineTicks;
+
+          vec3 col = mix(uColA, uColB, 0.5 + 0.5 * sin(ang + t * 0.5 + uSeed));
+          col = mix(col, uColC, flow2 * 0.48);
+          col = mix(col, vec3(1.0, 0.99, 0.95), coreLine * flow1 * 0.65);
+
+          float alpha = clamp(energy * (0.62 + uPulse * 0.45) * mix(1.0, 0.42, uLightMode) * uVisibility, 0.0, 0.92);
+          if (alpha < 0.004) discard;
+          gl_FragColor = vec4(col * (1.25 + uPulse * 0.3), alpha);
+        }
+      `,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide
+    });
+
+    const ringMesh = new THREE.Mesh(geo, mat);
+    ringMesh.frustumCulled = false;
+    ringMesh.renderOrder = 7;
+    holder.add(ringMesh);
+
+    // 3 luminous pearl nodes gliding along this celestial ring
+    const pearls = [];
+    for (let k = 0; k < 3; k++) {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: textures.warmGlowTex,
+        color: k % 2 === 0 ? 0xfff4c2 : 0xa5f3fc,
+        transparent: true,
+        opacity: 0.92,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      }));
+      sp.scale.set(0.62, 0.62, 1);
+      holder.add(sp);
+      pearls.push({ sp, offset: (k / 3) * Math.PI * 2 });
+    }
+
+    ringsGroup.add(holder);
+    return { holder, radius, speed, pearls };
+  }
+
+  const orbitalRings = [
+    makeOrbitalRing(4.55, 0.22, 0.28,  0.22,  0.18, 0.0),
+    makeOrbitalRing(5.45, 0.18, -0.34, -0.25, -0.14, 2.2)
+  ];
+
+  // Mirror-Lake Concentric Starlight Resonance Caustic Ring right on the water surface!
+  const lakeRingGeo = new THREE.RingGeometry(2.6, 8.6, 96, 1);
+  lakeRingGeo.rotateX(-Math.PI / 2);
+  const lakeRingMat = new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: ringUniforms.uTime,
+      uColA: ringUniforms.uColA,
+      uColB: ringUniforms.uColB,
+      uPulse: ringUniforms.uPulse,
+      uVisibility: ringUniforms.uVisibility,
+      uLightMode: ringUniforms.uLightMode,
+      uWarp: ringUniforms.uWarp
+    },
+    vertexShader: `
+      varying vec3 vPos;
+      void main() {
+        vPos = position;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform float uTime;
+      uniform vec3 uColA;
+      uniform vec3 uColB;
+      uniform float uPulse;
+      uniform float uVisibility;
+      uniform float uLightMode;
+      uniform float uWarp;
+      varying vec3 vPos;
+
+      void main() {
+        float r = length(vPos.xz);
+        float ang = atan(vPos.z, vPos.x);
+        float dir = mix(1.0, -1.6, uWarp);
+        float t = uTime * dir;
+
+        // Soft inner & outer edge fade (strictly ascending smoothstep)
+        float env = smoothstep(2.6, 3.6, r) * (1.0 - smoothstep(6.2, 8.6, r));
+
+        // Concentric harmonic starlight ripples expanding across the obsidian water
+        float waveA = pow(0.5 + 0.5 * sin(r * 3.8 - t * 2.2 + sin(ang * 3.0) * 0.4), 5.0);
+        float waveB = pow(0.5 + 0.5 * sin(r * 6.5 - t * 3.1 - ang * 2.0), 6.0);
+        float caustic = (waveA * 0.72 + waveB * 0.45) * env;
+
+        vec3 col = mix(uColB, uColA, 0.5 + 0.5 * sin(r * 0.9 - t * 0.6));
+        col += vec3(1.0, 0.98, 0.92) * waveB * 0.32;
+
+        float alpha = clamp(caustic * (0.28 + uPulse * 0.42) * mix(1.0, 0.25, uLightMode) * uVisibility, 0.0, 0.65);
+        if (alpha < 0.004) discard;
+        gl_FragColor = vec4(col * 1.15, alpha);
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending
+  });
+  const lakeCausticRing = new THREE.Mesh(lakeRingGeo, lakeRingMat);
+  lakeCausticRing.position.y = 0.035;
+  lakeCausticRing.renderOrder = 3;
+  dreamscapeGroup.add(lakeCausticRing);
+
+  // =========================================================================
+  // 3. GPU 3D Divergence-Free Curl-Noise Bioluminescent Firefly Orbs
+  // =========================================================================
+  const FIREFLY_COUNT = 260;
   const ffBasePos = new Float32Array(FIREFLY_COUNT * 3);
-  const ffSeeds = new Float32Array(FIREFLY_COUNT * 4); // phase, size, orbitSpeed, tintMix
+  const ffSeeds = new Float32Array(FIREFLY_COUNT * 4);
 
   for (let i = 0; i < FIREFLY_COUNT; i++) {
     const u = Math.random();
     const ang = Math.random() * Math.PI * 2;
-    // Two dreamy zones: delicate helical halo around the tree + skimming over the mirror lake
-    const lakeZone = i < 140;
+    const lakeZone = i < 95;
     const r = lakeZone
-      ? (2.4 + Math.pow(Math.random(), 0.7) * 9.8)
-      : (1.8 + Math.pow(u, 0.65) * 6.8);
+      ? (2.2 + Math.pow(Math.random(), 0.72) * 7.2)
+      : (1.9 + Math.pow(u, 0.68) * 6.4);
     const y = lakeZone
-      ? (0.28 + Math.random() * 2.2)
-      : (1.0 + Math.random() * 8.4);
+      ? (0.32 + Math.random() * 2.0)
+      : (0.9 + Math.random() * 7.4);
 
     ffBasePos[i * 3] = Math.cos(ang) * r;
     ffBasePos[i * 3 + 1] = y;
     ffBasePos[i * 3 + 2] = Math.sin(ang) * r;
 
-    ffSeeds[i * 4] = Math.random() * Math.PI * 2;        // blink phase
-    ffSeeds[i * 4 + 1] = 0.65 + Math.random() * 1.15;    // size multiplier
-    ffSeeds[i * 4 + 2] = (Math.random() < 0.5 ? 1 : -1) * (0.04 + Math.random() * 0.08); // angular drift
-    ffSeeds[i * 4 + 3] = Math.random();                  // color mix between warm gold & palette aurora
+    ffSeeds[i * 4] = Math.random() * Math.PI * 2;
+    ffSeeds[i * 4 + 1] = 0.75 + Math.random() * 1.35;
+    ffSeeds[i * 4 + 2] = (Math.random() < 0.5 ? 1 : -1) * (0.05 + Math.random() * 0.09);
+    ffSeeds[i * 4 + 3] = Math.random();
   }
 
   const fireflyGeo = new THREE.BufferGeometry();
@@ -270,7 +462,6 @@ export function createDreamscape({ scene, state, textures }) {
       varying float vGlow;
       varying float vTint;
 
-      // Fast 3D Simplex Noise -> Analytic-style Divergence-Free 3D Curl Noise
       vec4 permute(vec4 x) { return mod(((x * 34.0) + 1.0) * x, 289.0); }
       vec4 taylorInvSqrt(vec4 r) { return 1.79284291400159 - 0.85373472095314 * r; }
 
@@ -324,14 +515,13 @@ export function createDreamscape({ scene, state, textures }) {
         float n3 = snoise(p + vec3(e, 0.0, 0.0)) - snoise(p - vec3(e, 0.0, 0.0));
         float a = snoise(p + vec3(31.4, 17.2, 5.1));
         float b = snoise(p + vec3(12.7, 43.8, 22.3));
-        return vec3(n1 - n2, n2 - n3, n3 - n1) * 0.55 + vec3(a * 0.25, b * 0.18, -a * 0.22);
+        return vec3(n1 - n2, n2 - n3, n3 - n1) * 0.62 + vec3(a * 0.28, b * 0.22, -a * 0.25);
       }
 
       void main() {
         float dir = mix(1.0, -1.65, uWarp);
         float t = uTime * dir;
 
-        // Gentle orbital rotation around Y
         float ang = t * aSeed.z;
         float ca = cos(ang);
         float sa = sin(ang);
@@ -341,20 +531,19 @@ export function createDreamscape({ scene, state, textures }) {
           position.x * sa + position.z * ca
         );
 
-        // 3D Curl-Noise organic spirit current
-        vec3 flow = curlFlow(base * 0.22 + vec3(0.0, t * 0.09, t * 0.05));
-        vec3 pos = base + flow * (1.15 + uPulse * 0.35);
-        pos.y = max(0.18, pos.y + sin(t * 0.55 + aSeed.x) * 0.26 + uPulse * 0.14);
+        vec3 flow = curlFlow(base * 0.22 + vec3(0.0, t * 0.10, t * 0.06));
+        vec3 pos = base + flow * (1.25 + uPulse * 0.38);
+        pos.y = max(0.22, pos.y + sin(t * 0.62 + aSeed.x) * 0.30 + uPulse * 0.16);
 
-        // Bioluminescent breathing pulse
-        float breathe = 0.5 + 0.5 * sin(uTime * (1.35 + aSeed.y * 0.65) + aSeed.x);
-        vGlow = pow(breathe, 1.8) * (0.65 + uPulse * 0.55);
+        float breathe = 0.5 + 0.5 * sin(uTime * (1.45 + aSeed.y * 0.65) + aSeed.x);
+        vGlow = pow(breathe, 1.45) * (0.78 + uPulse * 0.55);
         vTint = aSeed.w;
 
         vec4 mvPos = modelViewMatrix * vec4(pos, 1.0);
         gl_Position = projectionMatrix * mvPos;
-        float size = (28.0 + aSeed.y * 34.0) * (0.72 + vGlow * 0.48) * uPixelRatio / max(1.0, -mvPos.z);
-        gl_PointSize = clamp(size, 2.0, 44.0);
+        // Lush, clearly readable bokeh firefly orbs
+        float size = (95.0 + aSeed.y * 125.0) * (0.74 + vGlow * 0.45) * uPixelRatio / max(1.0, -mvPos.z);
+        gl_PointSize = clamp(size, 5.0, 56.0);
       }
     `,
     fragmentShader: `
@@ -370,17 +559,17 @@ export function createDreamscape({ scene, state, textures }) {
         float d = length(uv) * 2.0;
         if (d > 1.0) discard;
 
-        // Soft bioluminescent bokeh halo + luminous pinpoint core
-        float core = exp(-d * d * 11.5);
-        float halo = pow(max(0.0, 1.0 - d), 2.4) * 0.58;
-        float shape = core + halo;
+        float core = exp(-d * d * 12.0);
+        float midHalo = exp(-d * d * 3.2) * 0.52;
+        float softBokeh = pow(max(0.0, 1.0 - d), 1.8) * 0.32;
+        float shape = core + midHalo + softBokeh;
 
-        vec3 warmGold = vec3(1.0, 0.92, 0.62);
-        vec3 palCol = mix(uColA, uColB, smoothstep(0.25, 0.85, vTint));
-        vec3 col = mix(warmGold, palCol, 0.48);
-        col = mix(col, vec3(1.0, 0.99, 0.95), core * 0.72);
+        vec3 warmGold = vec3(1.0, 0.91, 0.56);
+        vec3 palCol = mix(uColA, uColB, smoothstep(0.22, 0.85, vTint));
+        vec3 col = mix(warmGold, palCol, 0.45);
+        col = mix(col, vec3(1.0, 0.99, 0.96), core * 0.80);
 
-        float alpha = clamp(shape * (0.28 + vGlow * 0.78) * mix(1.0, 0.38, uLightMode) * uVisibility, 0.0, 1.0);
+        float alpha = clamp(shape * (0.36 + vGlow * 0.78) * mix(1.0, 0.40, uLightMode) * uVisibility, 0.0, 1.0);
         gl_FragColor = vec4(col, alpha);
       }
     `,
@@ -391,18 +580,17 @@ export function createDreamscape({ scene, state, textures }) {
 
   const fireflies = new THREE.Points(fireflyGeo, fireflyMat);
   fireflies.frustumCulled = false;
-  fireflies.renderOrder = 6;
+  fireflies.renderOrder = 8;
   dreamscapeGroup.add(fireflies);
 
   // =========================================================================
-  // 3. Floating Candle-Lit Sky Wish Lanterns + Mirror Lake Reflections
+  // 4. Midground Candle-Lit Floating Sky Wish Lanterns + Vivid Lake Reflections
   // =========================================================================
-  const LANTERN_COUNT = 18;
+  const LANTERN_COUNT = 26;
   const lanternGroup = new THREE.Group();
   dreamscapeGroup.add(lanternGroup);
 
-  // Tapered warm glowing paper-lantern cylinder geometry
-  const lanternBodyGeo = new THREE.CylinderGeometry(0.19, 0.12, 0.34, 14, 1, false);
+  const lanternBodyGeo = new THREE.CylinderGeometry(0.32, 0.20, 0.54, 16, 1, false);
   const lanternMat = new THREE.ShaderMaterial({
     uniforms: {
       uTime: { value: 0 },
@@ -432,19 +620,21 @@ export function createDreamscape({ scene, state, textures }) {
       varying vec3 vViewDir;
 
       void main() {
-        // Warm candle flame brightest near bottom-center, glowing amber silk toward top rim
-        float flame = exp(-pow((vUv.y - 0.24) / 0.28, 2.0));
-        float rim = pow(clamp(1.0 - abs(dot(normalize(vNormalDir), normalize(vViewDir))), 0.0, 1.0), 1.6);
-        vec3 deepAmber = vec3(0.95, 0.42, 0.14);
-        vec3 warmHoney = vec3(1.0, 0.78, 0.36);
-        vec3 candleCore = vec3(1.0, 0.96, 0.80);
+        // Warm paper lantern: bright inner candle near lower core, glowing golden-apricot silk above
+        float flame = exp(-pow((vUv.y - 0.26) / 0.28, 2.0));
+        float rim = pow(clamp(1.0 - abs(dot(normalize(vNormalDir), normalize(vViewDir))), 0.0, 1.0), 1.5);
+        float ribs = 0.92 + 0.08 * sin(vUv.x * 37.699);
 
-        vec3 col = mix(deepAmber, warmHoney, clamp(vUv.y * 0.6 + flame * 0.7, 0.0, 1.0));
-        col = mix(col, candleCore, flame * 0.72);
-        col += warmHoney * rim * 0.28;
-        col *= 1.0 + uPulse * 0.24;
+        vec3 warmAmber = vec3(0.98, 0.46, 0.14);
+        vec3 honeySilk = vec3(1.0, 0.80, 0.36);
+        vec3 candleCore = vec3(1.0, 0.98, 0.86);
 
-        float alpha = clamp((0.78 + flame * 0.22) * mix(1.0, 0.55, uLightMode) * uVisibility, 0.0, 1.0);
+        vec3 col = mix(warmAmber, honeySilk, clamp(vUv.y * 0.55 + flame * 0.78, 0.0, 1.0)) * ribs;
+        col = mix(col, candleCore, flame * 0.78);
+        col += honeySilk * rim * 0.32;
+        col *= 1.12 + uPulse * 0.28;
+
+        float alpha = clamp((0.86 + flame * 0.14) * mix(1.0, 0.65, uLightMode) * uVisibility, 0.0, 1.0);
         gl_FragColor = vec4(col, alpha);
       }
     `,
@@ -455,16 +645,18 @@ export function createDreamscape({ scene, state, textures }) {
 
   const lanterns = [];
   for (let i = 0; i < LANTERN_COUNT; i++) {
-    // Spread gracefully along the distant horizon semicircle behind and flanking MochiTree
-    const spread = ((i + 0.5) / LANTERN_COUNT - 0.5) * Math.PI * 1.45;
-    const radius = 12.2 + (i % 5) * 2.25 + Math.random() * 1.6;
+    // Frame left, right, and backdrop cleanly at midground distances (never blocking the center tree!)
+    const side = i % 2 === 0 ? -1 : 1;
+    const lane = Math.floor(i / 2) / (LANTERN_COUNT / 2); // 0..1
+    const spread = side * (0.28 + lane * 1.18) * Math.PI * 0.55;
+    const radius = 5.8 + (i % 5) * 1.75 + Math.random() * 1.4;
     const x = Math.sin(spread) * radius;
-    const z = -Math.cos(spread) * radius;
-    const y = 1.4 + Math.random() * 11.8;
+    const z = -Math.cos(spread) * radius + 1.2;
+    const y = 0.9 + ((i * 0.41) % 1.0) * 9.2;
 
     const holder = new THREE.Group();
     holder.position.set(x, y, z);
-    const sc = 0.78 + Math.random() * 0.58;
+    const sc = 0.74 + (i % 4) * 0.16;
     holder.scale.setScalar(sc);
 
     const body = new THREE.Mesh(lanternBodyGeo, lanternMat);
@@ -474,26 +666,26 @@ export function createDreamscape({ scene, state, textures }) {
       map: textures.warmGlowTex,
       color: 0xffc66e,
       transparent: true,
-      opacity: 0.46,
+      opacity: 0.62,
       blending: THREE.AdditiveBlending,
       depthWrite: false
     }));
-    halo.scale.set(1.55, 1.55, 1);
+    halo.scale.set(2.35, 2.35, 1);
     halo.position.y = -0.02;
     holder.add(halo);
     lanternGroup.add(holder);
 
-    // Soft elongated lake reflection directly beneath each low-to-mid lantern
+    // Vivid elongated mirror-lake candle shimmer reflection directly beneath each lantern
     const refl = new THREE.Sprite(new THREE.SpriteMaterial({
       map: textures.warmGlowTex,
       color: 0xffb85c,
       transparent: true,
-      opacity: 0.22,
+      opacity: 0.34,
       blending: THREE.AdditiveBlending,
       depthWrite: false
     }));
-    refl.scale.set(0.95 * sc, 2.2 * sc, 1);
-    refl.position.set(x, -0.08, z);
+    refl.scale.set(1.35 * sc, 2.9 * sc, 1);
+    refl.position.set(x, -0.10, z);
     lanternGroup.add(refl);
 
     lanterns.push({
@@ -503,9 +695,9 @@ export function createDreamscape({ scene, state, textures }) {
       baseX: x,
       baseZ: z,
       y,
-      riseSpeed: 0.14 + Math.random() * 0.14,
+      riseSpeed: 0.17 + Math.random() * 0.14,
       swayPhase: Math.random() * Math.PI * 2,
-      swayAmp: 0.22 + Math.random() * 0.30,
+      swayAmp: 0.28 + Math.random() * 0.30,
       scale: sc
     });
   }
@@ -520,9 +712,10 @@ export function createDreamscape({ scene, state, textures }) {
     if (!dreamscapeGroup.visible) return;
 
     const lm = state.lightModeBlend;
-    const pulse = clamp(state.audioPulse * 0.65 + state.resonance * 0.45 + state.auroraBoost * 0.35, 0, 1.6);
+    const pulse = clamp(state.audioPulse * 0.72 + state.resonance * 0.52 + state.auroraBoost * 0.38, 0, 1.75);
+    const dir = lerp(1.0, -1.65, state.timeWarpBlend);
 
-    // Sync silk aurora curtains with continuous music-reactive palette
+    // 1. Sync vivid 3D silk aurora curtains
     auroraUniforms.uTime.value = elapsed;
     auroraUniforms.uColA.value.lerp(paletteTargets.auroraA, cRate);
     auroraUniforms.uColB.value.lerp(paletteTargets.auroraB, cRate);
@@ -532,47 +725,67 @@ export function createDreamscape({ scene, state, textures }) {
     auroraUniforms.uLightMode.value = lm;
     auroraUniforms.uWarp.value = state.timeWarpBlend;
 
-    // Sync GPU 3D curl-noise fireflies
+    // 2. Sync tilted holographic celestial orbital rings & mirror lake caustics
+    ringUniforms.uTime.value = elapsed;
+    ringUniforms.uColA.value.copy(auroraUniforms.uColA.value);
+    ringUniforms.uColB.value.copy(auroraUniforms.uColB.value);
+    ringUniforms.uColC.value.copy(auroraUniforms.uColC.value);
+    ringUniforms.uPulse.value = auroraUniforms.uPulse.value;
+    ringUniforms.uVisibility.value = vis;
+    ringUniforms.uLightMode.value = lm;
+    ringUniforms.uWarp.value = state.timeWarpBlend;
+
+    for (let i = 0; i < orbitalRings.length; i++) {
+      const r = orbitalRings[i];
+      r.holder.rotation.y += r.speed * dir * dt;
+      for (let k = 0; k < r.pearls.length; k++) {
+        const p = r.pearls[k];
+        const a = p.offset + elapsed * (0.48 + i * 0.16) * dir;
+        p.sp.position.set(Math.cos(a) * r.radius, 0, Math.sin(a) * r.radius);
+        const s = (0.50 + 0.20 * Math.sin(elapsed * 3.4 + k * 2.0)) * (1.0 + state.audioPulse * 0.25);
+        p.sp.scale.set(s, s, 1);
+        p.sp.material.opacity = (0.78 + state.audioPulse * 0.22) * (1.0 - lm * 0.55) * vis;
+      }
+    }
+
+    // 3. Sync GPU 3D curl-noise bioluminescent firefly orbs
     fireflyUniforms.uTime.value = elapsed;
-    fireflyUniforms.uColA.value.lerp(paletteTargets.auroraA, cRate);
-    fireflyUniforms.uColB.value.lerp(paletteTargets.auroraB, cRate);
+    fireflyUniforms.uColA.value.copy(auroraUniforms.uColA.value);
+    fireflyUniforms.uColB.value.copy(auroraUniforms.uColB.value);
     fireflyUniforms.uPulse.value = auroraUniforms.uPulse.value;
     fireflyUniforms.uVisibility.value = vis;
     fireflyUniforms.uLightMode.value = lm;
     fireflyUniforms.uWarp.value = state.timeWarpBlend;
 
-    // Update floating wish lanterns + mirror lake reflections
+    // 4. Update midground floating sky wish lanterns + water reflections
     lanternMat.uniforms.uTime.value = elapsed;
     lanternMat.uniforms.uPulse.value = auroraUniforms.uPulse.value;
     lanternMat.uniforms.uVisibility.value = vis;
     lanternMat.uniforms.uLightMode.value = lm;
 
-    const dir = lerp(1.0, -1.5, state.timeWarpBlend);
     for (let i = 0; i < lanterns.length; i++) {
       const l = lanterns[i];
-      l.y += (l.riseSpeed * (1.0 + state.resonance * 0.55)) * dir * dt;
-      if (l.y > 14.2) l.y = 0.85;
-      if (l.y < 0.85) l.y = 14.2;
+      l.y += (l.riseSpeed * (1.0 + state.resonance * 0.65)) * dir * dt;
+      if (l.y > 10.6) l.y = 0.75;
+      if (l.y < 0.75) l.y = 10.6;
 
-      const sx = l.baseX + Math.sin(elapsed * 0.38 + l.swayPhase) * l.swayAmp;
-      const sz = l.baseZ + Math.cos(elapsed * 0.31 + l.swayPhase) * l.swayAmp * 0.7;
+      const sx = l.baseX + Math.sin(elapsed * 0.42 + l.swayPhase) * l.swayAmp;
+      const sz = l.baseZ + Math.cos(elapsed * 0.35 + l.swayPhase) * l.swayAmp * 0.72;
       l.holder.position.set(sx, l.y, sz);
-      l.holder.rotation.z = Math.sin(elapsed * 0.85 + l.swayPhase) * 0.08;
-      l.holder.rotation.y = elapsed * 0.14 + l.swayPhase;
+      l.holder.rotation.z = Math.sin(elapsed * 0.9 + l.swayPhase) * 0.09;
+      l.holder.rotation.y = elapsed * 0.16 + l.swayPhase;
 
-      // Soft horizon fade in at bottom & sky fade out at top
-      const fadeBot = clamp((l.y - 0.85) / 1.4, 0, 1);
-      const fadeTop = clamp((14.2 - l.y) / 2.6, 0, 1);
+      const fadeBot = clamp((l.y - 0.75) / 1.1, 0, 1);
+      const fadeTop = clamp((10.6 - l.y) / 2.0, 0, 1);
       const lifeEnv = fadeBot * fadeTop;
-      const flicker = 0.88 + 0.12 * Math.sin(elapsed * 5.2 + l.swayPhase * 3.0);
+      const flicker = 0.88 + 0.12 * Math.sin(elapsed * 5.4 + l.swayPhase * 3.0);
 
-      l.holder.scale.setScalar(l.scale * (0.72 + lifeEnv * 0.28));
-      l.halo.material.opacity = 0.44 * lifeEnv * flicker * (1.0 + state.audioPulse * 0.32) * (1.0 - lm * 0.65) * vis;
+      l.holder.scale.setScalar(l.scale * (0.76 + lifeEnv * 0.24));
+      l.halo.material.opacity = 0.64 * lifeEnv * flicker * (1.0 + state.audioPulse * 0.35) * (1.0 - lm * 0.62) * vis;
 
-      // Mirror-lake shimmer reflection stronger when lantern is nearer the water
-      const nearLake = clamp(1.0 - (l.y - 1.0) / 8.5, 0, 1);
-      l.refl.position.set(sx, -Math.min(1.6, l.y * 0.24), sz);
-      l.refl.material.opacity = 0.24 * nearLake * lifeEnv * flicker * (1.0 - lm * 0.82) * vis;
+      const nearLake = clamp(1.0 - (l.y - 0.8) / 7.5, 0, 1);
+      l.refl.position.set(sx, -Math.min(1.4, l.y * 0.22), sz);
+      l.refl.material.opacity = 0.38 * nearLake * lifeEnv * flicker * (1.0 - lm * 0.78) * vis;
     }
   }
 

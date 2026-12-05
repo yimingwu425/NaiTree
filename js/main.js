@@ -6,11 +6,11 @@ import {
   createInitialState,
   createPaletteTargets
 } from './config.js?v=4';
-import { createSoundEngine } from './audio/soundEngine.js?v=4';
+import { createSoundEngine } from './audio/soundEngine.js?v=5';
 import { createPostFX } from './scene/postfx.js?v=3';
 import { createMochiAtlas } from './scene/mochiAtlas.js';
 import { createEnvironment } from './scene/environment.js';
-import { createDreamscape } from './scene/dreamscape.js?v=4';
+import { createDreamscape } from './scene/dreamscape.js?v=5';
 import { createEarthIntro } from './scene/earthIntro.js?v=3';
 import { createTreeArchitecture } from './scene/tree.js';
 import { createEffectsSystem } from './scene/effects.js';

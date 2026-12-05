@@ -1,5 +1,5 @@
 import { clamp, midiToHz, midiToName } from '../utils.js';
-import { CHORD_VOICINGS, SONG_LIBRARY } from './timeMachineScore.js?v=4';
+import { CHORD_VOICINGS, SONG_LIBRARY } from './timeMachineScore.js?v=5';
 
 export function createSoundEngine({ onAudioPulse, onHarmonicShift } = {}) {
   let ctx = null;
@@ -415,25 +415,25 @@ export function createSoundEngine({ onAudioPulse, onHarmonicShift } = {}) {
     const spGain = ac.createGain();
     const voiceBus = ac.createGain();
 
-    const amp = isClimax ? 0.22 : (isChorus ? 0.195 : 0.175);
-    const tail = isClimax ? 2.75 : (isPiano ? 1.95 : 1.65);
+    const amp = isClimax ? 0.23 : (isChorus ? 0.205 : 0.185);
+    const tail = isClimax ? 2.85 : (isPiano ? 2.10 : 1.65);
 
     fundGain.gain.setValueAtTime(0.0008, now);
-    fundGain.gain.linearRampToValueAtTime(amp, now + (isPiano ? 0.010 : 0.014));
+    fundGain.gain.linearRampToValueAtTime(amp, now + (isPiano ? 0.008 : 0.014));
     fundGain.gain.exponentialRampToValueAtTime(0.0008, now + tail);
 
     tineGain.gain.setValueAtTime(0.0006, now);
-    tineGain.gain.linearRampToValueAtTime(amp * (isPiano ? 0.44 : 0.36), now + 0.008);
-    tineGain.gain.exponentialRampToValueAtTime(0.0005, now + (isPiano ? 0.62 : 0.36));
+    tineGain.gain.linearRampToValueAtTime(amp * (isPiano ? 0.56 : 0.36), now + 0.007);
+    tineGain.gain.exponentialRampToValueAtTime(0.0005, now + (isPiano ? 0.78 : 0.36));
 
     spGain.gain.setValueAtTime(0.0004, now);
-    spGain.gain.linearRampToValueAtTime(amp * (isChorus ? 0.14 : 0.085), now + 0.006);
-    spGain.gain.exponentialRampToValueAtTime(0.0004, now + (isPiano ? 0.28 : 0.22));
+    spGain.gain.linearRampToValueAtTime(amp * (isPiano ? 0.20 : (isChorus ? 0.14 : 0.085)), now + 0.005);
+    spGain.gain.exponentialRampToValueAtTime(0.0004, now + (isPiano ? 0.34 : 0.22));
 
     const toneFilter = ac.createBiquadFilter();
     toneFilter.type = 'lowpass';
-    toneFilter.frequency.setValueAtTime(isPiano ? (isChorus ? 3400 : 2650) : (isChorus ? 4600 : 3500), now);
-    toneFilter.frequency.exponentialRampToValueAtTime(isPiano ? 980 : 1250, now + tail);
+    toneFilter.frequency.setValueAtTime(isPiano ? (isChorus ? 4200 : 3400) : (isChorus ? 4600 : 3500), now);
+    toneFilter.frequency.exponentialRampToValueAtTime(isPiano ? 1250 : 1250, now + tail);
 
     fund.connect(fundGain).connect(toneFilter);
     tine.connect(tineGain).connect(toneFilter);
@@ -549,8 +549,8 @@ export function createSoundEngine({ onAudioPulse, onHarmonicShift } = {}) {
     }
 
     const nowMs = performance.now();
-    if (!fromAuto && lastNoteTimeMs > 0 && (nowMs - lastNoteTimeMs) > 7500 && songCursor > 0) {
-      songCursor = songCursor >= currentSong.chorusStartIdx ? currentSong.chorusStartIdx : 0;
+    if (!fromAuto && lastNoteTimeMs > 0 && (nowMs - lastNoteTimeMs) > 60000 && songCursor > 0) {
+      songCursor = 0;
     }
     lastNoteTimeMs = nowMs;
 
