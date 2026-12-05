@@ -144,6 +144,7 @@ export function createEffectsSystem({ scene, state, textures, sound, triggerIceR
     });
 
     const pts = new THREE.Points(geo, mat);
+    pts.frustumCulled = false;
     scene.add(pts);
 
     const flash = new THREE.Sprite(new THREE.SpriteMaterial({

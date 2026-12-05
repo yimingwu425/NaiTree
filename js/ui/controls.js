@@ -3,14 +3,12 @@ import { clamp, pulseAura } from '../utils.js';
 import { CAMERA_LENSES, HAUTE_PALETTES } from '../config.js';
 
 const TIP_DICTIONARY = {
-  '星光导引 (G)': '星光导引 · G',
-  '电影开场 (O)': '电影开场 · O',
-  '时光倒流 (T)': '时光倒流 · T',
-  '星穹烟火': '星穹烟火',
   '写火漆信': '写火漆信',
-  '典藏海报': '典藏海报',
   '空间音效': '空间音效',
-  '显示界面': '显示界面'
+  '显示界面': '显示界面',
+  '随机灵感': '随机灵感',
+  '复制链接': '复制链接',
+  '下载海报': '下载海报'
 };
 
 export function setupControls({
@@ -23,7 +21,8 @@ export function setupControls({
   effects,
   mochiSystem,
   constellations,
-  startCinemaOpening
+  startCinemaOpening,
+  cancelIntroIfActive
 }) {
   const { foliageUniforms, snowGlobeMesh, triggerEnergyWave } = tree;
   const { snowMat, triggerIceRipple } = environment;
@@ -40,6 +39,14 @@ export function setupControls({
     updateLeverVisuals
   } = mochiSystem;
 
+  function syncPressedGroup(selector, activeEl) {
+    document.querySelectorAll(selector).forEach((el) => {
+      const isActive = el === activeEl;
+      el.classList.toggle('active', isActive);
+      el.setAttribute('aria-pressed', String(isActive));
+    });
+  }
+
   let zenTimer = null;
   function wakeUI() {
     document.body.classList.remove('zen-idle');
@@ -47,48 +54,24 @@ export function setupControls({
     zenTimer = setTimeout(() => {
       if (!document.getElementById('atelierDrawer').classList.contains('open') &&
           !document.getElementById('cardStudioModal').classList.contains('open') &&
-          !document.getElementById('cardViewerModal').classList.contains('open')) {
+          !document.getElementById('cardViewerModal').classList.contains('open') &&
+          !document.getElementById('postcardModal').classList.contains('open')) {
         document.body.classList.add('zen-idle');
       }
-    }, 5000);
+    }, 6500);
   }
   wakeUI();
 
-  // First-Visit Sound Wake Pill: unlocks audio AND plays the full Audio+Visual Cinema Opening!
-  const soundWakeBanner = document.getElementById('soundWakeBanner');
-  if (soundWakeBanner) {
-    soundWakeBanner.addEventListener('click', (e) => {
-      e.stopPropagation();
-      wakeUI();
-      sound.unlockAndEnable();
-      soundWakeBanner.classList.add('dismissed');
-      if (startCinemaOpening) startCinemaOpening(true);
-    });
-  }
-
-  // Sky-Style Starlight Guide Mode Toggle (G key, navbar icon, or Atelier switch)
-  const guideModeBtn = document.getElementById('guideModeBtn');
+  // Starlight Guide Mode Toggle (G key or Atelier switch)
   const guideModeSwitch = document.getElementById('guideModeSwitch');
   function setGuideMode(on) {
     state.guideMode = Boolean(on);
-    if (guideModeBtn) {
-      guideModeBtn.classList.toggle('active', state.guideMode);
-      guideModeBtn.setAttribute('aria-pressed', String(state.guideMode));
-    }
     if (guideModeSwitch) guideModeSwitch.checked = state.guideMode;
-    if (state.guideMode) {
+    if (state.guideMode && !state.introActive) {
       constellations.pickNextGuideTarget(mochiItems, null);
     }
     sound.playFoley('click');
     pulseAura();
-  }
-  if (guideModeBtn) {
-    guideModeBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      wakeUI();
-      sound.unlockAndEnable();
-      setGuideMode(!state.guideMode);
-    });
   }
   if (guideModeSwitch) {
     guideModeSwitch.addEventListener('change', (e) => {
@@ -99,12 +82,12 @@ export function setupControls({
     });
   }
 
-  // Replay Choreographed 3.6s Cinema Opening Sequence (O key or navbar play icon)
+  // Replay 3-Act Earth -> MochiTree Cinematic Opening (O key or Drawer button)
   function replayCinemaOpening() {
     wakeUI();
     sound.unlockAndEnable();
-    if (soundWakeBanner) soundWakeBanner.classList.add('dismissed');
-    if (startCinemaOpening) startCinemaOpening(true);
+    setAtelierOpen(false);
+    if (startCinemaOpening) startCinemaOpening();
   }
   const cinemaIntroBtn = document.getElementById('cinemaIntroBtn');
   if (cinemaIntroBtn) {
@@ -114,187 +97,23 @@ export function setupControls({
     });
   }
 
-  // Performance Recording, Replay & Shareable Time-Replay Link (#replay=...)
-  const tmRecordBtn = document.getElementById('tmRecordBtn');
-  const tmRecordLabel = document.getElementById('tmRecordLabel');
-  const tmReplayBtn = document.getElementById('tmReplayBtn');
-  const tmShareReplayBtn = document.getElementById('tmShareReplayBtn');
-  let replayTimers = [];
-
-  function stopReplay() {
-    replayTimers.forEach((id) => clearTimeout(id));
-    replayTimers = [];
-    state.isReplaying = false;
-    if (tmReplayBtn) {
-      tmReplayBtn.classList.remove('active');
-      tmReplayBtn.textContent = '回放';
-    }
-  }
-
-  function playRecordedEvents(events) {
-    if (!events || !events.length) return;
-    stopReplay();
-    sound.unlockAndEnable();
-    state.isReplaying = true;
-    constellations.resetChain();
-    if (tmReplayBtn) {
-      tmReplayBtn.hidden = false;
-      tmReplayBtn.classList.add('active');
-      tmReplayBtn.textContent = '停止回放';
-    }
-    if (tmShareReplayBtn) tmShareReplayBtn.hidden = false;
-
-    const lastT = events[events.length - 1].t || 0;
-    events.forEach((ev) => {
-      const tid = setTimeout(() => {
-        if (!state.isReplaying) return;
-        const m = mochiItems[ev.i % mochiItems.length];
-        if (!m) return;
-        const pan = clamp(m.curPos.x / 3.8, -0.78, 0.78);
-        const noteInfo = sound.playTimeMachineNoteAt(ev.n, pan);
-        m.squishVel -= 3.2;
-        m.velZ += 2.2;
-        m.hoverGlow = 1.0;
-        state.resonance = clamp(state.resonance + 0.08, 0, 1);
-        constellations.onTimeMachineNotePlayed(m, noteInfo, { isGuidedHit: true });
-        if (noteInfo.hasChordHit) triggerIceRipple(clamp(m.curPos.x * 0.6, -5, 5), clamp(m.curPos.z * 0.6, -5, 5));
-        if (noteInfo.climax) {
-          triggerTimeMachineClimax();
-          sound.playTimeWarp(true);
-        }
-      }, ev.t);
-      replayTimers.push(tid);
-    });
-    const endTid = setTimeout(() => {
-      stopReplay();
-    }, lastT + 1200);
-    replayTimers.push(endTid);
-  }
-
-  if (tmRecordBtn) {
-    tmRecordBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      wakeUI();
-      sound.unlockAndEnable();
-      stopReplay();
-
-      if (!state.isRecording) {
-        state.isRecording = true;
-        state.recordedEvents = [];
-        state.recordStartMs = performance.now();
-        sound.resetTimeMachine();
-        constellations.resetChain();
-        tmRecordBtn.classList.add('recording');
-        if (tmRecordLabel) tmRecordLabel.textContent = '停止录制';
-        if (tmReplayBtn) tmReplayBtn.hidden = true;
-        if (tmShareReplayBtn) tmShareReplayBtn.hidden = true;
-        const hudEl = document.getElementById('timeMachineHud');
-        if (hudEl) hudEl.classList.add('visible');
-        pulseAura();
-      } else {
-        state.isRecording = false;
-        tmRecordBtn.classList.remove('recording');
-        if (tmRecordLabel) tmRecordLabel.textContent = '录制';
-        const hasRec = state.recordedEvents.length > 0;
-        if (tmReplayBtn) tmReplayBtn.hidden = !hasRec;
-        if (tmShareReplayBtn) tmShareReplayBtn.hidden = !hasRec;
-        if (hasRec) {
-          sound.playFoley('reveal');
-          playRecordedEvents(state.recordedEvents);
-        }
-      }
-    });
-  }
-
-  if (tmReplayBtn) {
-    tmReplayBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      wakeUI();
-      if (state.isReplaying) {
-        stopReplay();
-      } else {
-        playRecordedEvents(state.recordedEvents);
-      }
-    });
-  }
-
-  if (tmShareReplayBtn) {
-    tmShareReplayBtn.addEventListener('click', async (e) => {
-      e.stopPropagation();
-      wakeUI();
-      const encoded = constellations.encodeReplayEvents(state.recordedEvents);
-      if (!encoded) return;
-      const shareUrl = `${window.location.href.split('#')[0]}#replay=${encodeURIComponent(encoded)}`;
-      let copied = false;
-      try {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          await navigator.clipboard.writeText(shareUrl);
-          copied = true;
-        }
-      } catch (_) {}
-      if (!copied) {
-        const ta = document.createElement('textarea');
-        ta.value = shareUrl;
-        ta.style.position = 'fixed';
-        ta.style.opacity = '0';
-        document.body.appendChild(ta);
-        ta.select();
-        try { document.execCommand('copy'); } catch (_) {}
-        document.body.removeChild(ta);
-      }
-      const prevTxt = tmShareReplayBtn.textContent;
-      tmShareReplayBtn.textContent = '已复制链接 ✓';
-      tmShareReplayBtn.classList.add('active');
-      pulseAura();
-      setTimeout(() => {
-        tmShareReplayBtn.textContent = prevTxt;
-        tmShareReplayBtn.classList.remove('active');
-      }, 2200);
-    });
-  }
-
-  // Auto-load & play shared #replay=... URL if present!
-  const sharedReplay = constellations.decodeReplayHash(window.location.hash);
-  if (sharedReplay && sharedReplay.length) {
-    state.recordedEvents = sharedReplay;
-    if (tmReplayBtn) tmReplayBtn.hidden = false;
-    if (tmShareReplayBtn) tmShareReplayBtn.hidden = false;
-    setTimeout(() => {
-      const hudEl = document.getElementById('timeMachineHud');
-      if (hudEl) hudEl.classList.add('visible');
-      playRecordedEvents(sharedReplay);
-    }, 1100);
-  }
-
-  // Time Warp / Time Rewind Toggle (T key, navbar button, or drawer switch)
-  const timeWarpBtn = document.getElementById('timeWarpBtn');
+  // Time Warp / Time Rewind Toggle (T key or Drawer switch)
   const timeWarpSwitch = document.getElementById('timeWarpSwitch');
   function setTimeWarp(on) {
     sound.unlockAndEnable();
     state.timeWarpActive = Boolean(on);
     document.body.classList.toggle('time-warp-active', state.timeWarpActive);
-    if (timeWarpBtn) {
-      timeWarpBtn.classList.toggle('active', state.timeWarpActive);
-      timeWarpBtn.setAttribute('aria-pressed', String(state.timeWarpActive));
-    }
     if (timeWarpSwitch) timeWarpSwitch.checked = state.timeWarpActive;
     sound.playTimeWarp(state.timeWarpActive);
     triggerIceRipple(0, 0);
     triggerEnergyWave();
     pulseAura();
   }
-
-  if (timeWarpBtn) {
-    timeWarpBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      wakeUI();
-      setTimeWarp(!state.timeWarpActive);
-    });
-  }
   if (timeWarpSwitch) {
     timeWarpSwitch.addEventListener('change', (e) => {
       e.stopPropagation();
       wakeUI();
+      if (cancelIntroIfActive) cancelIntroIfActive();
       setTimeWarp(Boolean(timeWarpSwitch.checked));
     });
   }
@@ -302,13 +121,18 @@ export function setupControls({
   document.getElementById('islandOrbBtn').addEventListener('click', (e) => {
     e.stopPropagation();
     wakeUI();
+    if (cancelIntroIfActive) cancelIntroIfActive();
     sound.unlockAndEnable();
     sound.playFoley('click');
     state.lensIdx = 0;
+    state.lensDists = CAMERA_LENSES.map((l) => l.dist);
     state.targetPitchOffset = 0;
     state.sitPovActive = false;
-    CAMERA_LENSES[0].dist = 12.9;
-    document.querySelectorAll('.cam-lens-btn').forEach((b) => b.classList.toggle('active', b.dataset.lens === '0'));
+    document.querySelectorAll('.cam-lens-btn').forEach((b) => {
+      const act = b.dataset.lens === '0';
+      b.classList.toggle('active', act);
+      b.setAttribute('aria-pressed', String(act));
+    });
     if (state.spatialMode !== 'tree') setSpatialMode('tree', true);
     syncNavigationUI();
     pulseAura();
@@ -318,10 +142,12 @@ export function setupControls({
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
       wakeUI();
+      if (cancelIntroIfActive) cancelIntroIfActive();
       sound.unlockAndEnable();
       if (state.spatialMode !== 'tree') setSpatialMode('tree', true);
       state.nailongPose = btn.dataset.pose || 'hang';
       if (state.nailongPose === 'stack') state.gatherActive = false;
+      syncPressedGroup('.nailong-pose-btn', btn);
       triggerMochiDominoWave();
       syncNavigationUI();
     });
@@ -330,28 +156,40 @@ export function setupControls({
   document.getElementById('nailongWaveBtn').addEventListener('click', (e) => {
     e.stopPropagation();
     wakeUI();
+    if (cancelIntroIfActive) cancelIntroIfActive();
     triggerMochiDominoWave();
   });
 
-  document.getElementById('fireworksBtn').addEventListener('click', (e) => {
-    e.stopPropagation();
-    wakeUI();
-    effects.launchFireworkVolley(4);
-    triggerEnergyWave();
-  });
+  const fireworksBtn = document.getElementById('fireworksBtn');
+  if (fireworksBtn) {
+    fireworksBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      wakeUI();
+      if (cancelIntroIfActive) cancelIntroIfActive();
+      setAtelierOpen(false);
+      effects.launchFireworkVolley(4);
+      triggerEnergyWave();
+    });
+  }
+
+  const zenRestoreBtn = document.getElementById('zenRestoreBtn');
+  if (zenRestoreBtn) zenRestoreBtn.inert = true;
 
   function setPureZen(on) {
     state.pureZen = Boolean(on);
     document.body.classList.toggle('pure-zen', state.pureZen);
+    if (zenRestoreBtn) zenRestoreBtn.inert = !state.pureZen;
     if (state.pureZen) setAtelierOpen(false);
   }
 
-  document.getElementById('zenRestoreBtn').addEventListener('click', (e) => {
-    e.stopPropagation();
-    setPureZen(false);
-    wakeUI();
-    sound.playFoley('click');
-  });
+  if (zenRestoreBtn) {
+    zenRestoreBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      setPureZen(false);
+      wakeUI();
+      sound.playFoley('click');
+    });
+  }
 
   const pureZenBtn = document.getElementById('pureZenBtn');
   if (pureZenBtn) {
@@ -366,6 +204,7 @@ export function setupControls({
   document.getElementById('partyGatherBtn').addEventListener('click', (e) => {
     e.stopPropagation();
     wakeUI();
+    if (cancelIntroIfActive) cancelIntroIfActive();
     setGatherParty(!state.gatherActive);
   });
 
@@ -373,21 +212,32 @@ export function setupControls({
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
       wakeUI();
+      if (cancelIntroIfActive) cancelIntroIfActive();
       setSpatialMode(btn.dataset.mode || 'tree');
     });
   });
 
-  document.querySelectorAll('.mood-btn').forEach((btn) => {
+  // Sync both footer mood pills & mobile-drawer mood pills
+  function selectMood(moodVal) {
+    state.mood = moodVal || 'smirk';
+    document.querySelectorAll('.mood-btn, .drawer-mood-btn').forEach((b) => {
+      const act = b.dataset.mood === state.mood;
+      b.classList.toggle('active', act);
+      b.setAttribute('aria-pressed', String(act));
+    });
+    atlas.update(state.smoothLookX, state.smoothLookY, state.blinkAmount, state.mood, state.glazeEdition, true);
+    mochiItems.forEach((m) => { m.squishVel -= 2.0; });
+    sound.playFoley('bounce', 0.6);
+    pulseAura();
+  }
+
+  document.querySelectorAll('.mood-btn, .drawer-mood-btn').forEach((btn) => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
       wakeUI();
+      if (cancelIntroIfActive) cancelIntroIfActive();
       sound.unlockAndEnable();
-      state.mood = btn.dataset.mood || 'smirk';
-      document.querySelectorAll('.mood-btn').forEach((b) => b.classList.toggle('active', b === btn));
-      atlas.update(state.smoothLookX, state.smoothLookY, state.blinkAmount, state.mood, state.glazeEdition, true);
-      mochiItems.forEach((m) => { m.squishVel -= 2.0; });
-      sound.playFoley('bounce', 0.6);
-      pulseAura();
+      selectMood(btn.dataset.mood);
     });
   });
 
@@ -395,9 +245,14 @@ export function setupControls({
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
       wakeUI();
+      if (cancelIntroIfActive) cancelIntroIfActive();
       sound.unlockAndEnable();
       state.glazeEdition = btn.dataset.glaze || 'classic';
-      document.querySelectorAll('.glaze-pebble').forEach((b) => b.classList.toggle('selected', b === btn));
+      document.querySelectorAll('.glaze-pebble').forEach((b) => {
+        const sel = b === btn;
+        b.classList.toggle('selected', sel);
+        b.setAttribute('aria-pressed', String(sel));
+      });
       atlas.update(state.smoothLookX, state.smoothLookY, state.blinkAmount, state.mood, state.glazeEdition, true);
       mochiItems.forEach((m) => { m.squishVel -= 2.2; });
       sound.playFoley('reveal');
@@ -409,28 +264,38 @@ export function setupControls({
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
       wakeUI();
+      if (cancelIntroIfActive) cancelIntroIfActive();
       sound.unlockAndEnable();
       sound.playFoley('click');
       state.lensIdx = parseInt(btn.dataset.lens || '0', 10) || 0;
       state.sitPovActive = false;
-      document.querySelectorAll('.cam-lens-btn').forEach((b) => b.classList.toggle('active', b === btn));
+      syncPressedGroup('.cam-lens-btn', btn);
       syncNavigationUI();
     });
   });
 
+  // Frame-rate-independent dispenser animation (~180ms) with re-entrancy & lever guard
+  let isDispensingAnim = false;
   function runAnimatedLeverDispense() {
+    if (isDispensingAnim) return;
+    if (cancelIntroIfActive) cancelIntroIfActive();
+    isDispensingAnim = true;
+    state.isDraggingLever = true;
     wakeUI();
     sound.unlockAndEnable();
     sound.playFoley('extrude');
-    let t = 0;
-    const anim = () => {
-      t += 0.11;
-      if (t <= 1.0) {
+    const startMs = performance.now();
+    const durationMs = 180;
+    const anim = (now) => {
+      const t = clamp((now - startMs) / durationMs, 0, 1);
+      if (t < 1.0) {
         updateLeverVisuals(t);
         requestAnimationFrame(anim);
       } else {
         dispenseNewMochiOntoTree();
         updateLeverVisuals(0);
+        state.isDraggingLever = false;
+        isDispensingAnim = false;
       }
     };
     requestAnimationFrame(anim);
@@ -444,6 +309,7 @@ export function setupControls({
   document.getElementById('superBurstBtn').addEventListener('click', (e) => {
     e.stopPropagation();
     wakeUI();
+    if (cancelIntroIfActive) cancelIntroIfActive();
     triggerSuperMochiBurst();
   });
 
@@ -469,6 +335,7 @@ export function setupControls({
   document.getElementById('sitPovBtn').addEventListener('click', (e) => {
     e.stopPropagation();
     wakeUI();
+    if (cancelIntroIfActive) cancelIntroIfActive();
     sound.unlockAndEnable();
     pulseAura();
     state.sitPovActive = !state.sitPovActive;
@@ -484,9 +351,10 @@ export function setupControls({
     setGatherParty(false);
   });
 
-  // Atelier Drawer & Rheology Curve
+  // Atelier Drawer & Rheology Curve (with inert keyboard protection when closed)
   const atelierDrawer = document.getElementById('atelierDrawer');
   const atelierToggle = document.getElementById('atelierToggle');
+  atelierDrawer.inert = true;
 
   function updateRheologyWaveSVG() {
     const pathEl = document.getElementById('rheologyWavePath');
@@ -509,6 +377,7 @@ export function setupControls({
 
   function setAtelierOpen(open) {
     atelierDrawer.classList.toggle('open', open);
+    atelierDrawer.inert = !open;
     atelierToggle.classList.toggle('active', open);
     atelierToggle.setAttribute('aria-expanded', String(open));
     document.body.classList.toggle('atelier-open', open);
@@ -528,33 +397,74 @@ export function setupControls({
       e.stopPropagation();
       sound.playFoley('click');
       setAtelierOpen(false);
+      atelierToggle.focus();
     });
   }
 
-  // Theme Toggle (Obsidian Dark <-> Cool Sky Light)
+  // Dual-Entry Theme Persistence & Sync (§12.1: system | light | dark)
   const themeToggleBtn = document.getElementById('themeToggleBtn');
   const themeMoonSvg = document.getElementById('themeMoonSvg');
   const themeSunSvg = document.getElementById('themeSunSvg');
+  const sysDarkQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 
-  function syncThemeUI() {
-    const isDark = document.documentElement.dataset.theme === 'dark';
-    state.lightModeTarget = isDark ? 0 : 1;
+  function getStoredThemeMode() {
+    try {
+      const t = localStorage.getItem('app-theme');
+      if (t === 'light' || t === 'dark' || t === 'system') return t;
+    } catch (_) {}
+    return 'dark';
+  }
+
+  function isEffectiveDark(mode) {
+    if (mode === 'dark') return true;
+    if (mode === 'light') return false;
+    return sysDarkQuery ? sysDarkQuery.matches : true;
+  }
+
+  function applyThemeMode(mode, persist = true) {
+    if (mode === 'light' || mode === 'dark') {
+      document.documentElement.dataset.theme = mode;
+    } else {
+      document.documentElement.removeAttribute('data-theme');
+    }
+    if (persist) {
+      try { localStorage.setItem('app-theme', mode); } catch (_) {}
+    }
+
+    const dark = isEffectiveDark(mode);
+    state.lightModeTarget = dark ? 0 : 1;
+
     if (themeMoonSvg) {
-      if (isDark) themeMoonSvg.setAttribute('hidden', '');
+      if (dark) themeMoonSvg.setAttribute('hidden', '');
       else themeMoonSvg.removeAttribute('hidden');
     }
     if (themeSunSvg) {
-      if (isDark) themeSunSvg.removeAttribute('hidden');
+      if (dark) themeSunSvg.removeAttribute('hidden');
       else themeSunSvg.setAttribute('hidden', '');
     }
     if (themeToggleBtn) {
-      const tip = isDark ? '冷白瓷画廊' : '黑曜石夜境';
+      const tip = dark ? '切换浅色' : '切换深色';
       themeToggleBtn.setAttribute('aria-label', tip);
       themeToggleBtn.setAttribute('data-tip', tip);
-      themeToggleBtn.setAttribute('aria-pressed', String(isDark));
+      themeToggleBtn.setAttribute('aria-pressed', String(dark));
     }
+    document.querySelectorAll('.theme-mode-btn').forEach((btn) => {
+      const act = btn.dataset.themePick === mode;
+      btn.classList.toggle('active', act);
+      btn.setAttribute('aria-pressed', String(act));
+    });
+    window.dispatchEvent(new CustomEvent('app-theme-change', { detail: mode }));
   }
-  syncThemeUI();
+
+  applyThemeMode(getStoredThemeMode(), false);
+
+  if (sysDarkQuery && typeof sysDarkQuery.addEventListener === 'function') {
+    sysDarkQuery.addEventListener('change', () => {
+      if (getStoredThemeMode() === 'system') {
+        applyThemeMode('system', false);
+      }
+    });
+  }
 
   if (themeToggleBtn) {
     themeToggleBtn.addEventListener('click', (e) => {
@@ -562,13 +472,22 @@ export function setupControls({
       wakeUI();
       sound.unlockAndEnable();
       sound.playFoley('click');
-      const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
-      document.documentElement.dataset.theme = next;
-      try { localStorage.setItem('app-theme', next); } catch (_) {}
-      syncThemeUI();
+      const curDark = isEffectiveDark(getStoredThemeMode());
+      applyThemeMode(curDark ? 'light' : 'dark', true);
       pulseAura();
     });
   }
+
+  document.querySelectorAll('.theme-mode-btn').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      wakeUI();
+      sound.unlockAndEnable();
+      sound.playFoley('click');
+      applyThemeMode(btn.dataset.themePick || 'dark', true);
+      pulseAura();
+    });
+  });
 
   const bouncinessVal = document.getElementById('bouncinessVal');
   const wiggleVal = document.getElementById('wiggleVal');
@@ -623,7 +542,9 @@ export function setupControls({
     triggerEnergyWave();
 
     document.querySelectorAll('.couture-orb-btn').forEach((b) => {
-      b.classList.toggle('active', parseInt(b.dataset.palette || '0', 10) === safeIdx);
+      const act = parseInt(b.dataset.palette || '0', 10) === safeIdx;
+      b.classList.toggle('active', act);
+      b.setAttribute('aria-pressed', String(act));
     });
   }
 
@@ -632,6 +553,7 @@ export function setupControls({
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
       wakeUI();
+      if (cancelIntroIfActive) cancelIntroIfActive();
       sound.unlockAndEnable();
       const idx = clamp(parseInt(btn.dataset.palette || '0', 10), 0, HAUTE_PALETTES.length - 1);
       sound.playFoley('celesta', 0.35 + idx * 0.1);
@@ -658,12 +580,18 @@ export function setupControls({
     });
   }
 
-  // Tooltips
+  // Accessible Frosted Micro-Tooltip (§7.18)
   const hudTipEl = document.getElementById('appleHudTooltip');
+  let activeTipOwner = null;
   function showHudTip(el) {
     if (!hudTipEl || !el) return;
     const text = el.getAttribute('data-tip') || TIP_DICTIONARY[el.getAttribute('aria-label') || ''];
     if (!text) return;
+    if (activeTipOwner && activeTipOwner !== el) {
+      activeTipOwner.removeAttribute('aria-describedby');
+    }
+    activeTipOwner = el;
+    el.setAttribute('aria-describedby', 'appleHudTooltip');
     hudTipEl.textContent = text;
     const r = el.getBoundingClientRect();
     const cx = clamp(r.left + r.width * 0.5, 76, window.innerWidth - 76);
@@ -671,16 +599,28 @@ export function setupControls({
     const cy = placeBelow ? (r.bottom + 10) : (r.top - 34);
     hudTipEl.style.left = `${cx}px`;
     hudTipEl.style.top = `${cy}px`;
+    hudTipEl.setAttribute('aria-hidden', 'false');
     hudTipEl.classList.add('visible');
   }
   function hideHudTip() {
-    if (hudTipEl) hudTipEl.classList.remove('visible');
+    if (activeTipOwner) {
+      activeTipOwner.removeAttribute('aria-describedby');
+      activeTipOwner = null;
+    }
+    if (hudTipEl) {
+      hudTipEl.classList.remove('visible');
+      hudTipEl.setAttribute('aria-hidden', 'true');
+    }
   }
 
   document.querySelectorAll('button, [data-tip]').forEach((el) => {
     el.addEventListener('pointerenter', () => showHudTip(el));
     el.addEventListener('pointerleave', hideHudTip);
     el.addEventListener('pointerdown', hideHudTip);
+    el.addEventListener('focus', () => {
+      if (el.matches(':focus-visible')) showHudTip(el);
+    });
+    el.addEventListener('blur', hideHudTip);
   });
 
   document.querySelectorAll('.weather-btn').forEach((btn) => {
@@ -690,7 +630,7 @@ export function setupControls({
       sound.playFoley('click');
       state.weatherMode = parseInt(btn.dataset.weather || '0', 10) || 0;
       snowMat.size = state.weatherMode === 3 ? 0.19 : 0.135;
-      document.querySelectorAll('.weather-btn').forEach((b) => b.classList.toggle('active', b === btn));
+      syncPressedGroup('.weather-btn', btn);
     });
   });
 
@@ -698,6 +638,7 @@ export function setupControls({
   if (snowGlobeBtn) {
     snowGlobeBtn.addEventListener('change', (e) => {
       e.stopPropagation();
+      if (cancelIntroIfActive) cancelIntroIfActive();
       sound.unlockAndEnable();
       state.snowGlobeEnabled = Boolean(snowGlobeBtn.checked);
       snowGlobeMesh.visible = true;
@@ -706,7 +647,7 @@ export function setupControls({
     });
   }
 
-  // Time Machine Auto Concert (authentic 3/4 waltz rhythm + synced 3D constellation strings!)
+  // Time Machine Auto Concert (unhurried dreamy 3/4 waltz rhythm + synced 3D constellation strings)
   const autoConcertBtn = document.getElementById('autoConcertBtn');
   let autoMochiCursor = 0;
 
@@ -734,7 +675,8 @@ export function setupControls({
       sound.playTimeWarp(true);
     }
 
-    state.concertTimer = setTimeout(scheduleNextConcertStep, noteInfo.nextDelayMs || 390);
+    const delayMs = Math.round((noteInfo.nextDelayMs || 420) * 1.18);
+    state.concertTimer = setTimeout(scheduleNextConcertStep, delayMs);
   }
 
   function setAutoConcert(on) {
@@ -745,6 +687,7 @@ export function setupControls({
       state.concertTimer = null;
     }
     if (state.autoConcert) {
+      sound.cancelQuantizedQueue();
       constellations.resetChain();
       scheduleNextConcertStep();
     }
@@ -753,6 +696,7 @@ export function setupControls({
   if (autoConcertBtn) {
     autoConcertBtn.addEventListener('change', (e) => {
       e.stopPropagation();
+      if (cancelIntroIfActive) cancelIntroIfActive();
       sound.unlockAndEnable();
       setAutoConcert(Boolean(autoConcertBtn.checked));
       pulseAura();
@@ -761,6 +705,7 @@ export function setupControls({
 
   const cinemaTourBtn = document.getElementById('cinemaTourBtn');
   function setCinemaTour(on) {
+    if (cancelIntroIfActive) cancelIntroIfActive();
     sound.unlockAndEnable();
     state.cinemaTour = Boolean(on);
     if (cinemaTourBtn) cinemaTourBtn.checked = state.cinemaTour;
@@ -802,11 +747,32 @@ export function setupControls({
     pulseAura();
   });
 
-  // Breath / Wind Gust Sensor
+  // Breath / Wind Gust Sensor (clean AudioContext lifecycle & async double-click guard)
   let breathStream = null;
+  let breathCtx = null;
   let breathAnalyser = null;
   let breathRaf = 0;
+  let isRequestingBreath = false;
   const breathBtn = document.getElementById('breathToggle');
+
+  function stopBreathSensor() {
+    state.breathEnabled = false;
+    breathBtn.classList.remove('active');
+    breathBtn.setAttribute('aria-pressed', 'false');
+    if (breathRaf) {
+      cancelAnimationFrame(breathRaf);
+      breathRaf = 0;
+    }
+    if (breathStream) {
+      breathStream.getTracks().forEach((t) => t.stop());
+      breathStream = null;
+    }
+    if (breathCtx) {
+      try { breathCtx.close(); } catch (_) {}
+      breathCtx = null;
+    }
+    breathAnalyser = null;
+  }
 
   function triggerBreezeSway() {
     mochiItems.forEach((m) => {
@@ -821,36 +787,39 @@ export function setupControls({
   breathBtn.addEventListener('click', async (e) => {
     e.stopPropagation();
     wakeUI();
+    if (cancelIntroIfActive) cancelIntroIfActive();
     sound.unlockAndEnable();
 
     if (state.breathEnabled) {
-      state.breathEnabled = false;
-      breathBtn.classList.remove('active');
-      if (breathRaf) cancelAnimationFrame(breathRaf);
-      if (breathStream) {
-        breathStream.getTracks().forEach((t) => t.stop());
-        breathStream = null;
-      }
+      stopBreathSensor();
       return;
     }
+    if (isRequestingBreath) return;
 
     triggerBreezeSway();
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
 
+    isRequestingBreath = true;
     try {
-      breathStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!isRequestingBreath) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
+      breathStream = stream;
       const AC = window.AudioContext || window.webkitAudioContext;
-      const ac = new AC();
-      const src = ac.createMediaStreamSource(breathStream);
-      breathAnalyser = ac.createAnalyser();
+      breathCtx = new AC();
+      const src = breathCtx.createMediaStreamSource(breathStream);
+      breathAnalyser = breathCtx.createAnalyser();
       breathAnalyser.fftSize = 256;
       src.connect(breathAnalyser);
       const buf = new Uint8Array(breathAnalyser.frequencyBinCount);
       state.breathEnabled = true;
       breathBtn.classList.add('active');
+      breathBtn.setAttribute('aria-pressed', 'true');
 
       const pollBreath = () => {
-        if (!state.breathEnabled) return;
+        if (!state.breathEnabled || !breathAnalyser) return;
         breathAnalyser.getByteFrequencyData(buf);
         let sum = 0;
         for (let i = 0; i < 32; i++) sum += buf[i];
@@ -866,7 +835,11 @@ export function setupControls({
         breathRaf = requestAnimationFrame(pollBreath);
       };
       breathRaf = requestAnimationFrame(pollBreath);
-    } catch (_) {}
+    } catch (_) {
+      stopBreathSensor();
+    } finally {
+      isRequestingBreath = false;
+    }
   });
 
   // Webcam MediaPipe Hand-Gesture Controller
@@ -883,12 +856,14 @@ export function setupControls({
   gestureBtn.addEventListener('click', async (e) => {
     e.stopPropagation();
     wakeUI();
+    if (cancelIntroIfActive) cancelIntroIfActive();
     sound.unlockAndEnable();
     pulseAura();
 
     if (state.gestureEnabled) {
       state.gestureEnabled = false;
       gestureBtn.classList.remove('active');
+      gestureBtn.setAttribute('aria-pressed', 'false');
       handHud.classList.remove('visible');
       if (gestureRaf) cancelAnimationFrame(gestureRaf);
       if (camStream) {
@@ -915,7 +890,7 @@ export function setupControls({
           const lms = res && res.multiHandLandmarks;
           if (!lms || !lms.length) return;
           const lm = lms[0];
-          hudCtx.fillStyle = '#f8ce46';
+          hudCtx.fillStyle = '#7a96ff';
           lm.forEach((pt) => {
             hudCtx.beginPath();
             hudCtx.arc((1 - pt.x) * handHudCanvas.width, pt.y * handHudCanvas.height, 3, 0, Math.PI * 2);
@@ -931,6 +906,7 @@ export function setupControls({
 
       state.gestureEnabled = true;
       gestureBtn.classList.add('active');
+      gestureBtn.setAttribute('aria-pressed', 'true');
       handHud.classList.add('visible');
 
       const loop = async () => {
@@ -949,6 +925,7 @@ export function setupControls({
   return {
     wakeUI,
     setAtelierOpen,
+    setAutoConcert,
     setPureZen,
     setGuideMode,
     replayCinemaOpening,

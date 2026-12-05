@@ -1,5 +1,6 @@
 /* ==========================================================================
-   1Product Design Language v3.1 · Cold Light Daylight & Obsidian Dark Tokens
+   1Product Design Language v3.1 · Dual-Track Cool Sky Light & Obsidian Dark
+   Single Source of Truth Tokens + Accessibility & Reduced-Transparency Fallbacks
    ========================================================================== */
 :root {
   color-scheme: light;
@@ -9,12 +10,15 @@
   /* Z-Index Single Source */
   --z-backdrop: -1;
   --z-base: 1;
+  --z-vignette: 2;
+  --z-fx: 4;
   --z-chrome: 40;
   --z-dropdown: 100;
   --z-drawer: 200;
   --z-modal: 300;
   --z-toast: 400;
   --z-tooltip: 500;
+  --z-curtain: 600;
 
   /* Motion Curves */
   --ease-hover: cubic-bezier(0.2, 0, 0, 1);
@@ -26,8 +30,9 @@
   --canvas: #f4f7fc;
   --nav-bg: rgb(238 244 252 / 0.72);
   --surface-strong: rgb(248 251 255 / 0.92);
+  --surface-solid: #f8fbff;
   --surface-glass-btn: rgb(255 255 255 / 0.78);
-  --surface-glass-pill: rgb(255 255 255 / 0.68);
+  --surface-glass-pill: rgb(255 255 255 / 0.72);
   --surface-glass-lens: rgb(255 255 255 / 0.76);
   --surface-hover-ghost: rgb(255 255 255 / 0.88);
   --subtle: rgb(30 64 175 / 0.065);
@@ -37,21 +42,19 @@
   --control-border: rgb(15 23 42 / 0.18);
 
   --text: #0f172a;
-  --muted: #525f73;
+  --muted: #4b586c;
   --muted-quiet: #5e6c80;
 
   --accent: #2563eb;
   --accent-focus: #2563eb;
-  --focus-ring: rgb(37 99 235 / 0.16);
+  --focus-ring: rgb(37 99 235 / 0.18);
   --selection-bg: rgb(37 99 235 / 0.13);
   --selection-bg-hover: rgb(37 99 235 / 0.20);
   --selection-fg: #1e3a8a;
   --code-badge-bg: rgb(37 99 235 / 0.10);
   --control-active: #3b63b8;
   --control-active-hover: #3154a0;
-
-  --chronos-gold: #c98a1c;
-  --chronos-glow: rgb(201 138 28 / 0.22);
+  --badge-dot-bg: #3b63b8;
 
   --primary-bg: #0f172a;
   --primary-fg: #ffffff;
@@ -61,11 +64,18 @@
   --shadow-btn: 0 4px 14px rgb(37 99 235 / 0.08);
   --shadow-lens: 0 14px 36px rgb(37 99 235 / 0.12), inset 0 1px 0 rgb(255 255 255 / 0.96);
   --shadow-modal: 0 24px 64px rgb(15 23 42 / 0.16);
-  --scrim: rgb(15 23 42 / 0.36);
+  --scrim: rgb(15 23 42 / 0.34);
 
-  --lever-track-bg: rgb(226 234 248 / 0.72);
-  --lever-knob-bg: #ffffff;
+  --vignette-bg:
+    radial-gradient(ellipse 66% 52% at 86% 6%, rgb(59 112 254 / 0.085), transparent 64%),
+    radial-gradient(ellipse 56% 46% at 14% 90%, rgb(99 102 241 / 0.045), transparent 60%),
+    radial-gradient(ellipse 96% 92% at 50% 50%, transparent 72%, rgb(15 23 42 / 0.05) 100%);
+  --time-warp-glow: rgb(37 99 235 / 0.11);
+  --lyric-shadow: 0 2px 14px rgb(244 247 252 / 0.90);
+
   --switch-track-off: rgb(30 64 175 / 0.12);
+  --switch-knob: #ffffff;
+  --disabled-opacity: 0.4;
 
   --r-nav: 12px;
   --r-row: 16px;
@@ -79,8 +89,9 @@
   --canvas: #08090c;
   --nav-bg: rgb(10 14 23 / 0.64);
   --surface-strong: rgb(14 19 30 / 0.92);
+  --surface-solid: #0f1522;
   --surface-glass-btn: rgb(255 255 255 / 0.08);
-  --surface-glass-pill: rgb(14 20 34 / 0.66);
+  --surface-glass-pill: rgb(14 20 34 / 0.68);
   --surface-glass-lens: rgb(255 255 255 / 0.09);
   --surface-hover-ghost: rgb(255 255 255 / 0.12);
   --subtle: rgb(255 255 255 / 0.08);
@@ -90,8 +101,8 @@
   --control-border: rgb(226 234 248 / 0.24);
 
   --text: #f5f7fb;
-  --muted: rgb(226 234 248 / 0.70);
-  --muted-quiet: rgb(226 234 248 / 0.56);
+  --muted: rgb(226 234 248 / 0.78);
+  --muted-quiet: rgb(226 234 248 / 0.62);
 
   --accent: #7a96ff;
   --accent-focus: #8ca5ff;
@@ -102,13 +113,11 @@
   --code-badge-bg: rgb(96 132 255 / 0.20);
   --control-active: #4d6bfe;
   --control-active-hover: #627eff;
+  --badge-dot-bg: #3b5be0;
 
-  --chronos-gold: #ffdf7d;
-  --chronos-glow: rgb(255 223 125 / 0.32);
-
-  --primary-bg: #ffffff;
+  --primary-bg: rgb(245 248 255 / 0.92);
   --primary-fg: #08090c;
-  --primary-hover: #e7eeff;
+  --primary-hover: #ffffff;
   --primary-shadow: 0 8px 26px rgb(0 0 0 / 0.42);
 
   --shadow-btn: 0 6px 20px rgb(0 0 0 / 0.28);
@@ -116,7 +125,87 @@
   --shadow-modal: 0 28px 72px rgb(0 0 0 / 0.56);
   --scrim: rgb(4 6 10 / 0.72);
 
-  --lever-track-bg: rgb(6 9 16 / 0.74);
-  --lever-knob-bg: rgb(26 33 48 / 0.96);
-  --switch-track-off: rgb(255 255 255 / 0.12);
+  --vignette-bg: radial-gradient(ellipse 92% 88% at 50% 50%, transparent 56%, rgb(4 6 14 / 0.48) 100%);
+  --time-warp-glow: rgb(122 150 255 / 0.14);
+  --lyric-shadow: 0 2px 16px rgb(4 8 18 / 0.48);
+
+  --switch-track-off: rgb(255 255 255 / 0.14);
+  --switch-knob: #e2eaf8;
+}
+
+/* System Dark Mirror when data-theme is unset ("system" mode) */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+    --canvas: #08090c;
+    --nav-bg: rgb(10 14 23 / 0.64);
+    --surface-strong: rgb(14 19 30 / 0.92);
+    --surface-solid: #0f1522;
+    --surface-glass-btn: rgb(255 255 255 / 0.08);
+    --surface-glass-pill: rgb(14 20 34 / 0.68);
+    --surface-glass-lens: rgb(255 255 255 / 0.09);
+    --surface-hover-ghost: rgb(255 255 255 / 0.12);
+    --subtle: rgb(255 255 255 / 0.08);
+
+    --edge-specular: rgb(255 255 255 / 0.14);
+    --edge-glass: rgb(255 255 255 / 0.12);
+    --control-border: rgb(226 234 248 / 0.24);
+
+    --text: #f5f7fb;
+    --muted: rgb(226 234 248 / 0.78);
+    --muted-quiet: rgb(226 234 248 / 0.62);
+
+    --accent: #7a96ff;
+    --accent-focus: #8ca5ff;
+    --focus-ring: rgb(77 107 254 / 0.28);
+    --selection-bg: rgb(96 132 255 / 0.22);
+    --selection-bg-hover: rgb(96 132 255 / 0.30);
+    --selection-fg: #e8eeff;
+    --code-badge-bg: rgb(96 132 255 / 0.20);
+    --control-active: #4d6bfe;
+    --control-active-hover: #627eff;
+    --badge-dot-bg: #3b5be0;
+
+    --primary-bg: rgb(245 248 255 / 0.92);
+    --primary-fg: #08090c;
+    --primary-hover: #ffffff;
+    --primary-shadow: 0 8px 26px rgb(0 0 0 / 0.42);
+
+    --shadow-btn: 0 6px 20px rgb(0 0 0 / 0.28);
+    --shadow-lens: 0 16px 40px rgb(0 0 0 / 0.36), inset 0 1px 0 rgb(255 255 255 / 0.12);
+    --shadow-modal: 0 28px 72px rgb(0 0 0 / 0.56);
+    --scrim: rgb(4 6 10 / 0.72);
+
+    --vignette-bg: radial-gradient(ellipse 92% 88% at 50% 50%, transparent 56%, rgb(4 6 14 / 0.48) 100%);
+    --time-warp-glow: rgb(122 150 255 / 0.14);
+    --lyric-shadow: 0 2px 16px rgb(4 8 18 / 0.48);
+
+    --switch-track-off: rgb(255 255 255 / 0.14);
+    --switch-knob: #e2eaf8;
+  }
+}
+
+/* Solid Surface Fallbacks (Full Dual-Track Specificity including System Dark) */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root,
+  :root[data-theme='dark'],
+  :root:not([data-theme='light']) {
+    --surface-strong: var(--surface-solid);
+    --nav-bg: var(--surface-solid);
+    --surface-glass-btn: var(--surface-solid);
+    --surface-glass-pill: var(--surface-solid);
+    --surface-glass-lens: var(--surface-solid);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root,
+  :root[data-theme='dark'],
+  :root:not([data-theme='light']) {
+    --surface-strong: var(--surface-solid);
+    --nav-bg: var(--surface-solid);
+    --surface-glass-btn: var(--surface-solid);
+    --surface-glass-pill: var(--surface-solid);
+    --surface-glass-lens: var(--surface-solid);
+  }
 }

@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Base Reset, Full-Bleed Canvas Layers, Vignette, Zen Mode & Opening Curtain
+   Base Reset, Full-Bleed Canvas Layers, Intro Immersion, Zen Breathing & Curtain
    ========================================================================== */
 *, *::before, *::after {
   box-sizing: border-box;
@@ -22,9 +22,17 @@
 }
 
 button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
 [tabindex]:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--accent-focus);
   outline-offset: 2px;
+}
+
+button:disabled {
+  opacity: var(--disabled-opacity);
+  cursor: not-allowed;
+  box-shadow: none;
 }
 
 html {
@@ -40,7 +48,6 @@ body {
   background: transparent;
   font-family: var(--font-sans);
   color: var(--text);
-  touch-action: none;
 }
 
 #canvasContainer {
@@ -49,6 +56,7 @@ body {
   width: 100%;
   height: 100%;
   cursor: grab;
+  touch-action: none;
   z-index: var(--z-base);
 }
 
@@ -64,21 +72,13 @@ body {
   position: fixed;
   inset: 0;
   pointer-events: none;
-  z-index: 2;
-  background:
-    radial-gradient(ellipse 92% 88% at 50% 50%, transparent 56%, rgb(4 6 14 / 0.52) 100%);
+  z-index: var(--z-vignette);
+  background: var(--vignette-bg);
   transition: background 0.6s var(--ease-silk), box-shadow 0.5s ease;
 }
 
-:root[data-theme='light'] #vignetteOverlay {
-  background:
-    radial-gradient(ellipse 66% 52% at 86% 6%, rgb(59 112 254 / 0.09), transparent 64%),
-    radial-gradient(ellipse 56% 46% at 14% 90%, rgb(99 102 241 / 0.05), transparent 60%),
-    radial-gradient(ellipse 96% 92% at 50% 50%, transparent 70%, rgb(15 23 42 / 0.055) 100%);
-}
-
 body.time-warp-active #vignetteOverlay {
-  box-shadow: inset 0 0 110px rgb(255 215 120 / 0.14);
+  box-shadow: inset 0 0 96px var(--time-warp-glow);
 }
 
 #overlayFxCanvas {
@@ -87,24 +87,23 @@ body.time-warp-active #vignetteOverlay {
   width: 100%;
   height: 100%;
   pointer-events: none;
-  z-index: 4;
+  z-index: var(--z-fx);
 }
 
-/* Subtle Monochrome Feedback Pulse Pill */
+/* Subtle Monochrome Feedback Thread */
 #spatialToast {
   position: fixed;
-  top: 16px;
+  top: 14px;
   left: 50%;
-  width: 44px;
-  height: 4px;
+  width: 40px;
+  height: 3px;
   border-radius: var(--r-pill);
   background: var(--accent);
-  box-shadow: 0 0 16px var(--focus-ring);
   transform: translate3d(-50%, -6px, 0) scaleX(0.5);
   opacity: 0;
   pointer-events: none;
   z-index: var(--z-toast);
-  transition: opacity 0.36s ease, transform 0.42s var(--ease-apple);
+  transition: opacity 0.32s ease, transform 0.38s var(--ease-apple);
 }
 
 #spatialToast.visible {
@@ -112,19 +111,55 @@ body.time-warp-active #vignetteOverlay {
   transform: translate3d(-50%, 0, 0) scaleX(1);
 }
 
-/* Zen Auto-Dim & Pure Gallery Mode (H) */
+/* Chrome Transitions: Earth Intro Immersion, Quiet Gallery Breathing & Pure Zen (H) */
 #topNavbar,
 #stageFooter {
-  transition: opacity 420ms var(--ease-silk), transform 320ms var(--ease-apple);
+  transition: opacity 720ms var(--ease-silk), transform 520ms var(--ease-apple), visibility 0s;
+}
+
+body.intro-active #topNavbar,
+body.intro-active #stageFooter {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  visibility: hidden;
+  transition: opacity 420ms ease, transform 420ms var(--ease-apple), visibility 0s linear 420ms;
+}
+
+body.intro-active #topNavbar {
+  transform: translateY(-10px);
+}
+
+body.intro-active #stageFooter {
+  transform: translateY(10px);
+}
+
+body.intro-active .tm-meta-row {
+  opacity: 0;
+  transform: translateY(4px);
+}
+
+body.zen-idle:not(.intro-active):not(.pure-zen) #topNavbar,
+body.zen-idle:not(.intro-active):not(.pure-zen) #stageFooter {
+  opacity: 0.52;
+  transition: opacity 1100ms var(--ease-silk), transform 420ms var(--ease-apple);
+}
+
+body.zen-idle #topNavbar:hover,
+body.zen-idle #stageFooter:hover,
+body.zen-idle #topNavbar:focus-within,
+body.zen-idle #stageFooter:focus-within {
+  opacity: 1;
+  transition: opacity 240ms ease;
 }
 
 body.pure-zen #topNavbar,
 body.pure-zen #stageFooter,
-body.pure-zen #atelierDrawer,
-body.pure-zen #soundWakeBanner {
+body.pure-zen #atelierDrawer {
   opacity: 0 !important;
   pointer-events: none !important;
+  visibility: hidden;
   transform: translateY(-6px);
+  transition: opacity 320ms ease, transform 320ms var(--ease-apple), visibility 0s linear 320ms;
 }
 
 body.pure-zen #stageFooter {
@@ -133,7 +168,7 @@ body.pure-zen #stageFooter {
 
 #zenRestoreBtn {
   position: fixed;
-  bottom: 22px;
+  bottom: calc(22px + env(safe-area-inset-bottom));
   right: 24px;
   z-index: var(--z-chrome);
   width: 36px;
@@ -149,18 +184,22 @@ body.pure-zen #stageFooter {
   justify-content: center;
   cursor: pointer;
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
   transform: scale(0.92);
-  transition: opacity 260ms ease, transform 220ms var(--ease-hover), color 130ms ease;
+  transition: opacity 260ms ease, transform 220ms var(--ease-hover), color 130ms ease, visibility 0s linear 260ms;
 }
 
 body.pure-zen #zenRestoreBtn {
-  opacity: 0.65;
+  opacity: 0.78;
+  visibility: visible;
   pointer-events: auto;
   transform: scale(1);
+  transition: opacity 260ms ease, transform 220ms var(--ease-hover), color 130ms ease, visibility 0s;
 }
 
-body.pure-zen #zenRestoreBtn:hover {
+body.pure-zen #zenRestoreBtn:hover,
+body.pure-zen #zenRestoreBtn:focus-visible {
   opacity: 1;
   color: var(--text);
   transform: translateY(-1px);
@@ -176,22 +215,22 @@ body.pure-zen #zenRestoreBtn:hover {
   stroke-linejoin: round;
 }
 
-/* Cinematic Opening Curtain Fade */
+/* Soft 550ms Opening Curtain Lift (Theme-Safe) */
 #openingCurtain {
   position: fixed;
   inset: 0;
-  z-index: 600;
+  z-index: var(--z-curtain);
   background: var(--canvas);
   pointer-events: none;
   opacity: 1;
-  transition: opacity 950ms var(--ease-silk);
+  transition: opacity 550ms var(--ease-silk);
 }
 
 #openingCurtain.revealed {
   opacity: 0;
 }
 
-/* Frosted Micro-Tooltip */
+/* Frosted Micro-Tooltip (§7.18) */
 #appleHudTooltip {
   position: fixed;
   left: 0;
@@ -212,11 +251,25 @@ body.pure-zen #zenRestoreBtn:hover {
   white-space: nowrap;
   pointer-events: none;
   opacity: 0;
+  visibility: hidden;
   transform: translate3d(-50%, 4px, 0) scale(0.97);
-  transition: opacity 130ms ease, transform 150ms var(--ease-apple);
+  transition: opacity 130ms ease, transform 150ms var(--ease-apple), visibility 0s linear 130ms;
 }
 
 #appleHudTooltip.visible {
   opacity: 1;
+  visibility: visible;
   transform: translate3d(-50%, 0, 0) scale(1);
+  transition: opacity 130ms ease, transform 150ms var(--ease-apple), visibility 0s;
+}
+
+/* High-Contrast Accessibility Guard */
+@media (forced-colors: active) {
+  button,
+  .switch-input,
+  #atelierDrawer,
+  .couture-stationery,
+  .postcard-dialog {
+    border: 1px solid CanvasText !important;
+  }
 }

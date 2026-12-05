@@ -12,7 +12,8 @@ export function setupModals({
   sound,
   effects,
   mochiSystem,
-  wakeUI
+  wakeUI,
+  cancelIntroIfActive
 }) {
   const {
     photoCards,
@@ -23,13 +24,14 @@ export function setupModals({
     setSpatialMode
   } = mochiSystem;
 
-  // Photo Upload
+  // Photo Upload (disposes previous GPU CanvasTexture cleanly!)
   const photoInput = document.getElementById('photoFileInput');
   let nextUploadSlot = 0;
 
   document.getElementById('photoUploadBtn').addEventListener('click', (e) => {
     e.stopPropagation();
     wakeUI();
+    if (cancelIntroIfActive) cancelIntroIfActive();
     sound.unlockAndEnable();
     photoInput.click();
   });
@@ -52,6 +54,7 @@ export function setupModals({
           tex.encoding = THREE.sRGBEncoding;
           const card = photoCards[nextUploadSlot % photoCards.length];
           nextUploadSlot += 1;
+          if (card.photoMat.map) card.photoMat.map.dispose();
           card.photoMat.map = tex;
           card.photoMat.needsUpdate = true;
           card.hasUserPhoto = true;
@@ -68,7 +71,7 @@ export function setupModals({
     photoInput.value = '';
   });
 
-  // Stationery Note Modals
+  // Stationery Note Modals (with inert keyboard protection & focus restoration)
   const cardStudioModal = document.getElementById('cardStudioModal');
   const cardStudioForm = document.getElementById('cardStudioForm');
   const cardToInput = document.getElementById('cardToInput');
@@ -76,25 +79,50 @@ export function setupModals({
   const cardFromInput = document.getElementById('cardFromInput');
   const cardViewerModal = document.getElementById('cardViewerModal');
   const cardViewerSheet = document.getElementById('cardViewerSheet');
+  const postcardModal = document.getElementById('postcardModal');
+  const postcardImg = document.getElementById('postcardPreviewImg');
+
+  cardStudioModal.inert = true;
+  cardViewerModal.inert = true;
+  postcardModal.inert = true;
+
   let draftPaper = 'custard';
   let inspireIdx = 0;
+  let lastFocusedEl = null;
+
+  function setModalOpen(modalEl, open) {
+    modalEl.classList.toggle('open', open);
+    modalEl.inert = !open;
+  }
+
+  function restoreFocus() {
+    if (lastFocusedEl && typeof lastFocusedEl.focus === 'function') {
+      try { lastFocusedEl.focus(); } catch (_) {}
+    }
+    lastFocusedEl = null;
+  }
 
   document.getElementById('topAddCardBtn').addEventListener('click', (e) => {
     e.stopPropagation();
     wakeUI();
     sound.unlockAndEnable();
-    cardViewerModal.classList.remove('open');
-    cardStudioModal.classList.add('open');
+    lastFocusedEl = document.activeElement;
+    setModalOpen(cardViewerModal, false);
+    setModalOpen(cardStudioModal, true);
     setTimeout(() => cardBodyInput.focus(), 70);
   });
 
   document.getElementById('cardStudioCloseBtn').addEventListener('click', (e) => {
     e.stopPropagation();
-    cardStudioModal.classList.remove('open');
+    setModalOpen(cardStudioModal, false);
+    restoreFocus();
   });
 
   cardStudioModal.addEventListener('click', (e) => {
-    if (e.target === cardStudioModal) cardStudioModal.classList.remove('open');
+    if (e.target === cardStudioModal) {
+      setModalOpen(cardStudioModal, false);
+      restoreFocus();
+    }
   });
 
   document.querySelectorAll('.paper-dot').forEach((dot) => {
@@ -102,7 +130,11 @@ export function setupModals({
       e.stopPropagation();
       draftPaper = dot.dataset.paperPick || 'custard';
       cardStudioForm.setAttribute('data-paper', draftPaper);
-      document.querySelectorAll('.paper-dot').forEach((d) => d.classList.toggle('active', d === dot));
+      document.querySelectorAll('.paper-dot').forEach((d) => {
+        const act = d === dot;
+        d.classList.toggle('active', act);
+        d.setAttribute('aria-pressed', String(act));
+      });
     });
   });
 
@@ -118,10 +150,11 @@ export function setupModals({
 
   cardStudioForm.addEventListener('submit', (e) => {
     e.preventDefault();
+    if (cancelIntroIfActive) cancelIntroIfActive();
     const entry = create3DHangingGreetingCard({
-      to: cardToInput.value.trim() || '♡',
-      body: cardBodyInput.value.trim() || '✦',
-      from: cardFromInput.value.trim() || '—',
+      to: cardToInput.value.trim() || '致你',
+      body: cardBodyInput.value.trim() || '愿今夜星光温柔相伴。',
+      from: cardFromInput.value.trim() || '远方',
       paper: draftPaper,
       userCreated: true
     });
@@ -129,7 +162,8 @@ export function setupModals({
     cardToInput.value = '';
     cardBodyInput.value = '';
     cardFromInput.value = '';
-    cardStudioModal.classList.remove('open');
+    setModalOpen(cardStudioModal, false);
+    restoreFocus();
 
     const wp = new THREE.Vector3();
     entry.anchor.getWorldPosition(wp);
@@ -148,8 +182,11 @@ export function setupModals({
     document.getElementById('viewerBodyText').textContent = d.body;
     document.getElementById('viewerFromText').textContent = `— ${d.from}`;
     document.getElementById('viewerIndexText').textContent = `${safe + 1}/${greetingCards3D.length}`;
-    cardStudioModal.classList.remove('open');
-    cardViewerModal.classList.add('open');
+    if (!cardViewerModal.classList.contains('open')) {
+      lastFocusedEl = document.activeElement;
+    }
+    setModalOpen(cardStudioModal, false);
+    setModalOpen(cardViewerModal, true);
     sound.playFoley('celesta', 0.65);
   }
 
@@ -162,9 +199,15 @@ export function setupModals({
 
   document.getElementById('viewerPrevBtn').addEventListener('click', () => openCardViewer(state.activeReadingCardIdx - 1));
   document.getElementById('viewerNextBtn').addEventListener('click', () => openCardViewer(state.activeReadingCardIdx + 1));
-  document.getElementById('viewerCloseBtn').addEventListener('click', () => cardViewerModal.classList.remove('open'));
+  document.getElementById('viewerCloseBtn').addEventListener('click', () => {
+    setModalOpen(cardViewerModal, false);
+    restoreFocus();
+  });
   cardViewerModal.addEventListener('click', (e) => {
-    if (e.target === cardViewerModal) cardViewerModal.classList.remove('open');
+    if (e.target === cardViewerModal) {
+      setModalOpen(cardViewerModal, false);
+      restoreFocus();
+    }
   });
 
   document.getElementById('viewerShareBtn').addEventListener('click', async () => {
@@ -203,13 +246,12 @@ export function setupModals({
   } catch (_) {}
 
   // Collector Artwork Poster Modal
-  const postcardModal = document.getElementById('postcardModal');
-  const postcardImg = document.getElementById('postcardPreviewImg');
   let latestPosterDataUrl = '';
 
   document.getElementById('postcardBtn').addEventListener('click', (e) => {
     e.stopPropagation();
     wakeUI();
+    if (cancelIntroIfActive) cancelIntroIfActive();
     sound.unlockAndEnable();
     sound.playFoley('reveal');
     pulseAura();
@@ -221,7 +263,8 @@ export function setupModals({
       0.18 + state.shimmerIntensity * 0.18,
       state.bloomEnabled,
       state.lightModeBlend,
-      state.timeWarpBlend
+      state.timeWarpBlend,
+      0.0
     );
     const srcCanvas = renderer.domElement;
     const W = 960;
@@ -276,7 +319,8 @@ export function setupModals({
 
     latestPosterDataUrl = out.toDataURL('image/png');
     postcardImg.src = latestPosterDataUrl;
-    postcardModal.classList.add('open');
+    lastFocusedEl = document.activeElement;
+    setModalOpen(postcardModal, true);
     if (typeof window.confetti === 'function') {
       window.confetti({ particleCount: 42, spread: 58, origin: { y: 0.65 } });
     }
@@ -294,17 +338,25 @@ export function setupModals({
   });
 
   document.getElementById('postcardCloseBtn').addEventListener('click', () => {
-    postcardModal.classList.remove('open');
+    setModalOpen(postcardModal, false);
+    restoreFocus();
   });
 
   postcardModal.addEventListener('click', (e) => {
-    if (e.target === postcardModal) postcardModal.classList.remove('open');
+    if (e.target === postcardModal) {
+      setModalOpen(postcardModal, false);
+      restoreFocus();
+    }
   });
 
   function closeAllModals() {
-    cardStudioModal.classList.remove('open');
-    cardViewerModal.classList.remove('open');
-    postcardModal.classList.remove('open');
+    const anyOpen = cardStudioModal.classList.contains('open') ||
+      cardViewerModal.classList.contains('open') ||
+      postcardModal.classList.contains('open');
+    setModalOpen(cardStudioModal, false);
+    setModalOpen(cardViewerModal, false);
+    setModalOpen(postcardModal, false);
+    if (anyOpen) restoreFocus();
   }
 
   return { openCardViewer, closeAllModals };

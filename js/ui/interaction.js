@@ -1,10 +1,10 @@
 /* global THREE */
 import { clamp } from '../utils.js';
-import { CAMERA_LENSES } from '../config.js';
 
 export function setupInteraction({
   container,
   camera,
+  worldPivot,
   treeGroup,
   state,
   sound,
@@ -14,7 +14,8 @@ export function setupInteraction({
   mochiSystem,
   constellations,
   controls,
-  modals
+  modals,
+  cancelIntroIfActive
 }) {
   const { starGroup, starHitMesh } = tree;
   const { triggerIceRipple, spawnShootingStar } = environment;
@@ -46,6 +47,7 @@ export function setupInteraction({
   let lastHoveredMochi = null;
   let lastPointerX = 0;
   let lastPointerY = 0;
+  let lastWakeMoveMs = 0;
 
   function updateNDC(clientX, clientY) {
     pointerNDC.x = (clientX / window.innerWidth) * 2 - 1;
@@ -62,9 +64,11 @@ export function setupInteraction({
   /**
    * Front-Hemisphere + Inner Tree Core Occlusion Raycast:
    * Strictly prevents clicking, dragging, or brushing through gaps onto Nailongs
-   * on the opposite (back) side of the tree!
+   * on the opposite (back) side of the tree in tree mode, while keeping sparse
+   * formations (heart/scatter/nebula/vortex/helix) freely reachable!
    */
   function findFrontMochiHit() {
+    if (!worldPivot.visible) return null;
     const hits = raycaster.intersectObjects(mochiHitMeshes, false);
     if (!hits.length) return null;
 
@@ -86,7 +90,7 @@ export function setupInteraction({
       const item = h.object.userData.mochiItem;
       if (!item) continue;
 
-      if (state.spatialMode !== 'scatter' && !state.sitPovActive) {
+      if (state.spatialMode === 'tree' && !state.gatherActive && !state.sitPovActive) {
         item.anchor.getWorldPosition(tmpHitWorld);
         const radXZ = Math.hypot(tmpHitWorld.x, tmpHitWorld.z);
         if (radXZ > 0.35) {
@@ -97,6 +101,18 @@ export function setupInteraction({
       return item;
     }
     return null;
+  }
+
+  function getVisiblePhotoHits() {
+    if (!worldPivot.visible) return [];
+    const vis = photoHitMeshes.filter((m) => m.parent && m.parent.visible);
+    return vis.length ? raycaster.intersectObjects(vis, false) : [];
+  }
+
+  function getVisibleCardHits() {
+    if (!worldPivot.visible) return [];
+    const vis = greetingCardHits.filter((m) => m.parent && m.parent.visible);
+    return vis.length ? raycaster.intersectObjects(vis, false) : [];
   }
 
   function handleQuantizedNoteFired(m, noteInfo) {
@@ -113,7 +129,6 @@ export function setupInteraction({
 
     constellations.onTimeMachineNotePlayed(m, noteInfo, { isGuidedHit });
 
-    // Advance the Sky-style Starlight Guide Beacon to the next front-facing Nailong!
     if (state.guideMode) {
       constellations.pickNextGuideTarget(mochiItems, m);
     }
@@ -140,8 +155,17 @@ export function setupInteraction({
     sound.unlockAndEnable();
     controls.setAtelierOpen(false);
 
-    // Yield cinematic opening crane shot smoothly if user grabs the scene early
-    if (state.introActive) state.introActive = false;
+    // First tap/drag during Earth orbital intro gracefully reveals the sanctuary without accidentally grabbing hidden objects!
+    if (state.introActive) {
+      if (cancelIntroIfActive) cancelIntroIfActive();
+      updateNDC(e.clientX, e.clientY);
+      state.lastDragX = e.clientX;
+      state.lastDragY = e.clientY;
+      state.movedDist = 0;
+      state.isDraggingScene = true;
+      container.classList.add('dragging');
+      return;
+    }
 
     updateNDC(e.clientX, e.clientY);
     state.lastDragX = e.clientX;
@@ -170,6 +194,12 @@ export function setupInteraction({
   });
 
   window.addEventListener('pointermove', (e) => {
+    const nowMs = performance.now();
+    if (nowMs - lastWakeMoveMs > 300) {
+      lastWakeMoveMs = nowMs;
+      controls.wakeUI();
+    }
+
     updateNDC(e.clientX, e.clientY);
     constellations.pushCursorPoint(e.clientX, e.clientY);
 
@@ -211,14 +241,25 @@ export function setupInteraction({
       return;
     }
 
-    const frontMochi = findFrontMochiHit();
-    const otherHits = frontMochi ? [] : raycaster.intersectObjects([starHitMesh, ...greetingCardHits, ...photoHitMeshes], false);
-    container.classList.toggle('hovering-interactive', Boolean(frontMochi) || otherHits.length > 0);
+    if (state.introActive || !worldPivot.visible) {
+      container.classList.remove('hovering-interactive');
+      lastHoveredMochi = null;
+      return;
+    }
 
-    if (frontMochi && !state.autoConcert && !state.isReplaying) {
+    const frontMochi = findFrontMochiHit();
+    let otherHover = false;
+    if (!frontMochi) {
+      otherHover =
+        raycaster.intersectObject(starHitMesh, false).length > 0 ||
+        getVisibleCardHits().length > 0 ||
+        getVisiblePhotoHits().length > 0;
+    }
+    container.classList.toggle('hovering-interactive', Boolean(frontMochi) || otherHover);
+
+    if (frontMochi && !state.autoConcert) {
       if (frontMochi !== lastHoveredMochi) {
         lastHoveredMochi = frontMochi;
-        // Immediate tactile jelly squish feedback on touch, while audio snaps to steady waltz tempo!
         frontMochi.squishVel -= 1.5;
         frontMochi.hoverGlow = Math.max(frontMochi.hoverGlow, 0.72);
 
@@ -257,7 +298,7 @@ export function setupInteraction({
 
     if (state.isDraggingScene) {
       state.isDraggingScene = false;
-      if (state.movedDist < 6) {
+      if (state.movedDist < 6 && worldPivot.visible) {
         updateNDC(e.clientX, e.clientY);
         raycaster.setFromCamera(pointerNDC, camera);
 
@@ -270,7 +311,7 @@ export function setupInteraction({
           return;
         }
 
-        const cardHits = raycaster.intersectObjects(greetingCardHits, false);
+        const cardHits = getVisibleCardHits();
         if (cardHits.length > 0) {
           modals.openCardViewer(cardHits[0].object.userData.greetingCardIdx);
           return;
@@ -294,7 +335,7 @@ export function setupInteraction({
           }
         }
 
-        const pHits = raycaster.intersectObjects(photoHitMeshes, false);
+        const pHits = getVisiblePhotoHits();
         if (pHits.length > 0) {
           const pc = pHits[0].object.userData.photoCard;
           state.focusedPhotoCard = state.focusedPhotoCard === pc ? null : pc;
@@ -331,11 +372,12 @@ export function setupInteraction({
   container.addEventListener('wheel', (e) => {
     e.preventDefault();
     controls.wakeUI();
-    if (state.introActive) state.introActive = false;
-    CAMERA_LENSES[state.lensIdx].dist = clamp(CAMERA_LENSES[state.lensIdx].dist + e.deltaY * 0.005, 5.0, 16.5);
+    if (cancelIntroIfActive) cancelIntroIfActive();
+    state.lensDists[state.lensIdx] = clamp(state.lensDists[state.lensIdx] + e.deltaY * 0.005, 5.0, 16.5);
   }, { passive: false });
 
   window.addEventListener('keydown', (e) => {
+    controls.wakeUI();
     const tag = (e.target && e.target.tagName) || '';
     if (tag === 'INPUT' || tag === 'TEXTAREA') return;
     const k = e.key.toLowerCase();
@@ -347,20 +389,21 @@ export function setupInteraction({
     }
     if (e.code === 'Space') {
       e.preventDefault();
+      if (cancelIntroIfActive) cancelIntroIfActive();
       controls.runAnimatedLeverDispense();
-    } else if (e.key === '1') setSpatialMode('tree');
-    else if (e.key === '2') setSpatialMode('heart');
-    else if (e.key === '3') setSpatialMode('scatter');
-    else if (e.key === '4') setSpatialMode('nebula');
-    else if (e.key === '5') setSpatialMode('vortex');
-    else if (e.key === '6') setSpatialMode('helix');
+    } else if (e.key === '1') { if (cancelIntroIfActive) cancelIntroIfActive(); setSpatialMode('tree'); }
+    else if (e.key === '2') { if (cancelIntroIfActive) cancelIntroIfActive(); setSpatialMode('heart'); }
+    else if (e.key === '3') { if (cancelIntroIfActive) cancelIntroIfActive(); setSpatialMode('scatter'); }
+    else if (e.key === '4') { if (cancelIntroIfActive) cancelIntroIfActive(); setSpatialMode('nebula'); }
+    else if (e.key === '5') { if (cancelIntroIfActive) cancelIntroIfActive(); setSpatialMode('vortex'); }
+    else if (e.key === '6') { if (cancelIntroIfActive) cancelIntroIfActive(); setSpatialMode('helix'); }
     else if (k === 'g') controls.setGuideMode(!state.guideMode);
     else if (k === 'o') controls.replayCinemaOpening();
-    else if (k === 't') controls.setTimeWarp(!state.timeWarpActive);
-    else if (k === 'w') triggerMochiDominoWave();
-    else if (k === 'f') effects.launchFireworkVolley(4);
+    else if (k === 't') { if (cancelIntroIfActive) cancelIntroIfActive(); controls.setTimeWarp(!state.timeWarpActive); }
+    else if (k === 'w') { if (cancelIntroIfActive) cancelIntroIfActive(); triggerMochiDominoWave(); }
+    else if (k === 'f') { if (cancelIntroIfActive) cancelIntroIfActive(); effects.launchFireworkVolley(4); }
     else if (k === 'm') { spawnShootingStar(); sound.playFoley('meteor', 0.75); }
-    else if (k === 'c') controls.toggleCinemaTour();
+    else if (k === 'c') { if (cancelIntroIfActive) cancelIntroIfActive(); controls.toggleCinemaTour(); }
     else if (k === 'h') controls.setPureZen(!state.pureZen);
   });
 }

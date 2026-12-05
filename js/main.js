@@ -10,6 +10,7 @@ import { createSoundEngine } from './audio/soundEngine.js';
 import { createPostFX } from './scene/postfx.js';
 import { createMochiAtlas } from './scene/mochiAtlas.js';
 import { createEnvironment } from './scene/environment.js';
+import { createEarthIntro } from './scene/earthIntro.js';
 import { createTreeArchitecture } from './scene/tree.js';
 import { createEffectsSystem } from './scene/effects.js';
 import { createMochiSystem } from './scene/mochiSystem.js';
@@ -26,7 +27,7 @@ function bootstrap() {
   const initPal = HAUTE_PALETTES[0];
   const paletteTargets = createPaletteTargets(initPal);
 
-  // Audio Engine
+  // Audio Engine (default ON with silent gesture resume & suspended-ctx safety)
   const sound = createSoundEngine({
     onAudioPulse: (impulse) => {
       state.audioPulse = Math.min(1.5, Math.max(state.audioPulse, impulse));
@@ -36,7 +37,7 @@ function bootstrap() {
   // Three.js Scene, Camera & Renderer
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.1, 140);
-  camera.position.set(0, 0.78, 16.4);
+  camera.position.set(0, 4.25, 11.4);
 
   const renderer = new THREE.WebGLRenderer({
     antialias: true,
@@ -92,6 +93,7 @@ function bootstrap() {
   // Modular Subsystems
   const atlas = createMochiAtlas();
   const environment = createEnvironment({ scene, state, textures });
+  const earthIntro = createEarthIntro({ scene, textures });
   const tree = createTreeArchitecture({ scene, worldPivot, treeGroup, mirrorGroup, state, textures });
   const effects = createEffectsSystem({
     scene,
@@ -125,74 +127,92 @@ function bootstrap() {
   });
 
   // =========================================================================
-  // Choreographed 3.6-Second Cinematic Opening Crane Shot:
-  // Skims low over the obsidian mirror lake -> rises through the Chronos
-  // Astrolabe rings -> sweeps golden《Time Machine》prelude up the tree!
+  // Frame-Clocked 6.6s 3-Act Cinematic Earth -> MochiTree Opening:
+  // Act 1 (0.00–2.40s): Serene orbit around luminous 3D Planet Earth in space
+  // Act 2 (2.40–3.80s): Graceful approach + ethereal cloud-mist dive swell
+  // Act 3 (3.80–6.60s): Emerge gliding downward from aurora clouds to MochiTree
+  // Musical events are driven directly by state.introElapsed inside animate()
+  // so frame drops or background tabs NEVER desync audio & visuals!
   // =========================================================================
-  let introTimers = [];
-  function startCinemaOpening(withAudio = false) {
-    introTimers.forEach((id) => clearTimeout(id));
-    introTimers = [];
+  const INTRO_NOTE_TIMES = [0.55, 1.34, 1.96, 2.60, 3.82, 4.58, 5.34, 6.10];
+  const INTRO_DIVE_SWELL_AT = 2.88;
+  let introNextNoteIdx = 0;
+  let introDiveSwellPlayed = false;
+  let sanctuaryRevealed = false;
+  let introChromeShown = false;
+  let controls = null;
+
+  function revealSanctuaryObjects() {
+    sanctuaryRevealed = true;
+    earthIntro.setVisible(false);
+    worldPivot.visible = true;
+    environment.iceMirror.visible = true;
+  }
+
+  function cancelIntroIfActive() {
+    if (!state.introActive) return false;
+    state.introActive = false;
+    state.introProgress = 1.0;
+    document.body.classList.remove('intro-active');
+    introChromeShown = true;
+    revealSanctuaryObjects();
+    if (state.guideMode) {
+      constellations.pickNextGuideTarget(mochiSystem.mochiItems, null);
+    }
+    return true;
+  }
+
+  function pickFrontArrivalMochi(stepIndex) {
+    const front = mochiSystem.mochiItems
+      .filter((m) => constellations.isFrontVisible(m))
+      .sort((a, b) => a.hNorm - b.hNorm);
+    const pool = front.length ? front : mochiSystem.mochiItems;
+    const ratio = clamp(0.14 + (stepIndex / 3) * 0.70, 0, 1);
+    return pool[clamp(Math.floor(ratio * (pool.length - 1)), 0, pool.length - 1)];
+  }
+
+  function startCinemaOpening() {
+    // Cleanly reset any active modes so nothing collides with Planet Earth in space
+    if (controls && controls.setAutoConcert) controls.setAutoConcert(false);
+    sound.cancelQuantizedQueue();
 
     if (state.spatialMode !== 'tree') mochiSystem.setSpatialMode('tree', true);
+    state.gatherActive = false;
+    state.gatherBlend = 0;
+    document.body.classList.remove('gather-active');
     state.sitPovActive = false;
+    state.sitPovBlend = 0;
+    state.focusedPhotoCard = null;
+    state.nozzleVis = 0;
+    mochiSystem.nozzleGroup.visible = false;
+    mochiSystem.photoCards.forEach((pc) => { pc.root.visible = false; });
+
     state.lensIdx = 0;
     state.targetPitchOffset = 0;
     state.introActive = true;
     state.introElapsed = 0;
     state.introProgress = 0;
-    state.yaw = -1.18;
-    state.auroraBoost = 1.05;
-    tree.triggerEnergyWave();
-    environment.triggerIceRipple(0, 0);
-    environment.spawnShootingStar();
+    state.introDuration = 6.6;
+    state.yaw = -0.92;
+    state.auroraBoost = 0.0;
+
+    introNextNoteIdx = 0;
+    introDiveSwellPlayed = false;
+    sanctuaryRevealed = false;
+    introChromeShown = false;
+
+    document.body.classList.add('intro-active');
+
+    earthIntro.setVisible(true);
+    worldPivot.visible = false;
+    environment.iceMirror.visible = false;
     constellations.resetChain();
-
-    if (withAudio) {
-      sound.unlockAndEnable();
-      sound.resetTimeMachine();
-    }
-
-    // Light up 8 ascending front-facing Nailongs synced to the opening 8 notes of《Time Machine》!
-    const preludeSteps = 8;
-    const stepGap = 350;
-    for (let k = 0; k < preludeSteps; k++) {
-      const tid = setTimeout(() => {
-        if (!state.introActive) return;
-        const tierRatio = k / (preludeSteps - 1);
-        const idx = clamp(Math.floor(tierRatio * (mochiSystem.mochiItems.length - 1)), 0, mochiSystem.mochiItems.length - 1);
-        const m = mochiSystem.mochiItems[idx];
-        if (!m) return;
-        m.squishVel -= 3.2;
-        m.hopVel = 1.35;
-        m.hoverGlow = 1.0;
-
-        const wp = new THREE.Vector3();
-        m.anchor.getWorldPosition(wp);
-        effects.spawnStardustBurst(wp.clone().add(new THREE.Vector3(0, -0.25, 0)), 7, false);
-
-        if (withAudio) {
-          const noteInfo = sound.playTimeMachineStep((k % 4 - 1.5) * 0.25, { fromAuto: true });
-          state.resonance = clamp(state.resonance + 0.08, 0, 1);
-          constellations.onTimeMachineNotePlayed(m, noteInfo, { isGuidedHit: true });
-          if (noteInfo.hasChordHit) environment.triggerIceRipple(0, 0);
-        }
-      }, 360 + k * stepGap);
-      introTimers.push(tid);
-    }
-
-    // Reset cursor cleanly to note 0 after silent visual intro, or seamlessly continue after audio prelude
-    const endTid = setTimeout(() => {
-      if (state.guideMode) {
-        constellations.pickNextGuideTarget(mochiSystem.mochiItems, null);
-      }
-    }, 360 + preludeSteps * stepGap + 150);
-    introTimers.push(endTid);
+    sound.resetTimeMachine();
   }
 
   // UI & Interactions
   const clock = new THREE.Clock();
-  const controls = setupControls({
+  controls = setupControls({
     state,
     paletteTargets,
     sound,
@@ -202,7 +222,8 @@ function bootstrap() {
     effects,
     mochiSystem,
     constellations,
-    startCinemaOpening
+    startCinemaOpening,
+    cancelIntroIfActive
   });
   const modals = setupModals({
     scene,
@@ -214,11 +235,13 @@ function bootstrap() {
     sound,
     effects,
     mochiSystem,
-    wakeUI: controls.wakeUI
+    wakeUI: controls.wakeUI,
+    cancelIntroIfActive
   });
   setupInteraction({
     container,
     camera,
+    worldPivot,
     treeGroup,
     state,
     sound,
@@ -228,7 +251,8 @@ function bootstrap() {
     mochiSystem,
     constellations,
     controls,
-    modals
+    modals,
+    cancelIntroIfActive
   });
 
   // Resize Handler
@@ -250,21 +274,15 @@ function bootstrap() {
   window.addEventListener('resize', handleResize);
   handleResize();
 
-  // Reveal Opening Curtain & Launch Silent Visual Crane Opening on Load!
+  // Soft 550ms Opening Curtain Lift -> Immediate Luminous Earth Orbit!
   const openingCurtain = document.getElementById('openingCurtain');
   if (openingCurtain) {
     requestAnimationFrame(() => {
-      setTimeout(() => openingCurtain.classList.add('revealed'), 90);
-      setTimeout(() => { openingCurtain.style.display = 'none'; }, 1200);
+      setTimeout(() => openingCurtain.classList.add('revealed'), 40);
+      setTimeout(() => { openingCurtain.style.display = 'none'; }, 700);
     });
   }
-  // If user didn't arrive via a shared #replay link, play the grand opening crane shot immediately!
-  if (!window.location.hash.startsWith('#replay=')) {
-    startCinemaOpening(false);
-  } else {
-    state.introActive = false;
-    state.introProgress = 1.0;
-  }
+  startCinemaOpening();
 
   // Master 60fps Loop
   const tmpDarkGroundCol = new THREE.Color(0x141a30);
@@ -293,10 +311,100 @@ function bootstrap() {
     state.resonance = Math.max(0, state.resonance - dt * (state.autoConcert ? 0.04 : 0.065));
     state.pointerSpeed *= Math.exp(-8.0 * dt);
 
-    hemiLight.groundColor.copy(tmpDarkGroundCol).lerp(tmpLightGroundCol, lm);
-    hemiLight.intensity = lerp(0.85, 1.15, lm);
-    keyLight.intensity = lerp(1.12, 1.24, lm);
-    renderer.toneMappingExposure = lerp(1.08, 1.00, lm);
+    // 3-Act Earth -> Twilight Cloud Dive -> MochiTree Sanctuary Opening
+    const lens = CAMERA_LENSES[state.lensIdx] || CAMERA_LENSES[0];
+    const lensDist = state.lensDists[state.lensIdx] ?? lens.dist;
+    const portraitBoost = camera.aspect < 0.85 ? 2.4 : 0.0;
+    let diveVeil = 0;
+    let spaceDarkness = 0;
+
+    if (state.introActive) {
+      state.introElapsed += dt;
+      const rawT = clamp(state.introElapsed / state.introDuration, 0, 1);
+      state.introProgress = rawT;
+
+      const earthRes = earthIntro.update(rawT, elapsed);
+      diveVeil = earthRes.diveVeil;
+      spaceDarkness = earthRes.spaceDarkness;
+
+      // Trigger dreamy atmospheric dive shimmer right as we descend toward the clouds
+      if (!introDiveSwellPlayed && state.introElapsed >= INTRO_DIVE_SWELL_AT) {
+        introDiveSwellPlayed = true;
+        sound.playOrbitalDiveSwell();
+      }
+
+      if (rawT < 0.57) {
+        // Act 1 & 2: Deep space orbit around Earth -> Smooth curved approach (never clips Earth!)
+        const orbitT = smoothstep(0.0, 0.36, rawT);
+        const diveT = smoothstep(0.34, 0.57, rawT);
+        const diveCurve = diveT * diveT * (3 - 2 * diveT);
+
+        const orbitalDist = lerp(11.4 + portraitBoost * 0.6, 10.2 + portraitBoost * 0.5, orbitT);
+        state.camDistCur = lerp(orbitalDist, 4.68, diveCurve);
+        state.camYCur = lerp(4.25, 4.55, diveCurve) + Math.sin(elapsed * 0.45) * 0.07 * (1 - diveCurve);
+        state.lookYCur = lerp(3.85, 4.30, diveCurve);
+      } else {
+        // Breakthrough inside 100%-opaque twilight cloud plateau -> Descend smoothly from aurora sky!
+        if (!sanctuaryRevealed) {
+          revealSanctuaryObjects();
+          state.auroraBoost = 1.05;
+          tree.triggerEnergyWave();
+          environment.triggerIceRipple(0, 0);
+          environment.spawnShootingStar();
+        }
+        const arriveT = clamp((rawT - 0.57) / 0.43, 0, 1);
+        const arriveEase = 1 - Math.pow(1 - arriveT, 3);
+        const arriveLift = smoothstep(0, 1, arriveT);
+
+        state.yaw = lerp(-0.92, -0.30, arriveEase);
+        state.camDistCur = lerp(16.6 + portraitBoost, lensDist + portraitBoost, arriveEase);
+        // Descend gracefully downward out of the aurora clouds into hero framing!
+        state.camYCur = lerp(6.35, lens.camY, arriveLift);
+        state.lookYCur = lerp(4.55, lens.lookY, arriveLift);
+      }
+
+      // Gently reveal quiet UI chrome as we finish arriving at the sanctuary
+      if (!introChromeShown && rawT >= 0.86) {
+        introChromeShown = true;
+        document.body.classList.remove('intro-active');
+      }
+
+      if (rawT >= 1.0) {
+        state.introActive = false;
+        state.yawVel = 0.0018;
+        revealSanctuaryObjects();
+        document.body.classList.remove('intro-active');
+        if (state.guideMode) {
+          constellations.pickNextGuideTarget(mochiSystem.mochiItems, null);
+        }
+      }
+    } else {
+      if (earthIntro.earthGroup.visible || !worldPivot.visible) {
+        revealSanctuaryObjects();
+      }
+      if (!state.isDraggingScene && !state.draggedMochi && !state.sitPovActive) {
+        const baseAuto = state.cinemaTour ? 0.0046 : 0.0018;
+        const autoSpeed = lerp(baseAuto, -0.0068, state.timeWarpBlend);
+        state.yawVel = lerp(state.yawVel, autoSpeed, dt * 2.0);
+        state.yaw += state.yawVel;
+      }
+      const cinemaPitch = state.cinemaTour ? Math.sin(elapsed * 0.32) * 0.26 : 0;
+      const cinemaZoom = state.cinemaTour ? Math.sin(elapsed * 0.24) * 1.45 : 0;
+      state.pitchOffset = lerp(state.pitchOffset, state.targetPitchOffset + cinemaPitch, dt * 4.5);
+
+      const warpZoom = state.timeWarpBlend * -0.85;
+      state.camDistCur = lerp(state.camDistCur, lensDist + portraitBoost + cinemaZoom + warpZoom, Math.min(1, dt * 4.5));
+      state.camYCur = lerp(state.camYCur, lens.camY + state.pitchOffset * 2.2, Math.min(1, dt * 4.5));
+      state.lookYCur = lerp(state.lookYCur, lens.lookY, Math.min(1, dt * 4.5));
+    }
+
+    // Keep deep cosmos velvety dark during Earth orbit even in Light Gallery mode
+    const effectiveLm = lm * (1.0 - spaceDarkness);
+
+    hemiLight.groundColor.copy(tmpDarkGroundCol).lerp(tmpLightGroundCol, effectiveLm);
+    hemiLight.intensity = lerp(0.85, 1.15, effectiveLm);
+    keyLight.intensity = lerp(1.12, 1.24, effectiveLm);
+    renderer.toneMappingExposure = lerp(1.08, 1.00, effectiveLm);
 
     const cRate = Math.min(1, dt * 2.8);
     coreTreeLight.color.lerp(paletteTargets.foliage[3], cRate);
@@ -332,44 +440,6 @@ function bootstrap() {
     }
     atlas.update(state.smoothLookX, state.smoothLookY, state.blinkAmount, state.mood, state.glazeEdition, false);
 
-    // Choreographed Opening Crane Shot -> Seamless Handoff to Free Orbit!
-    const lens = CAMERA_LENSES[state.lensIdx] || CAMERA_LENSES[0];
-    const portraitBoost = camera.aspect < 0.85 ? 2.4 : 0.0;
-
-    if (state.introActive) {
-      state.introElapsed += dt;
-      const rawT = clamp(state.introElapsed / state.introDuration, 0, 1);
-      // Silky Apple-style cubic ease-out crane curve
-      const ease = 1 - Math.pow(1 - rawT, 3);
-      const lift = smoothstep(0, 1, rawT);
-      state.introProgress = rawT;
-
-      state.yaw = lerp(-1.18, -0.36, ease);
-      state.camDistCur = lerp(16.6 + portraitBoost, lens.dist + portraitBoost, ease) - Math.sin(rawT * Math.PI) * 1.4;
-      state.camYCur = lerp(0.72, lens.camY, lift);
-      state.lookYCur = lerp(5.45, lens.lookY, lift);
-
-      if (rawT >= 1.0) {
-        state.introActive = false;
-        state.yawVel = 0.0018;
-      }
-    } else {
-      if (!state.isDraggingScene && !state.draggedMochi && !state.sitPovActive) {
-        const baseAuto = state.cinemaTour ? 0.0046 : 0.0018;
-        const autoSpeed = lerp(baseAuto, -0.0068, state.timeWarpBlend);
-        state.yawVel = lerp(state.yawVel, autoSpeed, dt * 2.0);
-        state.yaw += state.yawVel;
-      }
-      const cinemaPitch = state.cinemaTour ? Math.sin(elapsed * 0.32) * 0.26 : 0;
-      const cinemaZoom = state.cinemaTour ? Math.sin(elapsed * 0.24) * 1.45 : 0;
-      state.pitchOffset = lerp(state.pitchOffset, state.targetPitchOffset + cinemaPitch, dt * 4.5);
-
-      const warpZoom = state.timeWarpBlend * -0.85;
-      state.camDistCur = lerp(state.camDistCur, lens.dist + portraitBoost + cinemaZoom + warpZoom, Math.min(1, dt * 4.5));
-      state.camYCur = lerp(state.camYCur, lens.camY + state.pitchOffset * 2.2, Math.min(1, dt * 4.5));
-      state.lookYCur = lerp(state.lookYCur, lens.lookY, Math.min(1, dt * 4.5));
-    }
-
     worldPivot.rotation.y = state.yaw;
     state.sitPovBlend = lerp(state.sitPovBlend, state.sitPovActive ? 1 : 0, dt * 4.5);
 
@@ -395,15 +465,44 @@ function bootstrap() {
 
     worldPivot.updateMatrixWorld();
 
-    // Update Subsystems
-    environment.update(dt, elapsed, paletteTargets, cRate);
-    tree.update(dt, elapsed, paletteTargets, cRate);
-    mochiSystem.update(dt, elapsed, paletteTargets, cRate);
+    // Frame-clocked opening《Time Machine》notes (zero setTimeout desync + front-facing Nailongs!)
+    if (state.introActive && introNextNoteIdx < INTRO_NOTE_TIMES.length && state.introElapsed >= INTRO_NOTE_TIMES[introNextNoteIdx]) {
+      const k = introNextNoteIdx;
+      introNextNoteIdx += 1;
+      const pan = ((k % 4) - 1.5) * 0.22;
+      const noteInfo = sound.playTimeMachineStep(pan, { fromAuto: true });
+      state.resonance = clamp(state.resonance + 0.08, 0, 1);
+
+      if (k < 4 || !sanctuaryRevealed) {
+        constellations.showLyricHud(noteInfo);
+      } else {
+        const m = pickFrontArrivalMochi(k - 4);
+        if (m) {
+          m.squishVel -= 3.0;
+          m.hopVel = 1.25;
+          m.hoverGlow = 1.0;
+          const wp = new THREE.Vector3();
+          m.anchor.getWorldPosition(wp);
+          effects.spawnStardustBurst(wp.clone().add(new THREE.Vector3(0, -0.25, 0)), 7, false);
+          constellations.onTimeMachineNotePlayed(m, noteInfo, { isGuidedHit: true });
+          if (noteInfo.hasChordHit) environment.triggerIceRipple(0, 0);
+        }
+      }
+    }
+
+    const savedLm = state.lightModeBlend;
+    state.lightModeBlend = effectiveLm;
+    environment.update(dt, elapsed, paletteTargets, cRate, spaceDarkness);
+    if (worldPivot.visible) {
+      tree.update(dt, elapsed, paletteTargets, cRate);
+      mochiSystem.update(dt, elapsed, paletteTargets, cRate);
+    }
     effects.update(dt, elapsed);
     constellations.update(dt, mochiSystem.mochiItems);
+    state.lightModeBlend = savedLm;
 
     const bloomStrength = 0.20 + state.shimmerIntensity * 0.19 + state.audioPulse * 0.08 + state.resonance * 0.10;
-    postFX.render(scene, camera, elapsed, bloomStrength, state.bloomEnabled, lm, state.timeWarpBlend);
+    postFX.render(scene, camera, elapsed, bloomStrength, state.bloomEnabled, effectiveLm, state.timeWarpBlend, diveVeil);
   }
 
   animate();

@@ -942,6 +942,7 @@ export function createTreeArchitecture({ scene, worldPivot, treeGroup, mirrorGro
     pedestalGroup.visible = nonTree < 0.65;
     const coreAlpha = lm * (1 - nonTree) * 0.90;
     pineCoreUniforms.uOpacity.value = coreAlpha;
+    pineCoreMat.depthWrite = coreAlpha > 0.85;
     pineCoreGroup.visible = coreAlpha > 0.02;
     for (let cg = 0; cg < coreGlowSprites.length; cg++) {
       coreGlowSprites[cg].visible = nonTree < 0.7 && lm < 0.90;

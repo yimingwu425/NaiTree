@@ -1,13 +1,14 @@
 /* =========================================================================
-   Open-Air Frameless Top Navbar, Stage Footer & Time Machine Lyric HUD
+   Open-Air Frameless Top Navbar (§8.1.1), Poetic Lyric HUD & Stage Footer
+   Strictly Monochromatic 1Product v3.1 Chrome over Dreamy 3D Canvas
    ========================================================================= */
 #topNavbar {
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
-  height: 60px;
-  padding: 0 clamp(20px, 3.6vw, 44px);
+  height: 56px;
+  padding: 0 clamp(16px, 3.4vw, 44px);
   z-index: var(--z-chrome);
   display: grid;
   grid-template-columns: 1fr auto 1fr;
@@ -19,6 +20,7 @@
 
 #topNavbar > * {
   pointer-events: auto;
+  min-width: 0;
 }
 
 .nav-brand {
@@ -26,7 +28,6 @@
   align-items: center;
   gap: 10px;
   justify-self: start;
-  min-width: 0;
 }
 
 .brand-home-btn {
@@ -72,19 +73,19 @@
 }
 
 .code-badge.bump {
-  transform: scale(1.14);
+  transform: scale(1.12);
 }
 
 .nav-modes {
   display: inline-flex;
   align-items: center;
   justify-self: center;
-  gap: 4px;
+  gap: 2px;
 }
 
 .spatial-mode-btn {
-  height: 34px;
-  padding: 0 14px;
+  height: 32px;
+  padding: 0 13px;
   border-radius: var(--r-pill);
   border: 1px solid transparent;
   background: transparent;
@@ -119,7 +120,7 @@
   display: inline-flex;
   align-items: center;
   justify-self: end;
-  gap: 4px;
+  gap: 6px;
 }
 
 .icon-btn {
@@ -130,12 +131,12 @@
   border: none;
   background: transparent;
   color: var(--muted);
-  opacity: 0.86;
+  opacity: 0.84;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: background-color 130ms var(--ease-hover), color 130ms ease, opacity 130ms ease, transform 130ms var(--ease-hover), box-shadow 180ms ease;
+  transition: background-color 130ms var(--ease-hover), color 130ms ease, opacity 130ms ease, transform 130ms var(--ease-hover);
 }
 
 .icon-btn--lg {
@@ -143,10 +144,14 @@
   height: 36px;
 }
 
-.icon-btn:hover {
+.icon-btn:hover,
+.icon-btn:focus-visible {
   background: var(--subtle);
   color: var(--text);
   opacity: 1;
+}
+
+.icon-btn:hover {
   transform: translateY(-1px);
 }
 
@@ -160,27 +165,6 @@
   opacity: 1;
 }
 
-#timeWarpBtn.active {
-  background: var(--chronos-glow);
-  color: var(--chronos-gold);
-  box-shadow: 0 0 18px var(--chronos-glow);
-}
-
-#guideModeBtn.active {
-  background: var(--chronos-glow);
-  color: var(--chronos-gold);
-  box-shadow: 0 0 14px var(--chronos-glow);
-}
-
-#timeWarpBtn.active svg {
-  animation: chronosSpinReverse 3.2s linear infinite;
-}
-
-@keyframes chronosSpinReverse {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(-360deg); }
-}
-
 .icon-btn svg {
   width: 16px;
   height: 16px;
@@ -191,35 +175,37 @@
   stroke-linejoin: round;
 }
 
+.icon-btn--lg svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.6;
+}
+
+/* Single-Polarity Corner Theme Toggle (§7.13 / §7.4) */
 .theme-corner-btn {
-  opacity: 0.68;
+  opacity: 0.60;
 }
 
-.theme-corner-btn:hover {
+.theme-corner-btn:hover,
+.theme-corner-btn:focus-visible {
   opacity: 1;
-}
-
-:root[data-theme="dark"] #themeMoonSvg,
-:root:not([data-theme="light"]) #themeMoonSvg {
-  display: none !important;
-}
-:root[data-theme="light"] #themeSunSvg {
-  display: none !important;
+  color: var(--text);
 }
 
 .badge-dot {
   position: absolute;
-  top: 1px;
-  right: 1px;
-  min-width: 14px;
-  height: 14px;
-  padding: 0 3px;
+  top: 0;
+  right: 0;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
   border-radius: var(--r-pill);
-  background: var(--control-active);
+  background: var(--badge-dot-bg);
   color: #ffffff;
-  font-size: 9px;
+  font-size: 10.5px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+  line-height: 1;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -230,7 +216,7 @@
 #soundToggle.muted .mute-slash { opacity: 0.9; }
 
 .btn-secondary-sm {
-  margin-left: 6px;
+  margin-left: 4px;
   height: 34px;
   padding: 0 15px;
   border-radius: var(--r-pill);
@@ -262,65 +248,13 @@
 }
 
 /* =========================================================================
-   Time Machine First-Touch Sound Wake Pill & Poetic Lyric Whisper HUD
+   Open-Air Poetic《Time Machine》Lyric Whisper HUD (Zero Wrapper / Zero Glow)
    ========================================================================= */
-#soundWakeBanner {
-  position: fixed;
-  top: 66px;
-  left: 50%;
-  transform: translate3d(-50%, 0, 0);
-  z-index: var(--z-chrome);
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 34px;
-  padding: 0 16px;
-  border-radius: var(--r-pill);
-  border: 1px solid var(--edge-glass);
-  background: var(--surface-glass-pill);
-  backdrop-filter: blur(20px) saturate(145%);
-  -webkit-backdrop-filter: blur(20px) saturate(145%);
-  color: var(--text);
-  font-family: var(--font-sans);
-  font-size: 12.5px;
-  font-weight: 500;
-  letter-spacing: 0.01em;
-  box-shadow: var(--shadow-lens);
-  cursor: pointer;
-  white-space: nowrap;
-  transition: opacity 380ms var(--ease-silk), transform 380ms var(--ease-apple), border-color 180ms ease;
-}
-
-#soundWakeBanner:hover {
-  transform: translate3d(-50%, -1px, 0);
-  border-color: var(--chronos-gold);
-}
-
-#soundWakeBanner.dismissed {
-  opacity: 0;
-  pointer-events: none;
-  transform: translate3d(-50%, -10px, 0) scale(0.96);
-}
-
-.wake-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--chronos-gold);
-  box-shadow: 0 0 10px var(--chronos-gold);
-  animation: wakePulse 2.1s ease-in-out infinite;
-}
-
-@keyframes wakePulse {
-  0%, 100% { transform: scale(0.85); opacity: 0.7; }
-  50% { transform: scale(1.25); opacity: 1; }
-}
-
 #timeMachineHud {
   position: fixed;
   left: 50%;
-  bottom: clamp(72px, 10vh, 96px);
-  transform: translate3d(-50%, 10px, 0);
+  bottom: clamp(80px, 10.5vh, 104px);
+  transform: translate3d(-50%, 8px, 0);
   z-index: var(--z-chrome);
   display: flex;
   flex-direction: column;
@@ -328,7 +262,7 @@
   gap: 6px;
   pointer-events: none;
   opacity: 0;
-  transition: opacity 420ms var(--ease-silk), transform 420ms var(--ease-apple);
+  transition: opacity 480ms var(--ease-silk), transform 480ms var(--ease-apple);
 }
 
 #timeMachineHud.visible {
@@ -337,40 +271,39 @@
 }
 
 .tm-lyric-line {
-  font-size: 14px;
+  font-size: 14.5px;
   font-weight: 500;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.03em;
   color: var(--text);
-  text-shadow: 0 2px 18px rgb(0 0 0 / 0.45);
+  text-shadow: var(--lyric-shadow);
   text-align: center;
   white-space: nowrap;
-  transition: opacity 220ms ease, transform 240ms var(--ease-apple);
-}
-
-:root[data-theme='light'] .tm-lyric-line {
-  text-shadow: 0 2px 14px rgb(255 255 255 / 0.85);
+  transition: opacity 260ms ease;
 }
 
 .tm-meta-row {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  font-size: 11px;
+  gap: 10px;
+  font-size: 11.5px;
   font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--muted);
+  letter-spacing: 0.05em;
+  color: var(--muted-quiet);
+  text-shadow: var(--lyric-shadow);
+  font-variant-numeric: tabular-nums;
+  transition: opacity 380ms ease, transform 380ms var(--ease-apple);
 }
 
 .tm-note-pill {
-  color: var(--chronos-gold);
+  color: var(--selection-fg);
   font-family: var(--font-mono);
   min-width: 28px;
   text-align: right;
 }
 
+/* §7.16 Crisp 3px Progress Track — Zero Glow Shadow */
 .tm-resonance-track {
-  width: 96px;
+  width: 88px;
   height: 3px;
   border-radius: var(--r-pill);
   background: var(--subtle);
@@ -381,81 +314,19 @@
   width: 0%;
   height: 100%;
   border-radius: var(--r-pill);
-  background: linear-gradient(90deg, var(--accent), var(--chronos-gold));
-  box-shadow: 0 0 10px var(--chronos-glow);
-  transition: width 240ms var(--ease-apple);
-}
-
-/* Compact Recording / Replay / Share Pill Bar */
-.tm-studio-bar {
-  margin-top: 2px;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 3px 6px;
-  border-radius: var(--r-pill);
-  background: var(--surface-glass-pill);
-  border: 1px solid var(--edge-glass);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  pointer-events: auto;
-}
-
-.tm-mini-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 24px;
-  padding: 0 9px;
-  border-radius: var(--r-pill);
-  border: none;
-  background: transparent;
-  color: var(--muted);
-  font-family: var(--font-sans);
-  font-size: 11.5px;
-  font-weight: 500;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: background-color 140ms ease, color 140ms ease;
-}
-
-.tm-mini-btn:hover {
-  background: var(--subtle);
-  color: var(--text);
-}
-
-.tm-mini-btn.recording {
-  background: rgb(239 68 68 / 0.22);
-  color: #f87171;
-  font-weight: 600;
-}
-
-.tm-mini-btn.active {
-  background: var(--chronos-glow);
-  color: var(--chronos-gold);
-  font-weight: 600;
-}
-
-.rec-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: currentColor;
-}
-
-.tm-mini-btn.recording .rec-dot {
-  animation: wakePulse 1s ease-in-out infinite;
+  background: var(--accent);
+  transition: width 260ms var(--ease-apple);
 }
 
 /* =========================================================================
-   Open-Air Stage Footer
+   Open-Air Stage Footer (Single Unique Primary CTA + Quiet Inline Controls)
    ========================================================================= */
 #stageFooter {
   position: fixed;
   left: 0;
   right: 0;
-  bottom: clamp(16px, 2.8vh, 28px);
-  padding: 0 clamp(20px, 3.6vw, 44px);
+  bottom: calc(clamp(18px, 2.8vh, 28px) + env(safe-area-inset-bottom));
+  padding: 0 clamp(16px, 3.4vw, 44px);
   z-index: var(--z-chrome);
   display: grid;
   grid-template-columns: 1fr auto 1fr;
@@ -466,32 +337,46 @@
 
 #stageFooter > * {
   pointer-events: auto;
+  min-width: 0;
 }
 
 .footer-swatches {
   display: inline-flex;
   align-items: center;
-  gap: 20px;
+  gap: 18px;
   justify-self: start;
 }
 
 .swatch-cluster {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
 }
 
 .couture-orb-btn,
 .glaze-pebble {
-  width: 18px;
-  height: 18px;
+  position: relative;
+  width: 16px;
+  height: 16px;
   border-radius: 50%;
   border: 1.5px solid var(--edge-specular);
   cursor: pointer;
-  box-shadow: 0 2px 8px rgb(15 23 42 / 0.14);
+  box-shadow: 0 2px 6px rgb(15 23 42 / 0.14);
   transition: transform 130ms var(--ease-hover), box-shadow 150ms ease;
   flex-shrink: 0;
 }
+
+.couture-orb-btn[data-palette="0"] { background: radial-gradient(circle at 32% 28%, #fff4d2 0%, #ffdf7d 34%, #149968 72%, #e63b60 100%); }
+.couture-orb-btn[data-palette="1"] { background: radial-gradient(circle at 32% 28%, #ffffff 0%, #6ee2ff 32%, #a366ff 68%, #ff63a5 100%); }
+.couture-orb-btn[data-palette="2"] { background: radial-gradient(circle at 32% 28%, #fff3df 0%, #fbd271 35%, #e63958 72%, #611126 100%); }
+.couture-orb-btn[data-palette="3"] { background: radial-gradient(circle at 32% 28%, #ffffff 0%, #ffa8cb 38%, #b598ff 74%, #c7527e 100%); }
+.couture-orb-btn[data-palette="4"] { background: radial-gradient(circle at 32% 28%, #f2fbff 0%, #52e5c7 38%, #168aad 74%, #0c3b66 100%); }
+.couture-orb-btn[data-palette="5"] { background: radial-gradient(circle at 32% 28%, #fff5e0 0%, #ffe57f 35%, #e65c35 72%, #4eb86b 100%); }
+
+.glaze-pebble[data-glaze="classic"] { background: linear-gradient(135deg, #fff07c, #ec9e38); }
+.glaze-pebble[data-glaze="matcha"]  { background: linear-gradient(135deg, #8ee098, #4d8f59); }
+.glaze-pebble[data-glaze="cocoa"]   { background: linear-gradient(135deg, #d99b66, #7a4928); }
+.glaze-pebble[data-glaze="berry"]   { background: linear-gradient(135deg, #f5a6b8, #b04b63); }
 
 .couture-orb-btn:hover,
 .glaze-pebble:hover {
@@ -500,7 +385,7 @@
 
 .couture-orb-btn.active,
 .glaze-pebble.selected {
-  transform: scale(1.2);
+  transform: scale(1.18);
   box-shadow: 0 0 0 2px var(--canvas), 0 0 0 3.5px var(--accent);
 }
 
@@ -529,11 +414,12 @@ body.gather-active .party-active-row {
   display: inline-flex;
 }
 
+/* §7.1 Unique Primary CTA (42px, transparent border for forced-colors stability) */
 .btn-primary {
-  height: 40px;
+  height: 42px;
   padding: 0 22px;
   border-radius: var(--r-pill);
-  border: none;
+  border: 1px solid transparent;
   background: var(--primary-bg);
   color: var(--primary-fg);
   font-family: var(--font-sans);
@@ -576,8 +462,7 @@ body.gather-active .party-active-row {
   transform: translateY(-1px);
 }
 
-.ghost-text-btn.active,
-.ghost-text-btn.amber-active {
+.ghost-text-btn.active {
   background: var(--selection-bg);
   color: var(--selection-fg);
   font-weight: 600;
@@ -587,7 +472,7 @@ body.gather-active .party-active-row {
   justify-self: end;
   display: inline-flex;
   align-items: center;
-  gap: 16px;
+  gap: 14px;
 }
 
 .mood-cluster {
@@ -626,26 +511,28 @@ body.gather-active .party-active-row {
 .cam-lens-group {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
 }
 
 .cam-lens-btn {
-  width: 7px;
-  height: 7px;
+  position: relative;
+  width: 8px;
+  height: 8px;
   border-radius: var(--r-pill);
   border: none;
   background: var(--muted-quiet);
-  opacity: 0.42;
+  opacity: 0.65;
   cursor: pointer;
   transition: width 180ms var(--ease-apple), background-color 140ms ease, opacity 140ms ease;
 }
 
-.cam-lens-btn:hover {
-  opacity: 0.85;
+.cam-lens-btn:hover,
+.cam-lens-btn:focus-visible {
+  opacity: 0.95;
 }
 
 .cam-lens-btn.active {
-  width: 20px;
+  width: 22px;
   background: var(--accent);
   opacity: 1;
 }

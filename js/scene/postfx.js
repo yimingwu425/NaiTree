@@ -92,6 +92,7 @@ export function createPostFX(renderer) {
       uAnamorphic: { value: 0.11 },
       uLightMode: { value: 0.0 },
       uTimeWarp: { value: 0.0 },
+      uDiveVeil: { value: 0.0 },
       uTime: { value: 0 }
     },
     vertexShader: commonVert,
@@ -103,6 +104,7 @@ export function createPostFX(renderer) {
       uniform float uAnamorphic;
       uniform float uLightMode;
       uniform float uTimeWarp;
+      uniform float uDiveVeil;
       uniform float uTime;
       varying vec2 vUv;
 
@@ -121,23 +123,23 @@ export function createPostFX(renderer) {
         float dist = length(centered);
         vec2 radDir = dist > 0.0001 ? centered / dist : vec2(0.0);
 
-        // Subtle radial lens breathing + prismatic chromatic aberration during Time Machine Warp
-        float caShift = uTimeWarp * (0.0045 + dist * 0.011);
+        float warpEffect = max(uTimeWarp, uDiveVeil * 0.42);
+        // Subtle radial lens breathing + prismatic chromatic aberration during Time Machine Warp / Atmospheric Dive
+        float caShift = warpEffect * (0.0042 + dist * 0.010);
         vec2 uvR = clamp(vUv + radDir * caShift, 0.0, 1.0);
         vec2 uvB = clamp(vUv - radDir * caShift, 0.0, 1.0);
 
         vec3 baseSrgb;
-        if (uTimeWarp > 0.005) {
+        if (warpEffect > 0.005) {
           baseSrgb = vec3(
             texture2D(tScene, uvR).r,
             texture2D(tScene, vUv).g,
             texture2D(tScene, uvB).b
           );
-          // Radial star-tunnel micro-zoom trail during Time Warp
           vec3 radialTrail = (
-            texture2D(tBloomWide, clamp(vUv - centered * 0.035 * uTimeWarp, 0.0, 1.0)).rgb +
-            texture2D(tBloomWide, clamp(vUv - centered * 0.075 * uTimeWarp, 0.0, 1.0)).rgb * 0.65
-          ) * (0.32 * uTimeWarp);
+            texture2D(tBloomWide, clamp(vUv - centered * 0.035 * warpEffect, 0.0, 1.0)).rgb +
+            texture2D(tBloomWide, clamp(vUv - centered * 0.075 * warpEffect, 0.0, 1.0)).rgb * 0.65
+          ) * (0.32 * warpEffect);
           baseSrgb += radialTrail;
         } else {
           baseSrgb = texture2D(tScene, vUv).rgb;
@@ -153,7 +155,7 @@ export function createPostFX(renderer) {
           texture2D(tBloomWide, vUv - vec2(0.038, 0.0)).rgb * 0.45
         ) * 0.30;
 
-        float effBloom = uBloomStrength + uTimeWarp * 0.24;
+        float effBloom = uBloomStrength + uTimeWarp * 0.24 + uDiveVeil * 0.36;
         vec3 glow = bTight * (0.48 * effBloom) + bWide * (0.54 * effBloom) + streak * ((uAnamorphic + uTimeWarp * 0.09) * effBloom);
 
         // Warm amber-violet nostalgic tint during Time Warp
@@ -164,6 +166,17 @@ export function createPostFX(renderer) {
 
         vec3 lightCol = clamp(baseSrgb + glow * (0.14 + uTimeWarp * 0.14), 0.0, 1.0);
         vec3 col = mix(darkCol, lightCol, uLightMode);
+
+        // Dreamy layered twilight cloud mist during Earth -> Sanctuary descent (100% full-frame at plateau)
+        if (uDiveVeil > 0.002) {
+          float veilRadial = smoothstep(1.05, 0.0, dist);
+          float cloudWisp = sin(vUv.x * 9.0 + uTime * 0.7) * cos(vUv.y * 7.5 - uTime * 0.5) * 0.5 + 0.5;
+          vec3 darkCloud = mix(vec3(0.08, 0.14, 0.28), vec3(0.64, 0.80, 0.98), clamp(veilRadial * 0.72 + cloudWisp * 0.18, 0.0, 1.0));
+          vec3 lightCloud = mix(vec3(0.86, 0.91, 0.98), vec3(0.97, 0.98, 1.00), clamp(veilRadial * 0.75 + cloudWisp * 0.15, 0.0, 1.0));
+          vec3 cloudMist = mix(darkCloud, lightCloud, uLightMode);
+          float veilAlpha = clamp(pow(uDiveVeil, 0.85) * (0.94 + veilRadial * 0.14), 0.0, 1.0);
+          col = mix(col, cloudMist, veilAlpha);
+        }
 
         float dither = (hash12(gl_FragCoord.xy + fract(uTime)) - 0.5) * 0.004;
         gl_FragColor = vec4(clamp(col + dither, 0.0, 1.0), 1.0);
@@ -181,8 +194,9 @@ export function createPostFX(renderer) {
     bloomQtrB.setSize(Math.max(2, rw >> 2), Math.max(2, rh >> 2));
   }
 
-  function render(sc, cam, elapsed, strength = 0.56, enabled = true, lightMode = 0.0, timeWarp = 0.0) {
-    if (!enabled) {
+  function render(sc, cam, elapsed, strength = 0.56, enabled = true, lightMode = 0.0, timeWarp = 0.0, diveVeil = 0.0) {
+    const needsPostFX = enabled || timeWarp > 0.002 || diveVeil > 0.002;
+    if (!needsPostFX) {
       renderer.setRenderTarget(null);
       renderer.render(sc, cam);
       return;
@@ -191,40 +205,43 @@ export function createPostFX(renderer) {
     renderer.setRenderTarget(sceneRT);
     renderer.render(sc, cam);
 
-    threshMat.uniforms.tDiffuse.value = sceneRT.texture;
-    fsQuad.material = threshMat;
-    renderer.setRenderTarget(bloomHalfA);
-    renderer.render(fsScene, fsCam);
+    if (enabled) {
+      threshMat.uniforms.tDiffuse.value = sceneRT.texture;
+      fsQuad.material = threshMat;
+      renderer.setRenderTarget(bloomHalfA);
+      renderer.render(fsScene, fsCam);
 
-    fsQuad.material = blurMat;
-    blurMat.uniforms.uTexel.value.set(1.25 / bloomHalfA.width, 1.25 / bloomHalfA.height);
-    blurMat.uniforms.tDiffuse.value = bloomHalfA.texture;
-    blurMat.uniforms.uDir.value.set(1, 0);
-    renderer.setRenderTarget(bloomHalfB);
-    renderer.render(fsScene, fsCam);
+      fsQuad.material = blurMat;
+      blurMat.uniforms.uTexel.value.set(1.25 / bloomHalfA.width, 1.25 / bloomHalfA.height);
+      blurMat.uniforms.tDiffuse.value = bloomHalfA.texture;
+      blurMat.uniforms.uDir.value.set(1, 0);
+      renderer.setRenderTarget(bloomHalfB);
+      renderer.render(fsScene, fsCam);
 
-    blurMat.uniforms.tDiffuse.value = bloomHalfB.texture;
-    blurMat.uniforms.uDir.value.set(0, 1);
-    renderer.setRenderTarget(bloomHalfA);
-    renderer.render(fsScene, fsCam);
+      blurMat.uniforms.tDiffuse.value = bloomHalfB.texture;
+      blurMat.uniforms.uDir.value.set(0, 1);
+      renderer.setRenderTarget(bloomHalfA);
+      renderer.render(fsScene, fsCam);
 
-    blurMat.uniforms.uTexel.value.set(1.85 / bloomQtrA.width, 1.85 / bloomQtrA.height);
-    blurMat.uniforms.tDiffuse.value = bloomHalfA.texture;
-    blurMat.uniforms.uDir.value.set(1.4, 0);
-    renderer.setRenderTarget(bloomQtrB);
-    renderer.render(fsScene, fsCam);
+      blurMat.uniforms.uTexel.value.set(1.85 / bloomQtrA.width, 1.85 / bloomQtrA.height);
+      blurMat.uniforms.tDiffuse.value = bloomHalfA.texture;
+      blurMat.uniforms.uDir.value.set(1.4, 0);
+      renderer.setRenderTarget(bloomQtrB);
+      renderer.render(fsScene, fsCam);
 
-    blurMat.uniforms.tDiffuse.value = bloomQtrB.texture;
-    blurMat.uniforms.uDir.value.set(0, 1.2);
-    renderer.setRenderTarget(bloomQtrA);
-    renderer.render(fsScene, fsCam);
+      blurMat.uniforms.tDiffuse.value = bloomQtrB.texture;
+      blurMat.uniforms.uDir.value.set(0, 1.2);
+      renderer.setRenderTarget(bloomQtrA);
+      renderer.render(fsScene, fsCam);
+    }
 
     compositeMat.uniforms.tScene.value = sceneRT.texture;
     compositeMat.uniforms.tBloomTight.value = bloomHalfA.texture;
     compositeMat.uniforms.tBloomWide.value = bloomQtrA.texture;
-    compositeMat.uniforms.uBloomStrength.value = strength;
+    compositeMat.uniforms.uBloomStrength.value = enabled ? strength : 0.0;
     compositeMat.uniforms.uLightMode.value = lightMode;
     compositeMat.uniforms.uTimeWarp.value = timeWarp;
+    compositeMat.uniforms.uDiveVeil.value = diveVeil;
     compositeMat.uniforms.uTime.value = elapsed;
     fsQuad.material = compositeMat;
     renderer.setRenderTarget(null);

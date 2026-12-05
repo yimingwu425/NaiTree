@@ -15,7 +15,8 @@ export function createEnvironment({ scene, state, textures }) {
     uAuroraC: { value: new THREE.Color(initPal.auroraC) },
     uBoost: { value: 0 },
     uLightMode: { value: state.lightModeBlend },
-    uTimeWarp: { value: 0 }
+    uTimeWarp: { value: 0 },
+    uSpaceDarkness: { value: 0 }
   };
 
   const skyDome = new THREE.Mesh(
@@ -42,6 +43,7 @@ export function createEnvironment({ scene, state, textures }) {
         uniform float uBoost;
         uniform float uLightMode;
         uniform float uTimeWarp;
+        uniform float uSpaceDarkness;
         varying vec3 vWorldPos;
         void main() {
           vec3 dir = normalize(vWorldPos);
@@ -56,17 +58,22 @@ export function createEnvironment({ scene, state, textures }) {
           float band1 = smoothstep(0.03, 0.32, dir.y) * (1.0 - smoothstep(0.38, 0.80, dir.y));
           float band2 = smoothstep(0.14, 0.48, dir.y) * (1.0 - smoothstep(0.52, 0.90, dir.y));
 
+          float terrestrial = 1.0 - uSpaceDarkness * 0.94;
           float warpBoost = uBoost + uTimeWarp * 0.48;
-          float curtain1 = pow(w1 * w2, 1.50) * band1 * (0.48 + warpBoost * 0.58);
-          float curtain2 = pow(w2 * w3, 1.80) * band2 * (0.34 + warpBoost * 0.45);
+          float curtain1 = pow(w1 * w2, 1.50) * band1 * (0.48 + warpBoost * 0.58) * terrestrial;
+          float curtain2 = pow(w2 * w3, 1.80) * band2 * (0.34 + warpBoost * 0.45) * terrestrial;
 
           vec3 aurCol1 = mix(uAuroraA, uAuroraB, w2);
           vec3 aurCol2 = mix(uAuroraB, uAuroraC, w3);
           darkSky += aurCol1 * curtain1 + aurCol2 * curtain2;
 
-          // Subtle celestial crescent / horizon glow
-          float horizonGlow = exp(-pow(abs(dir.y - 0.04) * 6.5, 2.0)) * (0.14 + uTimeWarp * 0.10);
+          // Subtle celestial crescent / horizon glow (suppressed in deep orbital space)
+          float horizonGlow = exp(-pow(abs(dir.y - 0.04) * 6.5, 2.0)) * (0.14 + uTimeWarp * 0.10) * terrestrial;
           darkSky += mix(uAuroraA, uAuroraC, 0.5) * horizonGlow;
+
+          // Deep velvety obsidian cosmos while orbiting Planet Earth
+          vec3 cosmicVoid = mix(vec3(0.010, 0.016, 0.038), vec3(0.004, 0.007, 0.018), smoothstep(0.0, 1.0, abs(dir.y)));
+          darkSky = mix(darkSky, cosmicVoid, uSpaceDarkness * 0.92);
 
           vec3 porcelainLow  = vec3(0.955, 0.968, 0.990);
           vec3 porcelainHigh = vec3(0.916, 0.946, 0.988);
@@ -84,7 +91,7 @@ export function createEnvironment({ scene, state, textures }) {
   );
   scene.add(skyDome);
 
-  // 3,200-Star Spectral Milky-Way Starfield
+  // 3,200-Star Spectral Milky-Way Starfield (Full 360° cosmos for Earth orbit + Sanctuary sky)
   const STARFIELD_COUNT = 3200;
   const starfieldUniforms = {
     uTime: { value: 0 },
@@ -108,20 +115,22 @@ export function createEnvironment({ scene, state, textures }) {
       new THREE.Color('#b6f5e8')
     ];
     for (let i = 0; i < STARFIELD_COUNT; i++) {
-      const isMilky = i < 1100;
+      const isMilky = i < 1050;
       const theta = Math.random() * Math.PI * 2;
       if (isMilky) {
         const bandU = Math.random() * Math.PI * 2;
-        const spread = (Math.random() - 0.5) * 0.28;
+        const spread = (Math.random() - 0.5) * 0.30;
         const r = 44 + Math.random() * 12;
         sfPos[i * 3]     = Math.cos(bandU) * r;
-        sfPos[i * 3 + 1] = Math.abs(Math.sin(bandU) * 0.72 + spread) * r + 1.5;
+        sfPos[i * 3 + 1] = (Math.sin(bandU) * 0.76 + spread) * r + 2.0;
         sfPos[i * 3 + 2] = Math.sin(bandU) * Math.cos(0.65) * r + spread * 14;
       } else {
-        const phi = Math.acos(Math.random() * 0.96 + 0.04);
+        // Full sphere distribution (slightly weighted to upper dome, 38% below horizon for deep space)
+        const u = Math.random() < 0.38 ? (-Math.random() * 0.92) : (Math.random() * 0.96 + 0.04);
+        const phi = Math.acos(clamp(u, -0.98, 0.98));
         const r = 43 + Math.random() * 14;
         sfPos[i * 3]     = r * Math.sin(phi) * Math.cos(theta);
-        sfPos[i * 3 + 1] = r * Math.cos(phi) + 0.8;
+        sfPos[i * 3 + 1] = r * Math.cos(phi) + 1.2;
         sfPos[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
       }
       const tc = starTints[i % starTints.length];
@@ -215,6 +224,7 @@ export function createEnvironment({ scene, state, textures }) {
       depthWrite: false
     });
     const line = new THREE.Line(geo, mat);
+    line.frustumCulled = false;
     scene.add(line);
 
     const head = new THREE.Sprite(new THREE.SpriteMaterial({
@@ -364,7 +374,8 @@ export function createEnvironment({ scene, state, textures }) {
     blending: THREE.NormalBlending,
     depthWrite: false
   });
-  scene.add(new THREE.Points(snowGeo, snowMat));
+  const snowPoints = new THREE.Points(snowGeo, snowMat);
+  scene.add(snowPoints);
 
   const weatherDarkCols = [
     new THREE.Color(0xffffff),
@@ -380,13 +391,14 @@ export function createEnvironment({ scene, state, textures }) {
   ];
   const warpGoldCol = new THREE.Color(0xffe69c);
 
-  function update(dt, elapsed, paletteTargets, cRate) {
+  function update(dt, elapsed, paletteTargets, cRate, spaceDarkness = 0) {
     const lm = state.lightModeBlend;
     const tw = state.timeWarpBlend;
 
     skyUniforms.uTime.value = elapsed;
     skyUniforms.uLightMode.value = lm;
     skyUniforms.uTimeWarp.value = tw;
+    skyUniforms.uSpaceDarkness.value = spaceDarkness;
     iceUniforms.uTime.value = elapsed;
     iceUniforms.uLightMode.value = lm;
     iceUniforms.uAudioPulse.value = state.audioPulse;
@@ -408,11 +420,12 @@ export function createEnvironment({ scene, state, textures }) {
     const wIdx = clamp(state.weatherMode, 0, 3);
     snowMat.color.copy(weatherDarkCols[wIdx]).lerp(weatherLightCols[wIdx], lm);
     if (tw > 0.02) snowMat.color.lerp(warpGoldCol, tw * 0.65);
-    snowMat.opacity = lerp(0.76, 0.58, lm);
+    snowMat.opacity = lerp(0.76, 0.58, lm) * (1.0 - spaceDarkness);
+    snowPoints.visible = snowMat.opacity > 0.01;
 
-    // Occasional natural wishing meteors in Dark Mode (more frequent during high Resonance!)
+    // Occasional natural wishing meteors in Dark Mode (suppressed while orbiting Earth in space)
     if (elapsed >= state.nextMeteorAt) {
-      if (lm < 0.55) spawnShootingStar();
+      if (lm < 0.55 && spaceDarkness < 0.2) spawnShootingStar();
       const baseGap = state.cinemaTour ? 3.2 : (state.resonance > 0.5 ? 3.8 : 6.2);
       state.nextMeteorAt = elapsed + baseGap + Math.random() * 5.2;
     }
@@ -487,6 +500,7 @@ export function createEnvironment({ scene, state, textures }) {
   return {
     skyUniforms,
     iceUniforms,
+    iceMirror,
     snowMat,
     spawnShootingStar,
     triggerIceRipple,

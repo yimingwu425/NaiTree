@@ -89,6 +89,7 @@ export function createConstellationSystem({
     depthWrite: false
   });
   const guideArcLine = new THREE.Line(guideArcGeo, guideArcMat);
+  guideArcLine.frustumCulled = false;
   guideArcLine.visible = false;
   treeGroup.add(guideArcLine);
 
@@ -107,13 +108,19 @@ export function createConstellationSystem({
 
   const tmpWp = new THREE.Vector3();
   const tmpCamDirXZ = new THREE.Vector2();
+  const tmpCamForward = new THREE.Vector3();
+  const tmpToItem = new THREE.Vector3();
 
   function isFrontVisible(item) {
     tmpWp.copy(item.anchor.position).applyMatrix4(treeGroup.matrixWorld);
+    if (state.sitPovActive) {
+      camera.getWorldDirection(tmpCamForward);
+      tmpToItem.subVectors(tmpWp, camera.position).normalize();
+      return tmpToItem.dot(tmpCamForward) > 0.42;
+    }
     tmpCamDirXZ.set(camera.position.x, camera.position.z).normalize();
     const radial = Math.hypot(tmpWp.x, tmpWp.z);
     if (radial < 0.45) return true;
-    // Dot > 0.22 keeps the guided Nailongs comfortably on the front face facing the user!
     const facing = (tmpWp.x * tmpCamDirXZ.x + tmpWp.z * tmpCamDirXZ.y) / radial;
     return facing > 0.22;
   }
@@ -187,27 +194,18 @@ export function createConstellationSystem({
       resonanceFillEl.style.width = `${Math.round(clamp(state.resonance, 0, 1) * 100)}%`;
     }
     hudEl.classList.add('visible');
+    hudEl.setAttribute('aria-hidden', 'false');
     if (hudHideTimer) clearTimeout(hudHideTimer);
     hudHideTimer = setTimeout(() => {
-      if (!state.autoConcert && !state.isRecording && !state.isReplaying) {
+      if (!state.autoConcert) {
         hudEl.classList.remove('visible');
+        hudEl.setAttribute('aria-hidden', 'true');
       }
     }, 5600);
   }
 
   function onTimeMachineNotePlayed(mochiItem, noteInfo, { isGuidedHit = false } = {}) {
     showLyricHud(noteInfo);
-
-    // Record event if Performance Recording is active!
-    if (state.isRecording && state.recordedEvents.length < 160) {
-      const now = performance.now();
-      if (state.recordedEvents.length === 0) state.recordStartMs = now;
-      state.recordedEvents.push({
-        i: mochiItem.index,
-        t: Math.round(now - state.recordStartMs),
-        n: noteInfo.index
-      });
-    }
 
     const wp = new THREE.Vector3();
     mochiItem.anchor.getWorldPosition(wp);
@@ -260,6 +258,7 @@ export function createConstellationSystem({
           depthWrite: false
         });
         const line = new THREE.Line(geo, mat);
+        line.frustumCulled = false;
         treeGroup.add(line);
 
         activeStrings.push({
@@ -296,31 +295,6 @@ export function createConstellationSystem({
     if (cursorTrail.length > 26) cursorTrail.shift();
   }
 
-  // Compact Shareable Replay Encoder/Decoder (#replay=i.t.n,i.t.n,...)
-  function encodeReplayEvents(events) {
-    if (!events || !events.length) return '';
-    return events.map((e) => `${e.i}.${e.t}.${e.n}`).join(',');
-  }
-
-  function decodeReplayHash(hashStr) {
-    if (!hashStr || !hashStr.startsWith('#replay=')) return null;
-    try {
-      const raw = decodeURIComponent(hashStr.slice(8));
-      const events = raw.split(',').map((chunk) => {
-        const parts = chunk.split('.');
-        if (parts.length < 3) return null;
-        const i = parseInt(parts[0], 10);
-        const t = parseInt(parts[1], 10);
-        const n = parseInt(parts[2], 10);
-        if (Number.isNaN(i) || Number.isNaN(t) || Number.isNaN(n)) return null;
-        return { i, t: clamp(t, 0, 120000), n };
-      }).filter(Boolean);
-      return events.length ? events.slice(0, 160) : null;
-    } catch (_) {
-      return null;
-    }
-  }
-
   function update(dt, mochiItems) {
     const lm = state.lightModeBlend;
     guidePhase += dt;
@@ -330,7 +304,7 @@ export function createConstellationSystem({
     }
 
     // 1. Update Sky-Style 3D Starlight Guide Beacon & Curved Light Arrow
-    const showGuide = state.guideMode && !state.autoConcert && !state.isReplaying && !state.introActive;
+    const showGuide = state.guideMode && !state.autoConcert && !state.introActive;
     if (showGuide && mochiItems && mochiItems.length) {
       // Ensure target stays on the front camera-facing hemisphere as user rotates!
       if (!guideTargetMochi || !isFrontVisible(guideTargetMochi)) {
@@ -553,12 +527,12 @@ export function createConstellationSystem({
 
   return {
     onTimeMachineNotePlayed,
+    showLyricHud,
+    isFrontVisible,
     pickNextGuideTarget,
     getGuideTarget,
     resetChain,
     pushCursorPoint,
-    encodeReplayEvents,
-    decodeReplayHash,
     update
   };
 }

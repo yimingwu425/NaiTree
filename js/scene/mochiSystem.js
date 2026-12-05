@@ -401,6 +401,7 @@ export function createMochiSystem({
     tetherGeo,
     new THREE.LineBasicMaterial({ color: 0xf8ce46, transparent: true, opacity: 0.85 })
   );
+  tetherLine.frustumCulled = false;
   tetherLine.visible = false;
   treeGroup.add(tetherLine);
 
@@ -998,6 +999,7 @@ export function createMochiSystem({
     photoHitMeshes,
     greetingCards3D,
     greetingCardHits,
+    nozzleGroup,
     tetherLine,
     create3DHangingGreetingCard,
     saveUserCards,

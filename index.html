@@ -2,12 +2,19 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>MochiTree — Time Machine Spatial Installation</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>MochiTree — Time Machine</title>
+  <meta name="description" content="MochiTree 梦幻三维星光互动装置，从宇宙俯瞰地球落入镜湖，拂过奶龙奏响《Time Machine》。" />
   <script>
     try {
       var _t = localStorage.getItem('app-theme');
-      document.documentElement.dataset.theme = (_t === 'light' || _t === 'dark') ? _t : 'dark';
+      if (_t === 'light' || _t === 'dark') {
+        document.documentElement.dataset.theme = _t;
+      } else if (_t === 'system') {
+        document.documentElement.removeAttribute('data-theme');
+      } else {
+        document.documentElement.dataset.theme = 'dark';
+      }
     } catch (e) {
       document.documentElement.dataset.theme = 'dark';
     }
@@ -20,27 +27,21 @@
   <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/hands.js"></script>
 </head>
-<body>
+<body class="intro-active">
   <div id="openingCurtain" aria-hidden="true"></div>
   <div id="canvasContainer"></div>
   <div id="vignetteOverlay"></div>
   <canvas id="overlayFxCanvas"></canvas>
 
   <button type="button" id="zenRestoreBtn" aria-label="显示界面" data-tip="显示界面">
-    <svg viewBox="0 0 24 24"><path d="M2 12s3.8-6.5 10-6.5S22 12 22 12s-3.8 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.8-6.5 10-6.5S22 12 22 12s-3.8 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
   </button>
 
-  <!-- Monochrome Feedback Pulse & Micro-Tooltip -->
+  <!-- Monochrome Feedback Thread & Micro-Tooltip -->
   <div id="spatialToast" aria-hidden="true"></div>
   <div id="appleHudTooltip" role="tooltip" aria-hidden="true"></div>
 
-  <!-- First-Visit Sound Wake & Cinema Opening Invitation Pill -->
-  <button type="button" id="soundWakeBanner" aria-label="开启声场并播放电影开场">
-    <span class="wake-dot" aria-hidden="true"></span>
-    <span>轻触唤醒声场 · 跟随星光划过奶龙弹奏《Time Machine》</span>
-  </button>
-
-  <!-- Floating Poetic Time Machine Lyric, Resonance & Replay Studio HUD -->
+  <!-- Open-Air Poetic Time Machine Lyric Whisper HUD -->
   <div id="timeMachineHud" aria-live="polite" aria-hidden="true">
     <div id="tmLyricLine" class="tm-lyric-line">Staring at stars, watching the moon</div>
     <div class="tm-meta-row">
@@ -50,17 +51,9 @@
       </div>
       <span id="tmChordLabel">G♭maj7</span>
     </div>
-    <div class="tm-studio-bar" role="group" aria-label="演奏录制与时光回放">
-      <button type="button" id="tmRecordBtn" class="tm-mini-btn" data-tip="录制你的演奏">
-        <span class="rec-dot" aria-hidden="true"></span>
-        <span id="tmRecordLabel">录制</span>
-      </button>
-      <button type="button" id="tmReplayBtn" class="tm-mini-btn" hidden data-tip="回放刚才的演奏">回放</button>
-      <button type="button" id="tmShareReplayBtn" class="tm-mini-btn" hidden data-tip="复制时光回放链接">分享回放</button>
-    </div>
   </div>
 
-  <!-- Open-Air Frameless Top Navbar -->
+  <!-- Open-Air Frameless Top Navbar (§8.1.1) -->
   <header id="topNavbar" class="site-nav" aria-label="主导航">
     <div class="nav-brand">
       <button type="button" id="islandOrbBtn" class="brand-home-btn" aria-label="MochiTree 重置视角">
@@ -72,7 +65,7 @@
         </svg>
         <span class="brand-wordmark">MochiTree</span>
       </button>
-      <span class="code-badge" id="nailongCountBadge" title="当前挂件数">
+      <span class="code-badge" id="nailongCountBadge" role="status" aria-label="当前挂件数">
         <span id="nailongCountNum">64</span>
       </span>
     </div>
@@ -87,34 +80,11 @@
     </nav>
 
     <div class="nav-actions">
-      <button type="button" id="guideModeBtn" class="icon-btn active" aria-label="星光导引 (G)" data-tip="星光导引 · G" aria-pressed="true">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M12 2.5l2.2 6.3 6.3 2.2-6.3 2.2-2.2 6.3-2.2-6.3-6.3-2.2 6.3-2.2z"/>
-        </svg>
-      </button>
-      <button type="button" id="cinemaIntroBtn" class="icon-btn" aria-label="电影开场 (O)" data-tip="电影开场 · O">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <polygon points="6.5 4.5 19.5 12 6.5 19.5 6.5 4.5"/>
-        </svg>
-      </button>
-      <button type="button" id="timeWarpBtn" class="icon-btn" aria-label="时光倒流 (T)" data-tip="时光倒流 · T" aria-pressed="false">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/>
-          <path d="M3 3v5h5"/>
-          <path d="M12 7v5l3 2"/>
-        </svg>
-      </button>
-      <button type="button" id="fireworksBtn" class="icon-btn" aria-label="星穹烟火" data-tip="星穹烟火">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5v3.5M12 18v3.5M4.93 4.93l2.5 2.5M16.57 16.57l2.5 2.5M2.5 12H6M18 12h3.5M4.93 19.07l2.5-2.5M16.57 7.43l2.5-2.5"/><circle cx="12" cy="12" r="2"/></svg>
-      </button>
       <button type="button" id="topAddCardBtn" class="icon-btn" aria-label="写火漆信" data-tip="写火漆信">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4.5" width="19" height="15" rx="2.5"/><path d="M21 7l-9 6.5L3 7"/></svg>
         <span class="badge-dot" id="cardCountBadge">4</span>
       </button>
-      <button type="button" id="postcardBtn" class="icon-btn" aria-label="典藏海报" data-tip="典藏海报">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="12" cy="12" r="3"/></svg>
-      </button>
-      <button type="button" id="soundToggle" class="icon-btn muted" aria-label="空间音效" data-tip="空间音效">
+      <button type="button" id="soundToggle" class="icon-btn" aria-label="空间音效" data-tip="空间音效" aria-pressed="true">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <polygon points="11 5 6 9 2.5 9 2.5 15 6 15 11 19 11 5"/>
           <path class="wave-arc" d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
@@ -123,7 +93,7 @@
           <line class="mute-slash" x1="21.5" y1="9" x2="16" y2="14.5"/>
         </svg>
       </button>
-      <button type="button" id="themeToggleBtn" class="icon-btn theme-corner-btn" aria-label="冷白瓷画廊" data-tip="冷白瓷画廊" aria-pressed="true">
+      <button type="button" id="themeToggleBtn" class="icon-btn theme-corner-btn" aria-label="切换浅色" data-tip="切换浅色" aria-pressed="true">
         <svg id="themeMoonSvg" hidden viewBox="0 0 24 24" aria-hidden="true">
           <path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a6.8 6.8 0 0 0 11 11Z"/>
         </svg>
@@ -132,7 +102,7 @@
           <path d="M12 2.5v2M12 19.5v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2.5 12h2M19.5 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>
         </svg>
       </button>
-      <button type="button" id="atelierToggle" class="btn-secondary-sm" aria-expanded="false" aria-controls="atelierDrawer">工作台</button>
+      <button type="button" id="atelierToggle" class="btn-secondary-sm" aria-expanded="false" aria-controls="atelierDrawer">星光匣</button>
     </div>
   </header>
 
@@ -142,11 +112,11 @@
     <canvas id="handHudCanvas" width="264" height="192"></canvas>
   </div>
 
-  <!-- Right-Edge Atelier Drawer -->
-  <aside id="atelierDrawer" role="dialog" aria-label="工作台">
+  <!-- Flush Right-Edge L5 Starlight Drawer (§7.19) -->
+  <aside id="atelierDrawer" role="dialog" aria-labelledby="atelierDrawerTitle">
     <div class="drawer-header">
-      <h2 class="drawer-title">工作台</h2>
-      <button type="button" id="atelierCloseBtn" class="icon-btn icon-btn--lg" aria-label="关闭工作台">
+      <h2 id="atelierDrawerTitle" class="drawer-title">星光匣</h2>
+      <button type="button" id="atelierCloseBtn" class="icon-btn icon-btn--lg" aria-label="关闭星光匣">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
       </button>
     </div>
@@ -180,35 +150,53 @@
       <section class="drawer-section">
         <div class="prop-block">
           <span class="prop-label">排列</span>
-          <div class="pill-row" role="tablist" aria-label="挂件排列">
-            <button type="button" class="seg-pill nailong-pose-btn active" data-pose="hang">自然</button>
-            <button type="button" class="seg-pill nailong-pose-btn" data-pose="neat">阵列</button>
-            <button type="button" class="seg-pill nailong-pose-btn" data-pose="stack">叠塔</button>
+          <div class="pill-row" role="group" aria-label="挂件排列">
+            <button type="button" class="seg-pill nailong-pose-btn active" aria-pressed="true" data-pose="hang">自然</button>
+            <button type="button" class="seg-pill nailong-pose-btn" aria-pressed="false" data-pose="neat">阵列</button>
+            <button type="button" class="seg-pill nailong-pose-btn" aria-pressed="false" data-pose="stack">叠塔</button>
           </div>
         </div>
 
         <div class="prop-block">
           <span class="prop-label">天气</span>
           <div class="pill-row" role="group" aria-label="氛围天气">
-            <button type="button" class="seg-pill weather-btn active" data-weather="0">静雪</button>
-            <button type="button" class="seg-pill weather-btn" data-weather="1">琥珀</button>
-            <button type="button" class="seg-pill weather-btn" data-weather="2">流萤</button>
-            <button type="button" class="seg-pill weather-btn" data-weather="3">飞雪</button>
+            <button type="button" class="seg-pill weather-btn active" aria-pressed="true" data-weather="0">静雪</button>
+            <button type="button" class="seg-pill weather-btn" aria-pressed="false" data-weather="1">琥珀</button>
+            <button type="button" class="seg-pill weather-btn" aria-pressed="false" data-weather="2">流萤</button>
+            <button type="button" class="seg-pill weather-btn" aria-pressed="false" data-weather="3">飞雪</button>
+          </div>
+        </div>
+
+        <div class="prop-block mobile-only-block">
+          <span class="prop-label">表情</span>
+          <div class="pill-row" role="group" aria-label="奶龙表情">
+            <button type="button" class="seg-pill drawer-mood-btn active" aria-pressed="true" data-mood="smirk">坏笑</button>
+            <button type="button" class="seg-pill drawer-mood-btn" aria-pressed="false" data-mood="happy">笑颜</button>
+            <button type="button" class="seg-pill drawer-mood-btn" aria-pressed="false" data-mood="zen">微醺</button>
+          </div>
+        </div>
+
+        <div class="prop-block">
+          <span class="prop-label">外观</span>
+          <div class="pill-row" role="group" aria-label="外观主题">
+            <button type="button" class="seg-pill theme-mode-btn active" aria-pressed="true" data-theme-pick="dark">深色</button>
+            <button type="button" class="seg-pill theme-mode-btn" aria-pressed="false" data-theme-pick="light">浅色</button>
+            <button type="button" class="seg-pill theme-mode-btn" aria-pressed="false" data-theme-pick="system">跟随系统</button>
           </div>
         </div>
       </section>
 
       <section class="drawer-section">
         <label class="switch-row">
-          <span class="switch-label">星光导引 · 光之竖琴</span>
+          <span class="switch-label">星光导引</span>
           <input type="checkbox" id="guideModeSwitch" class="switch-input" role="switch" checked />
         </label>
         <label class="switch-row">
-          <span class="switch-label">Time Machine 自动演奏</span>
+          <span class="switch-label">自动演奏</span>
           <input type="checkbox" id="autoConcertBtn" class="switch-input" role="switch" />
         </label>
         <label class="switch-row">
-          <span class="switch-label">时光倒流 · 逆重力星尘</span>
+          <span class="switch-label">时光倒流</span>
           <input type="checkbox" id="timeWarpSwitch" class="switch-input" role="switch" />
         </label>
         <label class="switch-row">
@@ -230,6 +218,18 @@
       </section>
 
       <section class="drawer-section drawer-ghost-grid">
+        <button type="button" id="cinemaIntroBtn" class="ghost-action">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8"/><path d="M12 3a13 13 0 0 0 0 18M12 3a13 13 0 0 1 0 18"/></svg>
+          <span>地球开场</span>
+        </button>
+        <button type="button" id="fireworksBtn" class="ghost-action">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5v3.5M12 18v3.5M4.93 4.93l2.5 2.5M16.57 16.57l2.5 2.5M2.5 12H6M18 12h3.5M4.93 19.07l2.5-2.5M16.57 7.43l2.5-2.5"/><circle cx="12" cy="12" r="2"/></svg>
+          <span>星穹烟火</span>
+        </button>
+        <button type="button" id="postcardBtn" class="ghost-action">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="12" cy="12" r="3"/></svg>
+          <span>典藏海报</span>
+        </button>
         <button type="button" id="photoUploadBtn" class="ghost-action">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
           <span>挂载画作</span>
@@ -238,17 +238,17 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
           <span>读心愿笺</span>
         </button>
-        <button type="button" id="breathToggle" class="ghost-action">
+        <button type="button" id="breathToggle" class="ghost-action" aria-pressed="false">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.59 4.59A2 2 0 1 1 11 8H2"/><path d="M12.59 19.41A2 2 0 1 0 14 16H2"/><path d="M17.73 7.73A2.5 2.5 0 1 1 19.5 12H4"/></svg>
           <span>微风感应</span>
         </button>
-        <button type="button" id="gestureToggle" class="ghost-action">
+        <button type="button" id="gestureToggle" class="ghost-action" aria-pressed="false">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 11V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2"/><path d="M14 10V4a2 2 0 0 0-2-2 2 2 0 0 0-2 2v6"/><path d="M10 10.5V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>
           <span>手势控制</span>
         </button>
         <button type="button" id="pureZenBtn" class="ghost-action">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="2" y1="2" x2="22" y2="22"/></svg>
-          <span>纯画廊模式</span>
+          <span>纯画廊</span>
         </button>
       </section>
     </div>
@@ -258,25 +258,25 @@
   <footer id="stageFooter" aria-label="舞台操作">
     <div class="footer-swatches">
       <div class="swatch-cluster" role="group" aria-label="圣诞树配色">
-        <button type="button" class="couture-orb-btn active" data-palette="0" data-tip="皇家祖母绿" aria-label="皇家祖母绿" style="background: radial-gradient(circle at 32% 28%, #fff4d2 0%, #ffdf7d 34%, #149968 72%, #e63b60 100%);"></button>
-        <button type="button" class="couture-orb-btn" data-palette="1" data-tip="棱镜极光" aria-label="棱镜极光" style="background: radial-gradient(circle at 32% 28%, #ffffff 0%, #6ee2ff 32%, #a366ff 68%, #ff63a5 100%);"></button>
-        <button type="button" class="couture-orb-btn" data-palette="2" data-tip="绯红鎏金" aria-label="绯红鎏金" style="background: radial-gradient(circle at 32% 28%, #fff3df 0%, #fbd271 35%, #e63958 72%, #611126 100%);"></button>
-        <button type="button" class="couture-orb-btn" data-palette="3" data-tip="冰晶粉钻" aria-label="冰晶粉钻" style="background: radial-gradient(circle at 32% 28%, #ffffff 0%, #ffa8cb 38%, #b598ff 74%, #c7527e 100%);"></button>
-        <button type="button" class="couture-orb-btn" data-palette="4" data-tip="冰川青金" aria-label="冰川青金" style="background: radial-gradient(circle at 32% 28%, #f2fbff 0%, #52e5c7 38%, #168aad 74%, #0c3b66 100%);"></button>
-        <button type="button" class="couture-orb-btn" data-palette="5" data-tip="京都金箔" aria-label="京都金箔" style="background: radial-gradient(circle at 32% 28%, #fff5e0 0%, #ffe57f 35%, #e65c35 72%, #4eb86b 100%);"></button>
+        <button type="button" class="couture-orb-btn active" aria-pressed="true" data-palette="0" data-tip="皇家祖母绿" aria-label="皇家祖母绿"></button>
+        <button type="button" class="couture-orb-btn" aria-pressed="false" data-palette="1" data-tip="棱镜极光" aria-label="棱镜极光"></button>
+        <button type="button" class="couture-orb-btn" aria-pressed="false" data-palette="2" data-tip="绯红鎏金" aria-label="绯红鎏金"></button>
+        <button type="button" class="couture-orb-btn" aria-pressed="false" data-palette="3" data-tip="冰晶粉钻" aria-label="冰晶粉钻"></button>
+        <button type="button" class="couture-orb-btn" aria-pressed="false" data-palette="4" data-tip="冰川青金" aria-label="冰川青金"></button>
+        <button type="button" class="couture-orb-btn" aria-pressed="false" data-palette="5" data-tip="京都金箔" aria-label="京都金箔"></button>
       </div>
       <div class="swatch-cluster" role="group" aria-label="奶龙釉色">
-        <button type="button" class="glaze-pebble selected" data-glaze="classic" data-tip="奶黄原釉" aria-label="奶黄原釉" style="background: linear-gradient(135deg, #fff07c, #ec9e38);"></button>
-        <button type="button" class="glaze-pebble" data-glaze="matcha" data-tip="青瓷抹茶" aria-label="青瓷抹茶" style="background: linear-gradient(135deg, #8ee098, #4d8f59);"></button>
-        <button type="button" class="glaze-pebble" data-glaze="cocoa" data-tip="焦糖琥珀" aria-label="焦糖琥珀" style="background: linear-gradient(135deg, #d99b66, #7a4928);"></button>
-        <button type="button" class="glaze-pebble" data-glaze="berry" data-tip="丝绒莓果" aria-label="丝绒莓果" style="background: linear-gradient(135deg, #f5a6b8, #b04b63);"></button>
+        <button type="button" class="glaze-pebble selected" aria-pressed="true" data-glaze="classic" data-tip="奶黄原釉" aria-label="奶黄原釉"></button>
+        <button type="button" class="glaze-pebble" aria-pressed="false" data-glaze="matcha" data-tip="青瓷抹茶" aria-label="青瓷抹茶"></button>
+        <button type="button" class="glaze-pebble" aria-pressed="false" data-glaze="cocoa" data-tip="焦糖琥珀" aria-label="焦糖琥珀"></button>
+        <button type="button" class="glaze-pebble" aria-pressed="false" data-glaze="berry" data-tip="丝绒莓果" aria-label="丝绒莓果"></button>
       </div>
     </div>
 
     <div class="footer-primary">
       <div class="primary-normal-row">
-        <button type="button" id="btnInstantDispense" class="btn-primary">挤出奶龙</button>
-        <button type="button" id="superBurstBtn" class="ghost-text-btn">十连</button>
+        <button type="button" id="btnInstantDispense" class="btn-primary">唤一只奶龙</button>
+        <button type="button" id="superBurstBtn" class="ghost-text-btn">星落</button>
         <button type="button" id="nailongWaveBtn" class="ghost-text-btn">音浪</button>
         <button type="button" id="partyGatherBtn" class="ghost-text-btn">茶会</button>
       </div>
@@ -291,73 +291,77 @@
 
     <div class="footer-moods">
       <div class="mood-cluster" role="group" aria-label="表情">
-        <button type="button" class="mood-btn active" data-mood="smirk">坏笑</button>
-        <button type="button" class="mood-btn" data-mood="happy">笑颜</button>
-        <button type="button" class="mood-btn" data-mood="zen">微醺</button>
+        <button type="button" class="mood-btn active" aria-pressed="true" data-mood="smirk">坏笑</button>
+        <button type="button" class="mood-btn" aria-pressed="false" data-mood="happy">笑颜</button>
+        <button type="button" class="mood-btn" aria-pressed="false" data-mood="zen">微醺</button>
       </div>
       <div class="cam-lens-group" role="group" aria-label="景别">
-        <button type="button" class="cam-lens-btn active" data-lens="0" data-tip="标准景别" aria-label="标准景别"></button>
-        <button type="button" class="cam-lens-btn" data-lens="1" data-tip="低角仰视" aria-label="低角仰视"></button>
-        <button type="button" class="cam-lens-btn" data-lens="2" data-tip="微距特写" aria-label="微距特写"></button>
+        <button type="button" class="cam-lens-btn active" aria-pressed="true" data-lens="0" data-tip="标准景别" aria-label="标准景别"></button>
+        <button type="button" class="cam-lens-btn" aria-pressed="false" data-lens="1" data-tip="低角仰视" aria-label="低角仰视"></button>
+        <button type="button" class="cam-lens-btn" aria-pressed="false" data-lens="2" data-tip="微距特写" aria-label="微距特写"></button>
       </div>
     </div>
   </footer>
 
   <!-- Stationery Composer Modal -->
-  <div id="cardStudioModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Note Studio">
+  <div id="cardStudioModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="写火漆信">
     <form id="cardStudioForm" class="couture-stationery" data-paper="custard">
-      <div class="wax-seal-medallion" id="composerSealPreview">✦</div>
+      <div class="wax-seal-medallion" id="composerSealPreview" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M12 2.5l2.2 6.3 6.3 2.2-6.3 2.2-2.2 6.3-2.2-6.3-6.3-2.2 6.3-2.2z"/></svg>
+      </div>
       <div class="paper-swatch-row">
-        <div class="paper-dots">
-          <button type="button" class="paper-dot active" data-paper-pick="custard" aria-label="Custard" style="background: #faecb8;"></button>
-          <button type="button" class="paper-dot" data-paper-pick="blush" aria-label="Blush" style="background: #f7d6e2;"></button>
-          <button type="button" class="paper-dot" data-paper-pick="mint" aria-label="Mint" style="background: #d4f0df;"></button>
-          <button type="button" class="paper-dot" data-paper-pick="velvet" aria-label="Night" style="background: #221e33;"></button>
+        <div class="paper-dots" role="group" aria-label="信纸色">
+          <button type="button" class="paper-dot active" aria-pressed="true" data-paper-pick="custard" aria-label="奶油纸"></button>
+          <button type="button" class="paper-dot" aria-pressed="false" data-paper-pick="blush" aria-label="绯粉纸"></button>
+          <button type="button" class="paper-dot" aria-pressed="false" data-paper-pick="mint" aria-label="薄荷纸"></button>
+          <button type="button" class="paper-dot" aria-pressed="false" data-paper-pick="velvet" aria-label="夜空纸"></button>
         </div>
-        <button type="button" id="cardInspireBtn" class="icon-circle-btn" aria-label="Inspire">
-          <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.2" fill="currentColor"/><circle cx="15" cy="15" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg>
+        <button type="button" id="cardInspireBtn" class="icon-circle-btn" aria-label="随机灵感" data-tip="随机灵感">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="15" r="1.2" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/></svg>
         </button>
       </div>
 
-      <input id="cardToInput" class="card-input-line" type="text" maxlength="28" placeholder="♡" aria-label="Recipient" />
-      <textarea id="cardBodyInput" class="card-textarea" maxlength="160" placeholder="✦" aria-label="Message"></textarea>
-      <input id="cardFromInput" class="card-input-line" style="text-align: right;" type="text" maxlength="24" placeholder="—" aria-label="Sender" />
+      <input id="cardToInput" class="card-input-line" type="text" maxlength="28" placeholder="致" aria-label="收信人" />
+      <textarea id="cardBodyInput" class="card-textarea" maxlength="160" placeholder="写下一句祝福" aria-label="信件正文"></textarea>
+      <input id="cardFromInput" class="card-input-line card-input-line--right" type="text" maxlength="24" placeholder="落款" aria-label="落款" />
 
       <div class="card-footer-actions">
-        <button type="button" id="cardStudioCloseBtn" class="icon-circle-btn" aria-label="Close">
-          <svg viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        <button type="button" id="cardStudioCloseBtn" class="icon-circle-btn" aria-label="关闭">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
         </button>
-        <button type="submit" class="icon-circle-btn primary" aria-label="Hang Note">
-          <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+        <button type="submit" class="icon-circle-btn primary" aria-label="挂上松枝">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
         </button>
       </div>
     </form>
   </div>
 
   <!-- Stationery Reader Modal -->
-  <div id="cardViewerModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Note Viewer">
+  <div id="cardViewerModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="读心愿笺">
     <div id="cardViewerSheet" class="couture-stationery" data-paper="custard">
-      <div class="wax-seal-medallion" id="viewerSealEmblem">✦</div>
-      <div id="viewerToText" style="font-weight: 600; font-size: 14.5px; margin-bottom: 8px;"></div>
-      <div id="viewerBodyText" style="font-size: 15px; line-height: 1.72; min-height: 72px; white-space: pre-wrap;"></div>
-      <div id="viewerFromText" style="text-align: right; font-style: italic; margin-top: 10px; font-size: 13.5px;"></div>
+      <div class="wax-seal-medallion" id="viewerSealEmblem" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M12 2.5l2.2 6.3 6.3 2.2-6.3 2.2-2.2 6.3-2.2-6.3-6.3-2.2 6.3-2.2z"/></svg>
+      </div>
+      <div id="viewerToText" class="viewer-to"></div>
+      <div id="viewerBodyText" class="viewer-body"></div>
+      <div id="viewerFromText" class="viewer-from"></div>
 
       <div class="card-footer-actions">
-        <div style="display: flex; align-items: center; gap: 6px;">
-          <button type="button" id="viewerPrevBtn" class="icon-circle-btn" aria-label="Previous">
-            <svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+        <div class="viewer-nav-group">
+          <button type="button" id="viewerPrevBtn" class="icon-circle-btn" aria-label="上一封">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
           </button>
-          <span id="viewerIndexText" style="font-size: 11px; font-variant-numeric: tabular-nums;">1/4</span>
-          <button type="button" id="viewerNextBtn" class="icon-circle-btn" aria-label="Next">
-            <svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+          <span id="viewerIndexText" class="viewer-index">1/4</span>
+          <button type="button" id="viewerNextBtn" class="icon-circle-btn" aria-label="下一封">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
           </button>
         </div>
-        <div style="display: flex; align-items: center; gap: 6px;">
-          <button type="button" id="viewerShareBtn" class="icon-circle-btn" aria-label="Share Link">
-            <svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+        <div class="viewer-nav-group">
+          <button type="button" id="viewerShareBtn" class="icon-circle-btn" aria-label="复制链接" data-tip="复制链接">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
           </button>
-          <button type="button" id="viewerCloseBtn" class="icon-circle-btn primary" aria-label="Close">
-            <svg viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>
+          <button type="button" id="viewerCloseBtn" class="icon-circle-btn primary" aria-label="关闭">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
           </button>
         </div>
       </div>
@@ -365,15 +369,15 @@
   </div>
 
   <!-- Collector Artwork Modal -->
-  <div id="postcardModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Artwork Frame">
+  <div id="postcardModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="典藏海报">
     <div class="postcard-dialog">
-      <img id="postcardPreviewImg" alt="" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" />
-      <div style="display: flex; gap: 10px; justify-content: center;">
-        <button type="button" id="postcardDownloadBtn" class="icon-circle-btn primary" aria-label="下载海报">
-          <svg viewBox="0 0 24 24"><path d="M12 4v11"/><path d="M7.5 11.5L12 16l4.5-4.5"/><path d="M5 19.5h14"/></svg>
+      <img id="postcardPreviewImg" alt="MochiTree 典藏海报预览" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" />
+      <div class="postcard-actions">
+        <button type="button" id="postcardDownloadBtn" class="icon-circle-btn primary" aria-label="下载海报" data-tip="下载海报">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"/><path d="M7.5 11.5L12 16l4.5-4.5"/><path d="M5 19.5h14"/></svg>
         </button>
-        <button type="button" id="postcardCloseBtn" class="icon-circle-btn" style="color: var(--text);" aria-label="关闭">
-          <svg viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        <button type="button" id="postcardCloseBtn" class="icon-circle-btn" aria-label="关闭">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
         </button>
       </div>
     </div>

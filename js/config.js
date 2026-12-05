@@ -125,10 +125,10 @@ export const MOCHI_TIERS = [
 ];
 
 export const CARD_TEMPLATES = [
-  { to: 'To You', body: 'Staring at stars, watching the moon — may every wish find its way back to you.', from: '✦', paper: 'velvet' },
-  { to: '♡', body: 'Starlight on the boughs, warmth on the mirror lake.', from: 'Yours', paper: 'blush' },
-  { to: 'Dear Friend', body: 'Wishing you gentle days and luminous nights ahead.', from: 'With Warmth', paper: 'mint' },
-  { to: 'Time Machine', body: 'Every small light gathered in the dark shines for you.', from: '✦', paper: 'custard' }
+  { to: '致你', body: 'Staring at stars, watching the moon — 愿所有心愿终会回到你身边。', from: '远方', paper: 'velvet' },
+  { to: '致此刻', body: '枝头落满星光，镜湖映出今夜温柔。', from: '你的朋友', paper: 'blush' },
+  { to: '致好友', body: '愿你接下来的每一日都从容明亮。', from: '安好', paper: 'mint' },
+  { to: 'Time Machine', body: '黑夜里聚起的每一缕微光，都在为你发亮。', from: 'MochiTree', paper: 'custard' }
 ];
 
 export function getSpiralPoint(hNorm, phaseOffset = 0) {
@@ -162,26 +162,23 @@ export function createInitialState() {
     sitLookPitch: 0.14,
 
     lensIdx: 0,
-    camDistCur: 16.4,
-    camYCur: 0.78,
-    lookYCur: 4.95,
+    lensDists: CAMERA_LENSES.map((l) => l.dist),
+    camDistCur: 11.4,
+    camYCur: 4.25,
+    lookYCur: 3.85,
     introProgress: 0,
     introActive: true,
     introElapsed: 0,
-    introDuration: 3.6,
+    introDuration: 6.6,
 
-    yaw: -1.12,
-    yawVel: 0.0042,
+    yaw: -0.96,
+    yawVel: 0.0018,
     pitchOffset: 0.0,
     targetPitchOffset: 0.0,
 
-    // Starlight Harp Guide, Macro Jelly SSS & Recording/Replay
+    // Starlight Harp Guide & Macro Jelly SSS
     guideMode: true,
     macroJellyFactor: 0,
-    isRecording: false,
-    isReplaying: false,
-    recordedEvents: [],
-    recordStartMs: 0,
 
     pointerNormX: 0,
     pointerNormY: 0,

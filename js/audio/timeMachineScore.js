@@ -107,12 +107,12 @@ export const TIME_MACHINE_SCORE = [
   { m: 77, ms: 620, l: 'Why do we only have one chance at life?', chorus: true },
 
   // ---- Chorus Finale: "I wish I could go back in time" ----
-  { m: 68, ms: 320, l: 'I wish I could go back in time ✦', chorus: true },
-  { m: 70, c: 'E♭m7', ms: 420, l: 'I wish I could go back in time ✦', chorus: true },
-  { m: 73, ms: 340, l: 'I wish I could go back in time ✦', chorus: true },
-  { m: 75, ms: 380, l: 'I wish I could go back in time ✦', chorus: true },
-  { m: 77, c: 'A♭7', ms: 460, l: 'I wish I could go back in time ✦', chorus: true },
-  { m: 75, ms: 380, l: 'I wish I could go back in time ✦', chorus: true },
-  { m: 73, ms: 460, l: 'I wish I could go back in time ✦', chorus: true },
-  { m: 73, c: 'D♭maj7', ms: 1180, l: 'I wish I could go back in time ✦', chorus: true, climax: true }
+  { m: 68, ms: 320, l: 'I wish I could go back in time', chorus: true },
+  { m: 70, c: 'E♭m7', ms: 420, l: 'I wish I could go back in time', chorus: true },
+  { m: 73, ms: 340, l: 'I wish I could go back in time', chorus: true },
+  { m: 75, ms: 380, l: 'I wish I could go back in time', chorus: true },
+  { m: 77, c: 'A♭7', ms: 460, l: 'I wish I could go back in time', chorus: true },
+  { m: 75, ms: 380, l: 'I wish I could go back in time', chorus: true },
+  { m: 73, ms: 460, l: 'I wish I could go back in time', chorus: true },
+  { m: 73, c: 'D♭maj7', ms: 1180, l: 'I wish I could go back in time', chorus: true, climax: true }
 ];
