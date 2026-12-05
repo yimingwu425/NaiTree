@@ -1,7 +1,7 @@
 import { clamp, midiToHz, midiToName } from '../utils.js';
-import { CHORD_VOICINGS, DB_MAJOR_MIDI, TIME_MACHINE_SCORE } from './timeMachineScore.js';
+import { CHORD_VOICINGS, SONG_LIBRARY } from './timeMachineScore.js?v=4';
 
-export function createSoundEngine({ onAudioPulse } = {}) {
+export function createSoundEngine({ onAudioPulse, onHarmonicShift } = {}) {
   let ctx = null;
   let masterBus = null;
   let reverbNode = null;
@@ -13,8 +13,10 @@ export function createSoundEngine({ onAudioPulse } = {}) {
   const padOscs = [];
 
   let enabled = true;
+  let currentSongId = 'time-machine';
+  let currentSong = SONG_LIBRARY[currentSongId];
   let songCursor = 0;
-  let activeChordName = 'G♭maj7';
+  let activeChordName = currentSong.defaultChord;
   let lastNoteTimeMs = 0;
   let resumeListenersAttached = false;
   let hasNotifiedUnlocked = false;
@@ -147,7 +149,7 @@ export function createSoundEngine({ onAudioPulse } = {}) {
       padFilter.connect(masterBus);
       padFilter.connect(reverbSend);
 
-      [138.59, 207.65, 277.18, 349.23].forEach((hz, idx) => {
+      currentSong.padFreqs.forEach((hz, idx) => {
         const osc = ctx.createOscillator();
         osc.type = idx % 2 === 0 ? 'sine' : 'triangle';
         osc.frequency.value = hz;
@@ -161,6 +163,33 @@ export function createSoundEngine({ onAudioPulse } = {}) {
       });
     }
     return ctx;
+  }
+
+  function retunePadToSong() {
+    if (!ctx || !padOscs.length) return;
+    const now = ctx.currentTime;
+    currentSong.padFreqs.forEach((hz, idx) => {
+      if (padOscs[idx]) {
+        padOscs[idx].frequency.setTargetAtTime(hz, now, 0.72);
+      }
+    });
+  }
+
+  function setSong(songId) {
+    const next = SONG_LIBRARY[songId];
+    if (!next) return currentSong;
+    currentSongId = next.id;
+    currentSong = next;
+    songCursor = 0;
+    activeChordName = currentSong.defaultChord;
+    lastNoteTimeMs = 0;
+    cancelQuantizedQueue();
+    retunePadToSong();
+    return currentSong;
+  }
+
+  function getCurrentSong() {
+    return currentSong;
   }
 
   function setPadTarget(on) {
@@ -358,26 +387,27 @@ export function createSoundEngine({ onAudioPulse } = {}) {
     });
   }
 
-  // Dreamy Rhodes Electric Piano + Celesta Bell lead note with gentle warm tape drift
+  // Lead voice: switches character gracefully between dreamy Rhodes ('rhodes') & warm Felt Piano / Acoustic Harp ('piano')
   function synthTimeMachineLead(midi, ac, now, panX = 0, isChorus = false, isClimax = false) {
     const freq = midiToHz(midi);
+    const isPiano = currentSong.timbre === 'piano';
 
     const fund = ac.createOscillator();
     const tine = ac.createOscillator();
     const sparkle = ac.createOscillator();
 
-    fund.type = 'sine';
-    tine.type = 'triangle';
+    fund.type = isPiano ? 'triangle' : 'sine';
+    tine.type = isPiano ? 'sine' : 'triangle';
     sparkle.type = 'sine';
 
     fund.frequency.setValueAtTime(freq, now);
     tine.frequency.setValueAtTime(freq * 2.0, now);
-    sparkle.frequency.setValueAtTime(freq * 3.0, now);
+    sparkle.frequency.setValueAtTime(freq * (isPiano ? 3.01 : 3.0), now);
 
     const lfo = ac.createOscillator();
     const lfoGain = ac.createGain();
-    lfo.frequency.value = 1.3;
-    lfoGain.gain.value = freq * 0.0012;
+    lfo.frequency.value = isPiano ? 0.65 : 1.3;
+    lfoGain.gain.value = freq * (isPiano ? 0.00055 : 0.0012);
     lfo.connect(lfoGain).connect(fund.frequency);
 
     const fundGain = ac.createGain();
@@ -386,24 +416,24 @@ export function createSoundEngine({ onAudioPulse } = {}) {
     const voiceBus = ac.createGain();
 
     const amp = isClimax ? 0.22 : (isChorus ? 0.195 : 0.175);
-    const tail = isClimax ? 2.6 : 1.65;
+    const tail = isClimax ? 2.75 : (isPiano ? 1.95 : 1.65);
 
     fundGain.gain.setValueAtTime(0.0008, now);
-    fundGain.gain.linearRampToValueAtTime(amp, now + 0.014);
+    fundGain.gain.linearRampToValueAtTime(amp, now + (isPiano ? 0.010 : 0.014));
     fundGain.gain.exponentialRampToValueAtTime(0.0008, now + tail);
 
     tineGain.gain.setValueAtTime(0.0006, now);
-    tineGain.gain.linearRampToValueAtTime(amp * 0.36, now + 0.008);
-    tineGain.gain.exponentialRampToValueAtTime(0.0005, now + 0.36);
+    tineGain.gain.linearRampToValueAtTime(amp * (isPiano ? 0.44 : 0.36), now + 0.008);
+    tineGain.gain.exponentialRampToValueAtTime(0.0005, now + (isPiano ? 0.62 : 0.36));
 
     spGain.gain.setValueAtTime(0.0004, now);
     spGain.gain.linearRampToValueAtTime(amp * (isChorus ? 0.14 : 0.085), now + 0.006);
-    spGain.gain.exponentialRampToValueAtTime(0.0004, now + 0.22);
+    spGain.gain.exponentialRampToValueAtTime(0.0004, now + (isPiano ? 0.28 : 0.22));
 
     const toneFilter = ac.createBiquadFilter();
     toneFilter.type = 'lowpass';
-    toneFilter.frequency.setValueAtTime(isChorus ? 4600 : 3500, now);
-    toneFilter.frequency.exponentialRampToValueAtTime(1250, now + tail);
+    toneFilter.frequency.setValueAtTime(isPiano ? (isChorus ? 3400 : 2650) : (isChorus ? 4600 : 3500), now);
+    toneFilter.frequency.exponentialRampToValueAtTime(isPiano ? 980 : 1250, now + tail);
 
     fund.connect(fundGain).connect(toneFilter);
     tine.connect(tineGain).connect(toneFilter);
@@ -472,7 +502,8 @@ export function createSoundEngine({ onAudioPulse } = {}) {
       connectWithPan(g, ac, 0, true, false);
       src.start(now);
 
-      [277.18, 415.30, 698.46].forEach((freq, i) => {
+      const arp = currentSong.arpeggioMidi;
+      [midiToHz(arp[0]), midiToHz(arp[2]), midiToHz(arp[4])].forEach((freq, i) => {
         const osc = ac.createOscillator();
         const og = ac.createGain();
         osc.type = 'sine';
@@ -490,18 +521,21 @@ export function createSoundEngine({ onAudioPulse } = {}) {
   }
 
   /**
-   * Advances ONE note of《Time Machine》(mj apanay ft. aren park).
+   * Advances ONE note of the active song (《Time Machine》or Ed Sheeran's《In Other Words》).
    * If AudioContext is suspended during auto-play, preserves songCursor & returns audible:false.
    */
   function playTimeMachineStep(panX = 0, { fromAuto = false } = {}) {
     const ac = getRunningCtx();
-    const idx = songCursor % TIME_MACHINE_SCORE.length;
-    const step = TIME_MACHINE_SCORE[idx];
+    const score = currentSong.score;
+    const idx = songCursor % score.length;
+    const step = score[idx];
 
     if (fromAuto && !ac) {
       return {
+        songId: currentSong.id,
+        songTitle: currentSong.title,
         index: idx,
-        total: TIME_MACHINE_SCORE.length,
+        total: score.length,
         midi: step.m,
         noteName: midiToName(step.m),
         chord: step.c || activeChordName,
@@ -516,19 +550,21 @@ export function createSoundEngine({ onAudioPulse } = {}) {
 
     const nowMs = performance.now();
     if (!fromAuto && lastNoteTimeMs > 0 && (nowMs - lastNoteTimeMs) > 7500 && songCursor > 0) {
-      songCursor = songCursor >= 38 ? 38 : 0;
+      songCursor = songCursor >= currentSong.chorusStartIdx ? currentSong.chorusStartIdx : 0;
     }
     lastNoteTimeMs = nowMs;
 
-    const playIdx = songCursor % TIME_MACHINE_SCORE.length;
-    const playStep = TIME_MACHINE_SCORE[playIdx];
-    songCursor = (songCursor + 1) % TIME_MACHINE_SCORE.length;
+    const playIdx = songCursor % score.length;
+    const playStep = score[playIdx];
+    songCursor = (songCursor + 1) % score.length;
 
     if (playStep.c) activeChordName = playStep.c;
 
     const noteInfo = {
+      songId: currentSong.id,
+      songTitle: currentSong.title,
       index: playIdx,
-      total: TIME_MACHINE_SCORE.length,
+      total: score.length,
       midi: playStep.m,
       noteName: midiToName(playStep.m),
       chord: activeChordName,
@@ -542,6 +578,9 @@ export function createSoundEngine({ onAudioPulse } = {}) {
 
     if (onAudioPulse) {
       onAudioPulse(playStep.climax ? 1.35 : (playStep.c ? 0.72 : 0.48));
+    }
+    if (onHarmonicShift) {
+      onHarmonicShift(playStep.climax ? 0.42 : (playStep.c ? (playStep.chorus ? 0.28 : 0.19) : 0.032));
     }
 
     if (!ac) return noteInfo;
@@ -559,17 +598,19 @@ export function createSoundEngine({ onAudioPulse } = {}) {
 
   function resetTimeMachine() {
     songCursor = 0;
-    activeChordName = 'G♭maj7';
+    activeChordName = currentSong.defaultChord;
   }
 
   function playTimeWarp(entering = true) {
     if (onAudioPulse) onAudioPulse(1.15);
+    if (onHarmonicShift) onHarmonicShift(0.32);
     const ac = getRunningCtx();
     if (!ac) return;
     const now = ac.currentTime;
 
     try {
-      const notes = entering ? [61, 65, 68, 73, 77, 80] : [80, 77, 73, 68, 65, 61];
+      const base = currentSong.arpeggioMidi;
+      const notes = entering ? base : [...base].reverse();
       notes.forEach((m, i) => {
         const t0 = now + i * 0.055;
         const osc = ac.createOscillator();
@@ -599,6 +640,7 @@ export function createSoundEngine({ onAudioPulse } = {}) {
     const ac = getRunningCtx();
     if (!ac) return;
     const now = ac.currentTime;
+    const scale = currentSong.scaleMidi;
 
     try {
       if (kind === 'click') {
@@ -653,8 +695,8 @@ export function createSoundEngine({ onAudioPulse } = {}) {
         osc.start(now);
         osc.stop(now + 0.27);
       } else if (kind === 'celesta') {
-        const idx = clamp(Math.floor(pitchNorm * DB_MAJOR_MIDI.length), 0, DB_MAJOR_MIDI.length - 1);
-        synthTimeMachineLead(DB_MAJOR_MIDI[idx], ac, now, panX, false, false);
+        const idx = clamp(Math.floor(pitchNorm * scale.length), 0, scale.length - 1);
+        synthTimeMachineLead(scale[idx], ac, now, panX, false, false);
       } else if (kind === 'meteor') {
         const osc = ac.createOscillator();
         const gain = ac.createGain();
@@ -689,7 +731,9 @@ export function createSoundEngine({ onAudioPulse } = {}) {
         connectWithPan(nGain, ac, panX, true, false);
         nSrc.start(now);
 
-        [554.37, 698.46, 830.61, 1046.50, 1244.51].forEach((freq, i) => {
+        const arp = currentSong.arpeggioMidi;
+        [arp[0] + 12, arp[1] + 12, arp[2] + 12, arp[3] + 12, arp[4] + 12].forEach((m, i) => {
+          const freq = midiToHz(m);
           const osc = ac.createOscillator();
           const g = ac.createGain();
           osc.type = 'sine';
@@ -702,7 +746,9 @@ export function createSoundEngine({ onAudioPulse } = {}) {
           osc.stop(now + i * 0.035 + 0.68);
         });
       } else if (kind === 'reveal') {
-        [554.37, 698.46, 830.61, 1046.50].forEach((freq, i) => {
+        const arp = currentSong.arpeggioMidi;
+        [arp[0] + 12, arp[1] + 12, arp[2] + 12, arp[3] + 12].forEach((m, i) => {
+          const freq = midiToHz(m);
           const osc = ac.createOscillator();
           const gain = ac.createGain();
           osc.type = 'sine';
@@ -765,6 +811,8 @@ export function createSoundEngine({ onAudioPulse } = {}) {
     isAudioRunning,
     toggle,
     isEnabled,
+    setSong,
+    getCurrentSong,
     playOrbitalDiveSwell,
     playTimeMachineStep,
     requestQuantizedTimeMachineStep,

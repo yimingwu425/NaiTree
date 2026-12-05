@@ -197,10 +197,11 @@ export function createInitialState() {
     snowGlobeEnabled: false,
     globeAlpha: 0,
     auroraIdx: 0,
+    paletteFlow: 0,
+    paletteFlowTarget: 0,
     auroraBoost: 0.78,
     shimmerIntensity: 0.86,
-    autoSymphony: false,
-    symphonyClock: 0,
+    songId: 'time-machine',
 
     bloomEnabled: true,
     lightModeTarget: isLight ? 1 : 0,
@@ -224,7 +225,6 @@ export function createInitialState() {
     autoConcert: false,
     concertTimer: null,
     breathEnabled: false,
-    gestureEnabled: false,
 
     isDraggingScene: false,
     draggedMochi: null,

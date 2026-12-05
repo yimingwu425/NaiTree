@@ -1,5 +1,5 @@
 /* =========================================================================
-   Flush Right-Edge L5 Atelier Drawer (§7.19), Hand HUD, Modals & Responsive
+   Flush Right-Edge L5 Starlight Drawer (§7.19), Modals & Responsive
    ========================================================================= */
 #atelierDrawer {
   position: fixed;
@@ -275,40 +275,6 @@ input[type="range"].apple-slider::-webkit-slider-thumb:hover {
   stroke-linecap: round;
   stroke-linejoin: round;
   flex-shrink: 0;
-}
-
-/* Webcam Hand HUD */
-#handHud {
-  position: fixed;
-  left: clamp(14px, 2.2vw, 24px);
-  top: clamp(64px, 8.2vh, 78px);
-  width: 132px;
-  height: 96px;
-  border-radius: 18px;
-  background: var(--surface-strong);
-  border: 1px solid var(--edge-glass);
-  backdrop-filter: blur(22px);
-  -webkit-backdrop-filter: blur(22px);
-  overflow: hidden;
-  z-index: var(--z-chrome);
-  opacity: 0;
-  visibility: hidden;
-  transform: translateY(-8px) scale(0.95);
-  pointer-events: none;
-  transition: opacity 200ms ease, transform 200ms var(--ease-apple), visibility 0s linear 200ms;
-}
-
-#handHud.visible {
-  opacity: 1;
-  visibility: visible;
-  transform: translateY(0) scale(1);
-  transition: opacity 200ms ease, transform 200ms var(--ease-apple), visibility 0s;
-}
-
-#handHudCanvas {
-  width: 100%;
-  height: 100%;
-  display: block;
 }
 
 /* Modals & Collector Poster Frame (§7.19: No Nested Backdrop Blur + Paper-Scoped Contrast) */

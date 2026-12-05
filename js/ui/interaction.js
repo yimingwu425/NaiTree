@@ -186,12 +186,13 @@ export function setupInteraction({
       state.draggedMochi = picked;
       picked.isDragged = true;
       const wp = new THREE.Vector3();
-      picked.anchor.getWorldPosition(wp);
+      picked.rig.hitMesh.getWorldPosition(wp);
       const camDir = new THREE.Vector3();
       camera.getWorldDirection(camDir);
       dragPlane.setFromNormalAndCoplanarPoint(camDir.negate(), wp);
       picked.dragLocalTarget.copy(picked.curPos);
       picked.squishVel -= 3.2;
+      constellations.focusTouchMochi(picked, { burst: true, hold: 2.2, hover: true });
       sound.playFoley('extrude');
       container.classList.add('dragging');
       return;
@@ -251,6 +252,7 @@ export function setupInteraction({
 
     if (state.introActive || !worldPivot.visible) {
       container.classList.remove('hovering-interactive');
+      constellations.clearHoverTouch();
       lastHoveredMochi = null;
       return;
     }
@@ -265,8 +267,9 @@ export function setupInteraction({
     }
     container.classList.toggle('hovering-interactive', Boolean(frontMochi) || otherHover);
 
-    if (frontMochi && !state.autoConcert) {
-      if (frontMochi !== lastHoveredMochi) {
+    if (frontMochi) {
+      constellations.focusTouchMochi(frontMochi, { burst: false, hold: 1.3, hover: true });
+      if (!state.autoConcert && frontMochi !== lastHoveredMochi) {
         lastHoveredMochi = frontMochi;
         frontMochi.squishVel -= 1.5;
         frontMochi.hoverGlow = Math.max(frontMochi.hoverGlow, 0.72);
@@ -274,7 +277,8 @@ export function setupInteraction({
         const pan = clamp(pointerNDC.x * 0.8, -0.8, 0.8);
         sound.requestQuantizedTimeMachineStep(frontMochi, pan, handleQuantizedNoteFired);
       }
-    } else if (!frontMochi) {
+    } else {
+      constellations.clearHoverTouch();
       lastHoveredMochi = null;
     }
   });
@@ -287,17 +291,25 @@ export function setupInteraction({
       m.isDragged = false;
       state.draggedMochi = null;
       tetherLine.visible = false;
+      constellations.clearHoverTouch();
 
       if (state.movedDist < 7) {
-        pokeMochi(m);
+        pokeMochi(m, { playNote: state.autoConcert });
+        constellations.focusTouchMochi(m, { burst: true, hold: 2.3, hover: false });
+        if (!state.autoConcert) {
+          const pan = clamp(pointerNDC.x * 0.8, -0.8, 0.8);
+          const noteInfo = sound.playTimeMachineStep(pan);
+          handleQuantizedNoteFired(m, noteInfo);
+        }
       } else {
         m.squishVel -= 5.4 * (0.6 + state.bounciness * 0.75);
         m.velZ += 3.6;
         m.hoverGlow = 1.0;
+        constellations.focusTouchMochi(m, { burst: true, hold: 1.8, hover: false });
         const pan = clamp(pointerNDC.x * 0.8, -0.8, 0.8);
         sound.playFoley('bounce', m.hNorm, pan);
         const wp = new THREE.Vector3();
-        m.anchor.getWorldPosition(wp);
+        m.rig.hitMesh.getWorldPosition(wp);
         effects.spawnStardustBurst(wp, 14, false);
         propagateNeighborShockwave(m, 1.15);
       }

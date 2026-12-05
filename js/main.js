@@ -5,32 +5,68 @@ import {
   HAUTE_PALETTES,
   createInitialState,
   createPaletteTargets
-} from './config.js';
-import { createSoundEngine } from './audio/soundEngine.js?v=3';
+} from './config.js?v=4';
+import { createSoundEngine } from './audio/soundEngine.js?v=4';
 import { createPostFX } from './scene/postfx.js?v=3';
 import { createMochiAtlas } from './scene/mochiAtlas.js';
 import { createEnvironment } from './scene/environment.js';
+import { createDreamscape } from './scene/dreamscape.js?v=4';
 import { createEarthIntro } from './scene/earthIntro.js?v=3';
 import { createTreeArchitecture } from './scene/tree.js';
 import { createEffectsSystem } from './scene/effects.js';
-import { createMochiSystem } from './scene/mochiSystem.js';
-import { createConstellationSystem } from './scene/constellations.js';
-import { setupControls } from './ui/controls.js';
+import { createMochiSystem } from './scene/mochiSystem.js?v=4';
+import { createConstellationSystem } from './scene/constellations.js?v=4';
+import { setupControls } from './ui/controls.js?v=4';
 import { setupModals } from './ui/modals.js';
-import { setupInteraction } from './ui/interaction.js?v=3';
+import { setupInteraction } from './ui/interaction.js?v=4';
 
 function bootstrap() {
   const container = document.getElementById('canvasContainer');
   const overlayCanvas = document.getElementById('overlayFxCanvas');
 
   const state = createInitialState();
-  const initPal = HAUTE_PALETTES[0];
-  const paletteTargets = createPaletteTargets(initPal);
+  const paletteCache = HAUTE_PALETTES.map(createPaletteTargets);
+  const paletteTargets = createPaletteTargets(HAUTE_PALETTES[0]);
 
-  // Audio Engine (default ON with silent gesture resume & suspended-ctx safety)
+  function blendPaletteTargets(flowVal) {
+    const n = paletteCache.length;
+    const wrapped = ((flowVal % n) + n) % n;
+    const idxA = Math.floor(wrapped);
+    const idxB = (idxA + 1) % n;
+    const rawFrac = wrapped - idxA;
+    // Ultra-gentle smoothstep curve so palette transitions breathe like silk aurora
+    const f = rawFrac * rawFrac * (3 - 2 * rawFrac);
+    const a = paletteCache[idxA];
+    const b = paletteCache[idxB];
+
+    paletteTargets.skyTop.copy(a.skyTop).lerp(b.skyTop, f);
+    paletteTargets.skyMid.copy(a.skyMid).lerp(b.skyMid, f);
+    paletteTargets.auroraA.copy(a.auroraA).lerp(b.auroraA, f);
+    paletteTargets.auroraB.copy(a.auroraB).lerp(b.auroraB, f);
+    paletteTargets.auroraC.copy(a.auroraC).lerp(b.auroraC, f);
+    for (let i = 0; i < paletteTargets.foliage.length; i++) {
+      paletteTargets.foliage[i].copy(a.foliage[i]).lerp(b.foliage[i], f);
+    }
+    for (let i = 0; i < paletteTargets.ribbons.length; i++) {
+      paletteTargets.ribbons[i].copy(a.ribbons[i]).lerp(b.ribbons[i], f);
+    }
+    for (let i = 0; i < paletteTargets.jewels.length; i++) {
+      paletteTargets.jewels[i].copy(a.jewels[i]).lerp(b.jewels[i], f);
+    }
+    paletteTargets.lakeGlow.copy(a.lakeGlow).lerp(b.lakeGlow, f);
+    paletteTargets.lakeSecondary.copy(a.lakeSecondary).lerp(b.lakeSecondary, f);
+    paletteTargets.starCore.copy(a.starCore).lerp(b.starCore, f);
+    paletteTargets.starEmissive.copy(a.starEmissive).lerp(b.starEmissive, f);
+  }
+
+  // Audio Engine (default ON with silent gesture resume + music-reactive color drift)
   const sound = createSoundEngine({
     onAudioPulse: (impulse) => {
       state.audioPulse = Math.min(1.5, Math.max(state.audioPulse, impulse));
+    },
+    onHarmonicShift: (shift) => {
+      state.paletteFlowTarget += shift;
+      state.auroraBoost = Math.min(1.15, Math.max(state.auroraBoost, shift * 1.4));
     }
   });
 
@@ -93,6 +129,7 @@ function bootstrap() {
   // Modular Subsystems
   const atlas = createMochiAtlas();
   const environment = createEnvironment({ scene, state, textures });
+  const dreamscape = createDreamscape({ scene, state, textures });
   const earthIntro = createEarthIntro({ scene, textures });
   const tree = createTreeArchitecture({ scene, worldPivot, treeGroup, mirrorGroup, state, textures });
   const effects = createEffectsSystem({
@@ -440,19 +477,23 @@ function bootstrap() {
     keyLight.intensity = lerp(1.12, 1.24, effectiveLm);
     renderer.toneMappingExposure = lerp(1.08, 1.00, effectiveLm);
 
+    // Always-ON Gentle Music-Reactive Color Drift:
+    // Glides glacially at rest and flows smoothly with every chord, chorus & pulse
+    if (!state.introActive || sanctuaryRevealed) {
+      const musicFlowSpeed = 0.024 + state.audioPulse * 0.085 + state.resonance * 0.055;
+      state.paletteFlowTarget += dt * musicFlowSpeed;
+    }
+    state.paletteFlow = lerp(state.paletteFlow, state.paletteFlowTarget, Math.min(1, dt * 0.85));
+    blendPaletteTargets(state.paletteFlow);
+    const nearestPalIdx = Math.round(state.paletteFlow);
+    if (controls && controls.syncPaletteOrbUI) controls.syncPaletteOrbUI(nearestPalIdx);
+
     const cRate = Math.min(1, dt * 2.8);
     coreTreeLight.color.lerp(paletteTargets.foliage[3], cRate);
     coreTreeLight.intensity = 0.72 + state.audioPulse * 0.35 + state.resonance * 0.35;
     rimLightLeft.color.lerp(paletteTargets.foliage[2], cRate);
     rimLightRight.color.lerp(paletteTargets.foliage[4], cRate);
 
-    if (state.autoSymphony) {
-      state.symphonyClock += dt;
-      if (state.symphonyClock >= 5.2) {
-        state.symphonyClock = 0;
-        controls.applyHautePalette((state.auroraIdx + 1) % HAUTE_PALETTES.length, true);
-      }
-    }
     if (state.cinemaTour) {
       state.cinemaClock += dt;
       if (state.cinemaClock >= 7.5) {
@@ -499,7 +540,7 @@ function bootstrap() {
 
     worldPivot.updateMatrixWorld();
 
-    // Frame-clocked opening《Time Machine》notes (zero setTimeout desync + front-facing Nailongs!)
+    // Frame-clocked opening notes (zero setTimeout desync + front-facing Nailongs!)
     if (state.introActive && introNextNoteIdx < INTRO_NOTE_TIMES.length && state.introElapsed >= INTRO_NOTE_TIMES[introNextNoteIdx]) {
       const k = introNextNoteIdx;
       introNextNoteIdx += 1;
@@ -517,8 +558,8 @@ function bootstrap() {
           m.hopVel = 1.25;
           m.hoverGlow = 1.0;
           const wp = new THREE.Vector3();
-          m.anchor.getWorldPosition(wp);
-          effects.spawnStardustBurst(wp.clone().add(new THREE.Vector3(0, -0.25, 0)), 7, false);
+          m.rig.hitMesh.getWorldPosition(wp);
+          effects.spawnStardustBurst(wp, 7, false);
           constellations.onTimeMachineNotePlayed(m, noteInfo, { isGuidedHit: true });
           if (noteInfo.hasChordHit) environment.triggerIceRipple(0, 0);
         }
@@ -528,6 +569,7 @@ function bootstrap() {
     const savedLm = state.lightModeBlend;
     state.lightModeBlend = effectiveLm;
     environment.update(dt, elapsed, paletteTargets, cRate, spaceDarkness);
+    dreamscape.update(dt, elapsed, paletteTargets, cRate, spaceDarkness);
     if (worldPivot.visible) {
       tree.update(dt, elapsed, paletteTargets, cRate);
       mochiSystem.update(dt, elapsed, paletteTargets, cRate);

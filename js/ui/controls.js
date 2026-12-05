@@ -82,6 +82,53 @@ export function setupControls({
     });
   }
 
+  // Song Selector (Time Machine / Ed Sheeran — In Other Words)
+  function selectSong(songId, { preview = true } = {}) {
+    const song = sound.setSong(songId);
+    if (!song) return;
+    state.songId = song.id;
+    document.title = `MochiTree — ${song.title}`;
+    document.querySelectorAll('.song-pick-btn').forEach((btn) => {
+      const act = btn.dataset.song === song.id;
+      btn.classList.toggle('active', act);
+      btn.setAttribute('aria-pressed', String(act));
+    });
+    constellations.resetChain();
+    triggerIceRipple(0, 0);
+    pulseAura();
+
+    if (preview) {
+      if (state.autoConcert) {
+        if (state.concertTimer) {
+          clearTimeout(state.concertTimer);
+          state.concertTimer = null;
+        }
+        scheduleNextConcertStep();
+      } else {
+        const noteInfo = sound.playTimeMachineStep(0, { fromAuto: false });
+        const target = constellations.getGuideTarget() || mochiItems[0];
+        if (target && !state.introActive) {
+          target.squishVel -= 2.6;
+          target.hopVel = 1.1;
+          target.hoverGlow = 1.0;
+          constellations.onTimeMachineNotePlayed(target, noteInfo, { isGuidedHit: true });
+        } else {
+          constellations.showLyricHud(noteInfo);
+        }
+      }
+    }
+  }
+
+  document.querySelectorAll('.song-pick-btn').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      wakeUI();
+      if (cancelIntroIfActive) cancelIntroIfActive();
+      sound.unlockAndEnable();
+      selectSong(btn.dataset.song || 'time-machine', { preview: true });
+    });
+  });
+
   // Replay 3-Act Earth -> MochiTree Cinematic Opening (O key or Drawer button)
   function replayCinemaOpening() {
     wakeUI();
@@ -520,24 +567,27 @@ export function setupControls({
     });
   }
 
-  function applyHautePalette(idx, fromAuto = false) {
-    const safeIdx = ((idx % HAUTE_PALETTES.length) + HAUTE_PALETTES.length) % HAUTE_PALETTES.length;
+  function syncPaletteOrbUI(activeIdx) {
+    const safeIdx = ((activeIdx % HAUTE_PALETTES.length) + HAUTE_PALETTES.length) % HAUTE_PALETTES.length;
+    if (state.auroraIdx === safeIdx) return;
     state.auroraIdx = safeIdx;
-    const pal = HAUTE_PALETTES[safeIdx];
+    document.querySelectorAll('.couture-orb-btn').forEach((b) => {
+      const act = parseInt(b.dataset.palette || '0', 10) === safeIdx;
+      b.classList.toggle('active', act);
+      b.setAttribute('aria-pressed', String(act));
+    });
+  }
 
-    paletteTargets.skyTop.set(pal.skyTop);
-    paletteTargets.skyMid.set(pal.skyMid);
-    paletteTargets.auroraA.set(pal.auroraA);
-    paletteTargets.auroraB.set(pal.auroraB);
-    paletteTargets.auroraC.set(pal.auroraC);
-    pal.foliage.forEach((hex, i) => paletteTargets.foliage[i].set(hex));
-    pal.ribbons.forEach((hex, i) => paletteTargets.ribbons[i].set(hex));
-    pal.jewels.forEach((hex, i) => paletteTargets.jewels[i].set(hex));
-    paletteTargets.lakeGlow.set(pal.lakeGlow);
-    paletteTargets.lakeSecondary.set(pal.lakeSecondary);
-    paletteTargets.starCore.set(pal.starCore);
-    paletteTargets.starEmissive.set(pal.starEmissive);
+  function applyHautePalette(idx, fromAuto = false) {
+    const n = HAUTE_PALETTES.length;
+    const safeIdx = ((idx % n) + n) % n;
+    const curMod = ((state.paletteFlowTarget % n) + n) % n;
+    let delta = safeIdx - curMod;
+    if (delta > n * 0.5) delta -= n;
+    if (delta < -n * 0.5) delta += n;
+    state.paletteFlowTarget += delta;
 
+    state.auroraIdx = safeIdx;
     state.auroraBoost = fromAuto ? 0.45 : 0.72;
     triggerEnergyWave();
 
@@ -548,7 +598,6 @@ export function setupControls({
     });
   }
 
-  const autoSymphonyBtn = document.getElementById('autoSymphonyBtn');
   document.querySelectorAll('.couture-orb-btn').forEach((btn) => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -558,27 +607,10 @@ export function setupControls({
       const idx = clamp(parseInt(btn.dataset.palette || '0', 10), 0, HAUTE_PALETTES.length - 1);
       sound.playFoley('celesta', 0.35 + idx * 0.1);
       pulseAura();
-      state.autoSymphony = false;
-      if (autoSymphonyBtn) autoSymphonyBtn.checked = false;
       applyHautePalette(idx, false);
       triggerIceRipple(0, 0);
     });
   });
-
-  if (autoSymphonyBtn) {
-    autoSymphonyBtn.addEventListener('change', (e) => {
-      e.stopPropagation();
-      wakeUI();
-      sound.unlockAndEnable();
-      state.autoSymphony = Boolean(autoSymphonyBtn.checked);
-      if (state.autoSymphony) {
-        state.symphonyClock = 0;
-        applyHautePalette((state.auroraIdx + 1) % HAUTE_PALETTES.length, true);
-      }
-      sound.playFoley('reveal');
-      pulseAura();
-    });
-  }
 
   // Accessible Frosted Micro-Tooltip (§7.18)
   const hudTipEl = document.getElementById('appleHudTooltip');
@@ -711,8 +743,6 @@ export function setupControls({
     if (cinemaTourBtn) cinemaTourBtn.checked = state.cinemaTour;
     if (state.cinemaTour) {
       state.cinemaClock = 0;
-      state.autoSymphony = true;
-      if (autoSymphonyBtn) autoSymphonyBtn.checked = true;
       if (!state.autoConcert) setAutoConcert(true);
       effects.launchFireworkVolley(2);
     }
@@ -842,96 +872,18 @@ export function setupControls({
     }
   });
 
-  // Webcam MediaPipe Hand-Gesture Controller
-  const gestureBtn = document.getElementById('gestureToggle');
-  const webcamVideo = document.getElementById('webcamVideo');
-  const handHud = document.getElementById('handHud');
-  const handHudCanvas = document.getElementById('handHudCanvas');
-  const hudCtx = handHudCanvas.getContext('2d');
-  let mpHands = null;
-  let camStream = null;
-  let gestureRaf = 0;
-  let busyFrame = false;
-
-  gestureBtn.addEventListener('click', async (e) => {
-    e.stopPropagation();
-    wakeUI();
-    if (cancelIntroIfActive) cancelIntroIfActive();
-    sound.unlockAndEnable();
-    pulseAura();
-
-    if (state.gestureEnabled) {
-      state.gestureEnabled = false;
-      gestureBtn.classList.remove('active');
-      gestureBtn.setAttribute('aria-pressed', 'false');
-      handHud.classList.remove('visible');
-      if (gestureRaf) cancelAnimationFrame(gestureRaf);
-      if (camStream) {
-        camStream.getTracks().forEach((t) => t.stop());
-        camStream = null;
-      }
-      return;
-    }
-
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof window.Hands !== 'function') return;
-
-    try {
-      camStream = await navigator.mediaDevices.getUserMedia({ video: { width: 320, height: 240 } });
-      webcamVideo.srcObject = camStream;
-      await webcamVideo.play();
-
-      if (!mpHands) {
-        mpHands = new window.Hands({
-          locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/${file}`
-        });
-        mpHands.setOptions({ maxNumHands: 1, modelComplexity: 0, minDetectionConfidence: 0.55, minTrackingConfidence: 0.55 });
-        mpHands.onResults((res) => {
-          hudCtx.clearRect(0, 0, handHudCanvas.width, handHudCanvas.height);
-          const lms = res && res.multiHandLandmarks;
-          if (!lms || !lms.length) return;
-          const lm = lms[0];
-          hudCtx.fillStyle = '#7a96ff';
-          lm.forEach((pt) => {
-            hudCtx.beginPath();
-            hudCtx.arc((1 - pt.x) * handHudCanvas.width, pt.y * handHudCanvas.height, 3, 0, Math.PI * 2);
-            hudCtx.fill();
-          });
-          state.pointerNormX = ((1 - lm[8].x) - 0.5) * 2;
-          state.pointerNormY = -(lm[8].y - 0.5) * 2;
-          const openSpan = Math.hypot(lm[8].x - lm[0].x, lm[8].y - lm[0].y);
-          if (openSpan > 0.36 && state.spatialMode === 'tree') setSpatialMode('nebula');
-          else if (openSpan < 0.19 && state.spatialMode === 'nebula') setSpatialMode('tree');
-        });
-      }
-
-      state.gestureEnabled = true;
-      gestureBtn.classList.add('active');
-      gestureBtn.setAttribute('aria-pressed', 'true');
-      handHud.classList.add('visible');
-
-      const loop = async () => {
-        if (!state.gestureEnabled) return;
-        if (webcamVideo.readyState >= 2 && !busyFrame) {
-          busyFrame = true;
-          try { await mpHands.send({ image: webcamVideo }); } catch (_) {}
-          busyFrame = false;
-        }
-        gestureRaf = requestAnimationFrame(loop);
-      };
-      gestureRaf = requestAnimationFrame(loop);
-    } catch (_) {}
-  });
-
   return {
     wakeUI,
     setAtelierOpen,
     setAutoConcert,
     setPureZen,
     setGuideMode,
+    selectSong,
     replayCinemaOpening,
     setTimeWarp,
     toggleCinemaTour,
     applyHautePalette,
+    syncPaletteOrbUI,
     runAnimatedLeverDispense,
     hideHudTip
   };

@@ -760,7 +760,7 @@ export function createMochiSystem({
     });
   }
 
-  function pokeMochi(item) {
+  function pokeMochi(item, { playNote = true } = {}) {
     sound.unlockAndEnable();
     pulseAura();
     item.squishVel -= 5.8 * (0.6 + state.bounciness * 0.8);
@@ -770,12 +770,11 @@ export function createMochiSystem({
     item.velZ += 3.6;
 
     const wp = new THREE.Vector3();
-    item.anchor.getWorldPosition(wp);
-    wp.y -= 0.32;
+    item.rig.hitMesh.getWorldPosition(wp);
     effects.spawnStardustBurst(wp, 18, Math.random() > 0.5);
     const pan = clamp(wp.x / 4.2, -0.82, 0.82);
     sound.playFoley('bounce', item.hNorm, pan);
-    sound.playFoley('celesta', item.hNorm, pan);
+    if (playNote) sound.playFoley('celesta', item.hNorm, pan);
     propagateNeighborShockwave(item, 0.95);
   }
 
