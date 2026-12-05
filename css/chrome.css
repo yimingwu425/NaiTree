@@ -318,6 +318,34 @@
   transition: width 260ms var(--ease-apple);
 }
 
+/* Whisper-quiet open-air hint shown ONLY if browser strictly suspended autoplay */
+.tm-audio-whisper {
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  color: var(--muted-quiet);
+  text-shadow: var(--lyric-shadow);
+  opacity: 0;
+  max-height: 0;
+  overflow: hidden;
+  transition: opacity 280ms ease, max-height 280ms ease;
+}
+
+body.audio-blocked .tm-audio-whisper {
+  opacity: 0.78;
+  max-height: 22px;
+}
+
+body.audio-blocked #soundToggle {
+  color: var(--selection-fg);
+  animation: soundBreath 2.4s ease-in-out infinite;
+}
+
+@keyframes soundBreath {
+  0%, 100% { opacity: 0.65; }
+  50% { opacity: 1; }
+}
+
 /* =========================================================================
    Open-Air Stage Footer (Single Unique Primary CTA + Quiet Inline Controls)
    ========================================================================= */

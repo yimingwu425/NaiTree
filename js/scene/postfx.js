@@ -172,11 +172,12 @@ export function createPostFX(renderer) {
         vec3 lightCol = clamp(baseSrgb + glow * (0.14 + uTimeWarp * 0.14), 0.0, 1.0);
         vec3 col = mix(darkCol, lightCol, uLightMode);
 
-        // Dreamy layered twilight cloud mist during Earth -> Sanctuary descent (strictly 100% opaque across all corners at plateau)
+        // Dreamy layered midnight-aurora cloud mist during Earth -> Sanctuary descent
         if (uDiveVeil > 0.002) {
           float veilRadial = 1.0 - smoothstep(0.0, 1.05, dist);
-          float cloudWisp = sin(vUv.x * 9.0 + uTime * 0.7) * cos(vUv.y * 7.5 - uTime * 0.5) * 0.5 + 0.5;
-          vec3 darkCloud = mix(vec3(0.08, 0.14, 0.28), vec3(0.64, 0.80, 0.98), clamp(veilRadial * 0.72 + cloudWisp * 0.18, 0.0, 1.0));
+          float cloudWisp = sin(vUv.x * 8.0 + uTime * 0.65) * cos(vUv.y * 6.5 - uTime * 0.45) * 0.5 + 0.5;
+          vec3 darkCloud = mix(vec3(0.025, 0.055, 0.135), vec3(0.18, 0.42, 0.62), clamp(veilRadial * 0.65 + cloudWisp * 0.20, 0.0, 1.0));
+          darkCloud += vec3(0.28, 0.58, 0.72) * pow(veilRadial, 2.4) * 0.45;
           vec3 lightCloud = mix(vec3(0.86, 0.91, 0.98), vec3(0.97, 0.98, 1.00), clamp(veilRadial * 0.75 + cloudWisp * 0.15, 0.0, 1.0));
           vec3 cloudMist = mix(darkCloud, lightCloud, uLightMode);
           float veilAlpha = clamp(pow(uDiveVeil, 0.85) * (1.0 + veilRadial * 0.14), 0.0, 1.0);

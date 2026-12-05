@@ -17,9 +17,11 @@ export function createSoundEngine({ onAudioPulse } = {}) {
   let activeChordName = 'G♭maj7';
   let lastNoteTimeMs = 0;
   let resumeListenersAttached = false;
+  let hasNotifiedUnlocked = false;
+  const unlockCallbacks = [];
 
   // Lush concert-hall IR with 22ms pre-delay & gentle high-frequency air damping
-  function buildImpulseResponse(ac, duration = 3.2, decay = 2.6) {
+  function buildImpulseResponse(ac, duration = 3.2, decay = 2.5) {
     const rate = ac.sampleRate;
     const preDelay = Math.floor(rate * 0.022);
     const length = Math.floor(rate * duration);
@@ -31,13 +33,29 @@ export function createSoundEngine({ onAudioPulse } = {}) {
         const u = (i - preDelay) / (length - preDelay);
         const env = Math.pow(1 - u, decay);
         const white = Math.random() * 2 - 1;
-        // Progressive high-frequency absorption over tail
-        const lpCoeff = 0.58 + u * 0.34;
+        const lpCoeff = 0.56 + u * 0.34;
         lp = lp * lpCoeff + white * (1 - lpCoeff);
-        data[i] = lp * env * 0.54;
+        data[i] = lp * env * 0.58;
       }
     }
     return impulse;
+  }
+
+  function syncAudioBlockedClass() {
+    const blocked = enabled && (!ctx || ctx.state !== 'running');
+    document.body.classList.toggle('audio-blocked', blocked);
+  }
+
+  function notifyUnlocked() {
+    syncAudioBlockedClass();
+    if (hasNotifiedUnlocked) return;
+    if (ctx && ctx.state === 'running' && enabled) {
+      hasNotifiedUnlocked = true;
+      setPadTarget(true);
+      unlockCallbacks.forEach((cb) => {
+        try { cb(); } catch (_) {}
+      });
+    }
   }
 
   function ensureCtx() {
@@ -46,33 +64,42 @@ export function createSoundEngine({ onAudioPulse } = {}) {
       if (!AC) return null;
       ctx = new AC();
 
+      ctx.addEventListener('statechange', () => {
+        if (ctx.state === 'running') {
+          removeResumeListeners();
+          notifyUnlocked();
+        } else {
+          syncAudioBlockedClass();
+        }
+      });
+
       const comp = ctx.createDynamicsCompressor();
-      comp.threshold.value = -15;
-      comp.knee.value = 18;
-      comp.ratio.value = 3.8;
-      comp.attack.value = 0.008;
-      comp.release.value = 0.24;
+      comp.threshold.value = -10;
+      comp.knee.value = 16;
+      comp.ratio.value = 3.2;
+      comp.attack.value = 0.006;
+      comp.release.value = 0.22;
       comp.connect(ctx.destination);
 
       masterBus = ctx.createGain();
-      masterBus.gain.value = 0.92;
+      masterBus.gain.value = 1.0;
       masterBus.connect(comp);
 
       // Concert-hall Convolution Reverb
       reverbNode = ctx.createConvolver();
-      reverbNode.buffer = buildImpulseResponse(ctx, 3.2, 2.6);
+      reverbNode.buffer = buildImpulseResponse(ctx, 3.2, 2.5);
       const wetGain = ctx.createGain();
-      wetGain.gain.value = 0.48;
+      wetGain.gain.value = 0.52;
       reverbNode.connect(wetGain);
       wetGain.connect(masterBus);
 
       reverbSend = ctx.createGain();
-      reverbSend.gain.value = 0.68;
+      reverbSend.gain.value = 0.72;
       reverbSend.connect(reverbNode);
 
-      // Dreamy Lo-Fi Dotted-Eighth Stereo Shimmer Delay (lightly fed into reverb mist)
+      // Dreamy Lo-Fi Dotted-Eighth Stereo Shimmer Delay
       delaySend = ctx.createGain();
-      delaySend.gain.value = 0.22;
+      delaySend.gain.value = 0.24;
       delayLeft = ctx.createDelay(1.0);
       delayRight = ctx.createDelay(1.0);
       delayLeft.delayTime.value = 0.34;
@@ -80,7 +107,7 @@ export function createSoundEngine({ onAudioPulse } = {}) {
 
       const dFilter = ctx.createBiquadFilter();
       dFilter.type = 'lowpass';
-      dFilter.frequency.value = 2000;
+      dFilter.frequency.value = 2100;
       const dFbL = ctx.createGain();
       const dFbR = ctx.createGain();
       dFbL.gain.value = 0.24;
@@ -109,12 +136,12 @@ export function createSoundEngine({ onAudioPulse } = {}) {
         delayRight.connect(masterBus);
       }
 
-      // Open Consonant D♭5/add9 Nocturnal Pad (Db3, Ab3, Db4, F4 — zero clash with Gbmaj7 / Ebm7 / Ab7!)
+      // Lush Open Consonant D♭5/add9 Nocturnal Pad (Db3, Ab3, Db4, F4)
       padGain = ctx.createGain();
       padGain.gain.value = 0.0;
       const padFilter = ctx.createBiquadFilter();
       padFilter.type = 'lowpass';
-      padFilter.frequency.value = 410;
+      padFilter.frequency.value = 460;
       padFilter.Q.value = 0.65;
       padGain.connect(padFilter);
       padFilter.connect(masterBus);
@@ -126,7 +153,7 @@ export function createSoundEngine({ onAudioPulse } = {}) {
         osc.frequency.value = hz;
         osc.detune.value = (idx - 1.5) * 3.6;
         const g = ctx.createGain();
-        g.gain.value = idx < 2 ? 0.28 : 0.12;
+        g.gain.value = idx < 2 ? 0.30 : 0.14;
         osc.connect(g);
         g.connect(padGain);
         osc.start();
@@ -140,7 +167,7 @@ export function createSoundEngine({ onAudioPulse } = {}) {
     if (!ctx || !padGain || ctx.state !== 'running') return;
     const now = ctx.currentTime;
     padGain.gain.cancelScheduledValues(now);
-    padGain.gain.setTargetAtTime(on ? 0.024 : 0.0, now, 1.35);
+    padGain.gain.setTargetAtTime(on ? 0.048 : 0.0, now, 1.1);
   }
 
   function connectWithPan(node, ac, pan = 0, sendReverb = true, sendDelay = false) {
@@ -164,9 +191,10 @@ export function createSoundEngine({ onAudioPulse } = {}) {
       btn.classList.toggle('muted', !enabled);
       btn.setAttribute('aria-pressed', String(enabled));
     }
+    syncAudioBlockedClass();
   }
 
-  const GESTURE_EVENTS = ['pointerdown', 'touchstart', 'keydown'];
+  const GESTURE_EVENTS = ['pointerdown', 'touchstart', 'keydown', 'click'];
 
   function removeResumeListeners() {
     if (!resumeListenersAttached) return;
@@ -177,36 +205,43 @@ export function createSoundEngine({ onAudioPulse } = {}) {
   }
 
   function handleFirstGestureResume() {
+    if (!enabled) return;
     const a = ensureCtx();
     if (!a) return;
     if (a.state === 'running') {
       removeResumeListeners();
-      if (enabled) setPadTarget(true);
+      notifyUnlocked();
       return;
     }
     if (a.state === 'suspended') {
       a.resume().then(() => {
-        removeResumeListeners();
-        if (enabled) setPadTarget(true);
+        if (a.state === 'running') {
+          removeResumeListeners();
+          notifyUnlocked();
+        }
       }).catch(() => {});
     }
   }
 
-  // Default ON: try immediate start on load; if browser autoplay policy suspends AudioContext,
-  // silently resume on the first valid user activation (pointerdown / touchstart / keydown) without any banner.
+  // Default ON: attempt immediate autoplay on load; if browser autoplay policy suspends AudioContext,
+  // unlock silently on the first valid user activation and trigger onAudioUnlocked()!
   function initAutoAudio() {
-    syncIcon();
     const ac = ensureCtx();
+    syncIcon();
     if (!ac) return;
     if (ac.state === 'running') {
-      if (enabled) setPadTarget(true);
+      notifyUnlocked();
     } else {
       ac.resume().then(() => {
         if (ac.state === 'running') {
           removeResumeListeners();
-          if (enabled) setPadTarget(true);
+          notifyUnlocked();
+        } else {
+          syncAudioBlockedClass();
         }
-      }).catch(() => {});
+      }).catch(() => {
+        syncAudioBlockedClass();
+      });
       resumeListenersAttached = true;
       GESTURE_EVENTS.forEach((evt) => {
         window.addEventListener(evt, handleFirstGestureResume, { capture: true, passive: true });
@@ -215,17 +250,32 @@ export function createSoundEngine({ onAudioPulse } = {}) {
   }
   initAutoAudio();
 
+  function onAudioUnlocked(cb) {
+    if (typeof cb !== 'function') return;
+    if (hasNotifiedUnlocked && ctx && ctx.state === 'running' && enabled) {
+      cb();
+    } else {
+      unlockCallbacks.push(cb);
+    }
+  }
+
+  function isAudioRunning() {
+    return Boolean(enabled && ctx && ctx.state === 'running');
+  }
+
   function unlockAndEnable() {
     if (!enabled) return;
     const ac = ensureCtx();
     if (!ac) return;
     if (ac.state === 'running') {
       removeResumeListeners();
-      setPadTarget(true);
+      notifyUnlocked();
     } else if (ac.state === 'suspended') {
       ac.resume().then(() => {
-        removeResumeListeners();
-        if (enabled) setPadTarget(true);
+        if (ac.state === 'running') {
+          removeResumeListeners();
+          notifyUnlocked();
+        }
       }).catch(() => {});
     }
   }
@@ -242,12 +292,12 @@ export function createSoundEngine({ onAudioPulse } = {}) {
         ac.resume().then(() => {
           removeResumeListeners();
           if (enabled) {
-            setPadTarget(true);
+            notifyUnlocked();
             playFoley('reveal');
           }
         }).catch(() => {});
       } else {
-        setPadTarget(true);
+        notifyUnlocked();
         playFoley('reveal');
       }
     }
@@ -261,7 +311,6 @@ export function createSoundEngine({ onAudioPulse } = {}) {
   function getRunningCtx() {
     if (!enabled) return null;
     const ac = ensureCtx();
-    // Critical guard: NEVER schedule oscillators on a suspended AudioContext (prevents t=0 chord crash!)
     if (!ac || !masterBus || ac.state !== 'running') return null;
     return ac;
   }
@@ -270,10 +319,10 @@ export function createSoundEngine({ onAudioPulse } = {}) {
   function playChordSwell(chordName, ac, now, panX = 0, intensity = 1.0, softAttack = false) {
     const voicing = CHORD_VOICINGS[chordName];
     if (!voicing) return;
-    const atk = softAttack ? 0.095 : 0.036;
-    const decayDur = softAttack ? 2.85 : 2.15;
+    const atk = softAttack ? 0.090 : 0.032;
+    const decayDur = softAttack ? 3.1 : 2.35;
     voicing.forEach((midi, idx) => {
-      const start = now + idx * (softAttack ? 0.038 : 0.026);
+      const start = now + idx * (softAttack ? 0.038 : 0.025);
       const freq = midiToHz(midi);
       const osc = ac.createOscillator();
       const body = ac.createOscillator();
@@ -286,16 +335,16 @@ export function createSoundEngine({ onAudioPulse } = {}) {
       body.frequency.setValueAtTime(freq * 0.5, start);
 
       filt.type = 'lowpass';
-      filt.frequency.setValueAtTime(softAttack ? 1280 : 1450, start);
-      filt.frequency.exponentialRampToValueAtTime(460, start + decayDur * 0.78);
+      filt.frequency.setValueAtTime(softAttack ? 1480 : 1650, start);
+      filt.frequency.exponentialRampToValueAtTime(520, start + decayDur * 0.78);
 
-      const peak = (idx === 0 ? 0.038 : 0.025) * intensity;
+      const peak = (idx === 0 ? 0.088 : 0.060) * intensity;
       g.gain.setValueAtTime(0.0008, start);
       g.gain.linearRampToValueAtTime(peak, start + atk);
       g.gain.exponentialRampToValueAtTime(0.0006, start + decayDur);
 
       const bGain = ac.createGain();
-      bGain.gain.value = idx === 0 ? 0.45 : 0.0;
+      bGain.gain.value = idx === 0 ? 0.50 : 0.0;
 
       osc.connect(filt);
       body.connect(bGain).connect(filt);
@@ -325,7 +374,6 @@ export function createSoundEngine({ onAudioPulse } = {}) {
     tine.frequency.setValueAtTime(freq * 2.0, now);
     sparkle.frequency.setValueAtTime(freq * 3.0, now);
 
-    // Subtle, unhurried nostalgic analog tape drift (1.3Hz instead of warbly fast vibrato)
     const lfo = ac.createOscillator();
     const lfoGain = ac.createGain();
     lfo.frequency.value = 1.3;
@@ -337,25 +385,25 @@ export function createSoundEngine({ onAudioPulse } = {}) {
     const spGain = ac.createGain();
     const voiceBus = ac.createGain();
 
-    const amp = isClimax ? 0.112 : (isChorus ? 0.092 : 0.080);
-    const tail = isClimax ? 2.5 : 1.5;
+    const amp = isClimax ? 0.22 : (isChorus ? 0.195 : 0.175);
+    const tail = isClimax ? 2.6 : 1.65;
 
     fundGain.gain.setValueAtTime(0.0008, now);
     fundGain.gain.linearRampToValueAtTime(amp, now + 0.014);
     fundGain.gain.exponentialRampToValueAtTime(0.0008, now + tail);
 
     tineGain.gain.setValueAtTime(0.0006, now);
-    tineGain.gain.linearRampToValueAtTime(amp * 0.34, now + 0.008);
-    tineGain.gain.exponentialRampToValueAtTime(0.0005, now + 0.34);
+    tineGain.gain.linearRampToValueAtTime(amp * 0.36, now + 0.008);
+    tineGain.gain.exponentialRampToValueAtTime(0.0005, now + 0.36);
 
     spGain.gain.setValueAtTime(0.0004, now);
-    spGain.gain.linearRampToValueAtTime(amp * (isChorus ? 0.13 : 0.075), now + 0.006);
-    spGain.gain.exponentialRampToValueAtTime(0.0004, now + 0.20);
+    spGain.gain.linearRampToValueAtTime(amp * (isChorus ? 0.14 : 0.085), now + 0.006);
+    spGain.gain.exponentialRampToValueAtTime(0.0004, now + 0.22);
 
     const toneFilter = ac.createBiquadFilter();
     toneFilter.type = 'lowpass';
-    toneFilter.frequency.setValueAtTime(isChorus ? 4400 : 3200, now);
-    toneFilter.frequency.exponentialRampToValueAtTime(1180, now + tail);
+    toneFilter.frequency.setValueAtTime(isChorus ? 4600 : 3500, now);
+    toneFilter.frequency.exponentialRampToValueAtTime(1250, now + tail);
 
     fund.connect(fundGain).connect(toneFilter);
     tine.connect(tineGain).connect(toneFilter);
@@ -381,7 +429,7 @@ export function createSoundEngine({ onAudioPulse } = {}) {
       hi.type = 'sine';
       hi.frequency.setValueAtTime(freq * 2, now + 0.06);
       hiG.gain.setValueAtTime(0.0005, now + 0.06);
-      hiG.gain.linearRampToValueAtTime(0.045, now + 0.18);
+      hiG.gain.linearRampToValueAtTime(0.075, now + 0.18);
       hiG.gain.exponentialRampToValueAtTime(0.0006, now + 2.7);
       hi.connect(hiG);
       connectWithPan(hiG, ac, 0, true, true);
@@ -398,34 +446,32 @@ export function createSoundEngine({ onAudioPulse } = {}) {
     if (!ac) return;
     const now = ac.currentTime;
     try {
-      // Soft filtered twilight air breeze swelling into sanctuary breakthrough (~1.4s)
-      const dur = 1.55;
+      const dur = 1.6;
       const bufLen = Math.floor(ac.sampleRate * dur);
       const buf = ac.createBuffer(1, bufLen, ac.sampleRate);
       const data = buf.getChannelData(0);
       let b0 = 0;
       for (let i = 0; i < bufLen; i++) {
         b0 = b0 * 0.94 + (Math.random() * 2 - 1) * 0.06;
-        data[i] = b0 * 2.2;
+        data[i] = b0 * 2.4;
       }
       const src = ac.createBufferSource();
       src.buffer = buf;
       const bp = ac.createBiquadFilter();
       bp.type = 'bandpass';
       bp.frequency.setValueAtTime(240, now);
-      bp.frequency.exponentialRampToValueAtTime(980, now + 0.95);
+      bp.frequency.exponentialRampToValueAtTime(1020, now + 0.95);
       bp.frequency.exponentialRampToValueAtTime(360, now + dur);
       bp.Q.value = 1.1;
 
       const g = ac.createGain();
       g.gain.setValueAtTime(0.0008, now);
-      g.gain.linearRampToValueAtTime(0.055, now + 0.85);
+      g.gain.linearRampToValueAtTime(0.095, now + 0.85);
       g.gain.exponentialRampToValueAtTime(0.0006, now + dur);
       src.connect(bp).connect(g);
       connectWithPan(g, ac, 0, true, false);
       src.start(now);
 
-      // Gentle rising D♭–A♭–F harmonic halo
       [277.18, 415.30, 698.46].forEach((freq, i) => {
         const osc = ac.createOscillator();
         const og = ac.createGain();
@@ -433,57 +479,78 @@ export function createSoundEngine({ onAudioPulse } = {}) {
         const t0 = now + i * 0.14;
         osc.frequency.setValueAtTime(freq, t0);
         og.gain.setValueAtTime(0.0005, t0);
-        og.gain.linearRampToValueAtTime(0.022, t0 + 0.55);
-        og.gain.exponentialRampToValueAtTime(0.0005, t0 + 1.45);
+        og.gain.linearRampToValueAtTime(0.044, t0 + 0.55);
+        og.gain.exponentialRampToValueAtTime(0.0005, t0 + 1.5);
         osc.connect(og);
         connectWithPan(og, ac, (i - 1) * 0.28, true, true);
         osc.start(t0);
-        osc.stop(t0 + 1.5);
+        osc.stop(t0 + 1.55);
       });
     } catch (_) {}
   }
 
   /**
    * Advances ONE note of《Time Machine》(mj apanay ft. aren park).
+   * If AudioContext is suspended during auto-play, preserves songCursor & returns audible:false.
    */
   function playTimeMachineStep(panX = 0, { fromAuto = false } = {}) {
+    const ac = getRunningCtx();
+    const idx = songCursor % TIME_MACHINE_SCORE.length;
+    const step = TIME_MACHINE_SCORE[idx];
+
+    if (fromAuto && !ac) {
+      return {
+        index: idx,
+        total: TIME_MACHINE_SCORE.length,
+        midi: step.m,
+        noteName: midiToName(step.m),
+        chord: step.c || activeChordName,
+        hasChordHit: Boolean(step.c),
+        lyric: step.l,
+        chorus: Boolean(step.chorus),
+        climax: Boolean(step.climax),
+        nextDelayMs: step.ms,
+        audible: false
+      };
+    }
+
     const nowMs = performance.now();
     if (!fromAuto && lastNoteTimeMs > 0 && (nowMs - lastNoteTimeMs) > 7500 && songCursor > 0) {
       songCursor = songCursor >= 38 ? 38 : 0;
     }
     lastNoteTimeMs = nowMs;
 
-    const idx = songCursor % TIME_MACHINE_SCORE.length;
-    const step = TIME_MACHINE_SCORE[idx];
+    const playIdx = songCursor % TIME_MACHINE_SCORE.length;
+    const playStep = TIME_MACHINE_SCORE[playIdx];
     songCursor = (songCursor + 1) % TIME_MACHINE_SCORE.length;
 
-    if (step.c) activeChordName = step.c;
+    if (playStep.c) activeChordName = playStep.c;
 
     const noteInfo = {
-      index: idx,
+      index: playIdx,
       total: TIME_MACHINE_SCORE.length,
-      midi: step.m,
-      noteName: midiToName(step.m),
+      midi: playStep.m,
+      noteName: midiToName(playStep.m),
       chord: activeChordName,
-      hasChordHit: Boolean(step.c),
-      lyric: step.l,
-      chorus: Boolean(step.chorus),
-      climax: Boolean(step.climax),
-      nextDelayMs: step.ms
+      hasChordHit: Boolean(playStep.c),
+      lyric: playStep.l,
+      chorus: Boolean(playStep.chorus),
+      climax: Boolean(playStep.climax),
+      nextDelayMs: playStep.ms,
+      audible: Boolean(ac)
     };
 
     if (onAudioPulse) {
-      onAudioPulse(step.climax ? 1.35 : (step.c ? 0.72 : 0.48));
+      onAudioPulse(playStep.climax ? 1.35 : (playStep.c ? 0.72 : 0.48));
     }
 
-    const ac = getRunningCtx();
     if (!ac) return noteInfo;
     const now = ac.currentTime;
 
     try {
-      synthTimeMachineLead(step.m, ac, now, panX, noteInfo.chorus, noteInfo.climax);
-      if (step.c) {
-        playChordSwell(step.c, ac, now, panX, noteInfo.climax ? 1.35 : 1.0, fromAuto);
+      synthTimeMachineLead(playStep.m, ac, now, panX, noteInfo.chorus, noteInfo.climax);
+      if (playStep.c) {
+        playChordSwell(playStep.c, ac, now, panX, noteInfo.climax ? 1.35 : 1.0, fromAuto);
       }
     } catch (_) {}
 
@@ -513,7 +580,7 @@ export function createSoundEngine({ onAudioPulse } = {}) {
         osc.frequency.exponentialRampToValueAtTime(f, t0 + 0.36);
 
         g.gain.setValueAtTime(0.0005, t0);
-        g.gain.exponentialRampToValueAtTime(0.042, t0 + 0.28);
+        g.gain.exponentialRampToValueAtTime(0.072, t0 + 0.28);
         g.gain.exponentialRampToValueAtTime(0.0006, t0 + 0.72);
 
         osc.connect(g);
@@ -540,7 +607,7 @@ export function createSoundEngine({ onAudioPulse } = {}) {
         osc.type = 'triangle';
         osc.frequency.setValueAtTime(277.18, now);
         osc.frequency.exponentialRampToValueAtTime(110, now + 0.048);
-        gain.gain.setValueAtTime(0.06, now);
+        gain.gain.setValueAtTime(0.09, now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.052);
         osc.connect(gain);
         connectWithPan(gain, ac, panX, false, false);
@@ -553,7 +620,7 @@ export function createSoundEngine({ onAudioPulse } = {}) {
         osc.frequency.setValueAtTime(124, now);
         osc.frequency.linearRampToValueAtTime(175, now + 0.22);
         gain.gain.setValueAtTime(0.002, now);
-        gain.gain.linearRampToValueAtTime(0.052, now + 0.06);
+        gain.gain.linearRampToValueAtTime(0.085, now + 0.06);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
         osc.connect(gain);
         connectWithPan(gain, ac, panX, true, false);
@@ -565,7 +632,7 @@ export function createSoundEngine({ onAudioPulse } = {}) {
         osc.type = 'sine';
         osc.frequency.setValueAtTime(349.23, now);
         osc.frequency.exponentialRampToValueAtTime(739.99, now + 0.07);
-        gain.gain.setValueAtTime(0.064, now);
+        gain.gain.setValueAtTime(0.10, now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
         osc.connect(gain);
         connectWithPan(gain, ac, panX, true, false);
@@ -579,7 +646,7 @@ export function createSoundEngine({ onAudioPulse } = {}) {
         osc.frequency.setValueAtTime(base, now);
         osc.frequency.exponentialRampToValueAtTime(base * 2.02, now + 0.095);
         osc.frequency.exponentialRampToValueAtTime(base * 1.32, now + 0.24);
-        gain.gain.setValueAtTime(0.088, now);
+        gain.gain.setValueAtTime(0.13, now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
         osc.connect(gain);
         connectWithPan(gain, ac, panX, true, false);
@@ -595,7 +662,7 @@ export function createSoundEngine({ onAudioPulse } = {}) {
         osc.frequency.setValueAtTime(1661.22, now);
         osc.frequency.exponentialRampToValueAtTime(698.46, now + 0.44);
         gain.gain.setValueAtTime(0.001, now);
-        gain.gain.linearRampToValueAtTime(0.034, now + 0.04);
+        gain.gain.linearRampToValueAtTime(0.055, now + 0.04);
         gain.gain.exponentialRampToValueAtTime(0.0006, now + 0.48);
         osc.connect(gain);
         connectWithPan(gain, ac, panX, true, true);
@@ -616,7 +683,7 @@ export function createSoundEngine({ onAudioPulse } = {}) {
         lp.frequency.exponentialRampToValueAtTime(160, now + 0.35);
         lp.Q.value = 0.9;
         const nGain = ac.createGain();
-        nGain.gain.setValueAtTime(0.095, now);
+        nGain.gain.setValueAtTime(0.14, now);
         nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.40);
         nSrc.connect(lp).connect(nGain);
         connectWithPan(nGain, ac, panX, true, false);
@@ -627,7 +694,7 @@ export function createSoundEngine({ onAudioPulse } = {}) {
           const g = ac.createGain();
           osc.type = 'sine';
           osc.frequency.setValueAtTime(freq, now + i * 0.035);
-          g.gain.setValueAtTime(0.036, now + i * 0.035);
+          g.gain.setValueAtTime(0.06, now + i * 0.035);
           g.gain.exponentialRampToValueAtTime(0.0008, now + i * 0.035 + 0.65);
           osc.connect(g);
           connectWithPan(g, ac, panX + (i - 2) * 0.14, true, true);
@@ -640,7 +707,7 @@ export function createSoundEngine({ onAudioPulse } = {}) {
           const gain = ac.createGain();
           osc.type = 'sine';
           osc.frequency.setValueAtTime(freq, now + i * 0.048);
-          gain.gain.setValueAtTime(0.044, now + i * 0.048);
+          gain.gain.setValueAtTime(0.072, now + i * 0.048);
           gain.gain.exponentialRampToValueAtTime(0.0008, now + i * 0.048 + 0.58);
           osc.connect(gain);
           connectWithPan(gain, ac, (i - 1.5) * 0.2, true, true);
@@ -651,7 +718,7 @@ export function createSoundEngine({ onAudioPulse } = {}) {
     } catch (_) {}
   }
 
-  // Steady-Tempo Quantized Brush Engine (preserves phrase-ending breaths up to 820ms!)
+  // Steady-Tempo Quantized Brush Engine
   let nextBeatAllowedMs = 0;
   let pendingBrush = null;
   let pendingTimer = null;
@@ -694,6 +761,8 @@ export function createSoundEngine({ onAudioPulse } = {}) {
 
   return {
     unlockAndEnable,
+    onAudioUnlocked,
+    isAudioRunning,
     toggle,
     isEnabled,
     playOrbitalDiveSwell,

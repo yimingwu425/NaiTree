@@ -153,11 +153,16 @@ export function setupInteraction({
 
   container.addEventListener('pointerdown', (e) => {
     controls.wakeUI();
+    const wasAudioSuspended = sound.isEnabled() && !sound.isAudioRunning();
     sound.unlockAndEnable();
     controls.setAtelierOpen(false);
 
-    // First tap/drag during Earth orbital intro gracefully reveals the sanctuary without accidentally grabbing hidden objects!
     if (state.introActive) {
+      // If browser autoplay policy had muted sound, let this first tap wake the music without cutting the Earth opening!
+      if (wasAudioSuspended) {
+        introCanceledOnDown = true;
+        return;
+      }
       introCanceledOnDown = true;
       if (cancelIntroIfActive) cancelIntroIfActive();
       updateNDC(e.clientX, e.clientY);

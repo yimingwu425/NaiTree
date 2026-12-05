@@ -127,20 +127,54 @@ function bootstrap() {
   });
 
   // =========================================================================
-  // Frame-Clocked 6.6s 3-Act Cinematic Earth -> MochiTree Opening:
-  // Act 1 (0.00–2.40s): Serene orbit around luminous 3D Planet Earth in space
-  // Act 2 (2.40–3.80s): Graceful approach + ethereal cloud-mist dive swell
-  // Act 3 (3.80–6.60s): Emerge gliding downward from aurora clouds to MochiTree
-  // Musical events are driven directly by state.introElapsed inside animate()
-  // so frame drops or background tabs NEVER desync audio & visuals!
+  // Frame-Clocked 7.0s 3-Act Cinema NASA Earth -> MochiTree Opening:
+  // Act 1 (0.00–2.90s): IMAX orbital drift around NASA Blue/Black Marble Earth
+  // Act 2 (2.90–4.10s): Swooping descent through 3D starlight streaks & cloud mist
+  // Act 3 (4.10–7.00s): Emerge gracefully from aurora sky onto mirror-lake MochiTree
   // =========================================================================
-  const INTRO_NOTE_TIMES = [0.55, 1.34, 1.96, 2.60, 3.82, 4.58, 5.34, 6.10];
-  const INTRO_DIVE_SWELL_AT = 2.88;
+  const INTRO_NOTE_TIMES = [0.55, 1.38, 2.04, 2.72, 4.15, 4.92, 5.68, 6.44];
+  const INTRO_DIVE_SWELL_AT = 3.05;
   let introNextNoteIdx = 0;
   let introDiveSwellPlayed = false;
+  let introNotesAudiblyPlayed = 0;
   let sanctuaryRevealed = false;
   let introChromeShown = false;
   let controls = null;
+  let welcomeTimers = [];
+
+  function clearWelcomeTimers() {
+    welcomeTimers.forEach((id) => clearTimeout(id));
+    welcomeTimers = [];
+  }
+
+  // If browser autoplay policy blocked initial load audio, launch a lush, slow
+  // 4-note《Time Machine》welcome phrase the exact instant audio unlocks!
+  sound.onAudioUnlocked(() => {
+    if (introNotesAudiblyPlayed > 0 || state.autoConcert) return;
+    clearWelcomeTimers();
+    const offsets = state.introActive ? [0] : [0, 760, 1460, 2180];
+    offsets.forEach((delayMs, idx) => {
+      const tid = setTimeout(() => {
+        if (!sound.isAudioRunning() || state.autoConcert) return;
+        const noteInfo = sound.playTimeMachineStep((idx - 1.5) * 0.2, { fromAuto: true });
+        if (noteInfo.audible) introNotesAudiblyPlayed += 1;
+        state.resonance = clamp(state.resonance + 0.08, 0, 1);
+        if (sanctuaryRevealed && !state.introActive) {
+          const m = pickFrontArrivalMochi(idx);
+          if (m) {
+            m.squishVel -= 2.8;
+            m.hopVel = 1.15;
+            m.hoverGlow = 1.0;
+            constellations.onTimeMachineNotePlayed(m, noteInfo, { isGuidedHit: true });
+            if (noteInfo.hasChordHit) environment.triggerIceRipple(0, 0);
+            return;
+          }
+        }
+        constellations.showLyricHud(noteInfo);
+      }, delayMs);
+      welcomeTimers.push(tid);
+    });
+  });
 
   function revealSanctuaryObjects() {
     sanctuaryRevealed = true;
@@ -172,7 +206,7 @@ function bootstrap() {
   }
 
   function startCinemaOpening() {
-    // Cleanly reset any active modes so nothing collides with Planet Earth in space
+    clearWelcomeTimers();
     if (controls && controls.setAutoConcert) controls.setAutoConcert(false);
     sound.cancelQuantizedQueue();
 
@@ -192,12 +226,13 @@ function bootstrap() {
     state.introActive = true;
     state.introElapsed = 0;
     state.introProgress = 0;
-    state.introDuration = 6.6;
+    state.introDuration = 7.0;
     state.yaw = -0.92;
     state.auroraBoost = 0.0;
 
     introNextNoteIdx = 0;
     introDiveSwellPlayed = false;
+    introNotesAudiblyPlayed = 0;
     sanctuaryRevealed = false;
     introChromeShown = false;
 
@@ -274,7 +309,7 @@ function bootstrap() {
   window.addEventListener('resize', handleResize);
   handleResize();
 
-  // Soft 550ms Opening Curtain Lift -> Immediate Luminous Earth Orbit!
+  // Soft 550ms Opening Curtain Lift -> Immediate Luminous NASA Earth Orbit!
   const openingCurtain = document.getElementById('openingCurtain');
   if (openingCurtain) {
     requestAnimationFrame(() => {
@@ -311,12 +346,13 @@ function bootstrap() {
     state.resonance = Math.max(0, state.resonance - dt * (state.autoConcert ? 0.04 : 0.065));
     state.pointerSpeed *= Math.exp(-8.0 * dt);
 
-    // 3-Act Earth -> Twilight Cloud Dive -> MochiTree Sanctuary Opening
+    // 3-Act NASA Earth -> Starlight Cloud Dive -> MochiTree Sanctuary Opening
     const lens = CAMERA_LENSES[state.lensIdx] || CAMERA_LENSES[0];
     const lensDist = state.lensDists[state.lensIdx] ?? lens.dist;
     const portraitBoost = camera.aspect < 0.85 ? 2.4 : 0.0;
     let diveVeil = 0;
     let spaceDarkness = 0;
+    let orbitOffsetX = 0;
 
     if (state.introActive) {
       state.introElapsed += dt;
@@ -327,24 +363,24 @@ function bootstrap() {
       diveVeil = earthRes.diveVeil;
       spaceDarkness = earthRes.spaceDarkness;
 
-      // Trigger dreamy atmospheric dive shimmer right as we descend toward the clouds
       if (!introDiveSwellPlayed && state.introElapsed >= INTRO_DIVE_SWELL_AT) {
         introDiveSwellPlayed = true;
         sound.playOrbitalDiveSwell();
       }
 
-      if (rawT < 0.57) {
-        // Act 1 & 2: Deep space orbit around Earth -> Smooth curved approach (never clips Earth!)
-        const orbitT = smoothstep(0.0, 0.36, rawT);
-        const diveT = smoothstep(0.34, 0.57, rawT);
+      if (rawT < 0.585) {
+        // Act 1 & 2: Sweeping orbital dolly-arc around NASA Earth -> Smooth curved descent (never clips!)
+        const orbitT = smoothstep(0.0, 0.42, rawT);
+        const diveT = smoothstep(0.38, 0.585, rawT);
         const diveCurve = diveT * diveT * (3 - 2 * diveT);
 
-        const orbitalDist = lerp(11.4 + portraitBoost * 0.6, 10.2 + portraitBoost * 0.5, orbitT);
-        state.camDistCur = lerp(orbitalDist, 4.68, diveCurve);
-        state.camYCur = lerp(4.25, 4.55, diveCurve) + Math.sin(elapsed * 0.45) * 0.07 * (1 - diveCurve);
-        state.lookYCur = lerp(3.85, 4.30, diveCurve);
+        orbitOffsetX = lerp(-1.25, 0.0, smoothstep(0.0, 0.52, rawT));
+        const orbitalDist = lerp(10.8 + portraitBoost * 0.6, 9.2 + portraitBoost * 0.5, orbitT);
+        state.camDistCur = lerp(orbitalDist, 4.95, diveCurve);
+        state.camYCur = lerp(4.45, 4.65, diveCurve) + Math.sin(elapsed * 0.42) * 0.06 * (1 - diveCurve);
+        state.lookYCur = lerp(3.85, 4.25, diveCurve);
       } else {
-        // Breakthrough inside 100%-opaque twilight cloud plateau -> Descend smoothly from aurora sky!
+        // Breakthrough inside 100%-opaque starlight cloud plateau -> Descend smoothly from aurora sky!
         if (!sanctuaryRevealed) {
           revealSanctuaryObjects();
           state.auroraBoost = 1.05;
@@ -352,18 +388,16 @@ function bootstrap() {
           environment.triggerIceRipple(0, 0);
           environment.spawnShootingStar();
         }
-        const arriveT = clamp((rawT - 0.57) / 0.43, 0, 1);
+        const arriveT = clamp((rawT - 0.585) / 0.415, 0, 1);
         const arriveEase = 1 - Math.pow(1 - arriveT, 3);
         const arriveLift = smoothstep(0, 1, arriveT);
 
         state.yaw = lerp(-0.92, -0.30, arriveEase);
         state.camDistCur = lerp(16.6 + portraitBoost, lensDist + portraitBoost, arriveEase);
-        // Descend gracefully downward out of the aurora clouds into hero framing!
         state.camYCur = lerp(6.35, lens.camY, arriveLift);
         state.lookYCur = lerp(4.55, lens.lookY, arriveLift);
       }
 
-      // Gently reveal quiet UI chrome as we finish arriving at the sanctuary
       if (!introChromeShown && rawT >= 0.86) {
         introChromeShown = true;
         document.body.classList.remove('intro-active');
@@ -443,7 +477,7 @@ function bootstrap() {
     worldPivot.rotation.y = state.yaw;
     state.sitPovBlend = lerp(state.sitPovBlend, state.sitPovActive ? 1 : 0, dt * 4.5);
 
-    tmpOrbitPos.set(0, state.camYCur, state.camDistCur);
+    tmpOrbitPos.set(orbitOffsetX, state.camYCur, state.camDistCur);
     tmpOrbitLook.set(0, state.lookYCur, 0);
 
     if (state.sitPovBlend > 0.005) {
@@ -471,6 +505,7 @@ function bootstrap() {
       introNextNoteIdx += 1;
       const pan = ((k % 4) - 1.5) * 0.22;
       const noteInfo = sound.playTimeMachineStep(pan, { fromAuto: true });
+      if (noteInfo.audible) introNotesAudiblyPlayed += 1;
       state.resonance = clamp(state.resonance + 0.08, 0, 1);
 
       if (k < 4 || !sanctuaryRevealed) {
