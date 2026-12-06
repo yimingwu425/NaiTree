@@ -10,7 +10,7 @@ import {
   MOCHI_TIERS,
   CARD_TEMPLATES,
   getSpiralPoint
-} from '../config.js';
+} from '../config.js?v=13';
 
 export function createMochiSystem({
   scene,
@@ -24,7 +24,8 @@ export function createMochiSystem({
   sound,
   effects,
   triggerIceRipple,
-  triggerEnergyWave
+  triggerEnergyWave,
+  onMochiLit = null
 }) {
   const { warmGlowTex } = textures;
   const initPal = HAUTE_PALETTES[0];
@@ -83,6 +84,7 @@ export function createMochiSystem({
         uClipTopV: { value: 0.0 },
         uHoverGlow: { value: 0.0 },
         uGuideGlow: { value: 0.0 },
+        uLitGlow: { value: 0.0 },
         uColorTint: { value: mochiTintCol.clone() },
         uIsGolden: { value: isGolden ? 1.0 : 0.0 },
         uStarDirLocal: { value: new THREE.Vector3(0.0, 0.92, 0.38) },
@@ -133,6 +135,7 @@ export function createMochiSystem({
         uniform float uClipTopV;
         uniform float uHoverGlow;
         uniform float uGuideGlow;
+        uniform float uLitGlow;
         uniform vec3 uColorTint;
         uniform float uIsGolden;
         uniform vec3 uStarDirLocal;
@@ -183,41 +186,37 @@ export function createMochiSystem({
           vec3 N = normalize(vec3(centered.x * 0.82, centered.y * 0.78, sqrt(max(0.08, 1.0 - min(r2, 0.92)))));
           vec3 V = vec3(0.0, 0.0, 1.0);
 
-          // Keep eyes & mouth ink sharp (low luma)
           float texLuma = dot(texel.rgb, vec3(0.299, 0.587, 0.114));
           float bodyMask = smoothstep(0.14, 0.36, texLuma);
 
-          // Apply per-Nailong cream / honey / caramel color variation
           vec3 tintedBody = texel.rgb * mix(vec3(1.0), uColorTint, bodyMask * 0.92);
 
           // Single Primary Light Source: Top Bethlehem Star!
-          // Side facing the Star receives warm golden key & rim; opposite side sinks into deep blue-hour shadow!
+          // Unlit Nailongs sit in moody starlit blue-hour shadow; once played, uLitGlow keeps them warmly illuminated!
           vec3 L = normalize(uStarDirLocal);
           float ndl = dot(N, L);
           float starKey = smoothstep(-0.12, 0.65, ndl);
           float fresnel = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 2.2);
-          float starFacingRim = fresnel * smoothstep(-0.05, 0.72, ndl) * (0.45 + uStarFalloff * 0.75);
+          float starFacingRim = fresnel * smoothstep(-0.05, 0.72, ndl) * (0.42 + uStarFalloff * 0.72);
 
-          // Deep cobalt-indigo blue-hour shadow on back/bottom side (creates dramatic light-dark depth!)
-          vec3 blueHourShadow = vec3(0.28, 0.37, 0.62);
-          vec3 warmStarLit = mix(vec3(0.76, 0.78, 0.86), vec3(1.04, 0.97, 0.84), 0.42 + uStarFalloff * 0.58);
+          vec3 blueHourShadow = vec3(0.22, 0.31, 0.54);
+          vec3 warmStarLit = mix(vec3(0.68, 0.72, 0.82), vec3(1.02, 0.94, 0.80), 0.36 + uStarFalloff * 0.58);
           vec3 shade = mix(blueHourShadow, warmStarLit, starKey);
 
-          // Gently lift brightness ONLY when actively touched, played, or guided
-          float activeBoost = clamp(uHoverGlow * 0.88 + uGuideGlow * 0.45, 0.0, 1.1);
-          shade = mix(shade, vec3(1.12, 1.06, 0.94), activeBoost * 0.68);
+          float activeBoost = clamp(uHoverGlow * 0.92 + uGuideGlow * 0.48 + uLitGlow * 0.52, 0.0, 1.15);
+          shade = mix(shade, vec3(1.10, 1.02, 0.88), activeBoost * 0.68);
 
           float bottomAO = mix(1.0, 0.72, smoothstep(0.66, 0.98, v) * (1.0 - activeBoost * 0.55));
           vec3 lit = tintedBody * mix(vec3(1.0), shade, bodyMask * 0.92) * bottomAO;
 
           // Warm golden rim light on the star-facing silhouette edge
-          lit += uStarColor * (starFacingRim * 0.56 * bodyMask);
+          lit += uStarColor * (starFacingRim * 0.52 * bodyMask);
 
-          // Glowing warm inner lantern bloom ONLY when plucked/hovered/guided (triggers selective Bloom!)
+          // Warm inner lantern bloom when plucked, guided, or permanently lit!
           float bellyDist = length((vUv - vec2(0.5, 0.40)) * vec2(2.3, 2.1));
-          float activeGlow = exp(-bellyDist * bellyDist * 2.2) * (uHoverGlow * 0.52 + uGuideGlow * 0.24);
-          lit += mix(uStarColor, vec3(1.0, 0.96, 0.80), 0.5) * activeGlow * bodyMask;
-          lit += uStarColor * (fresnel * (uHoverGlow * 0.55 + uGuideGlow * 0.38) * bodyMask);
+          float activeGlow = exp(-bellyDist * bellyDist * 2.2) * (uHoverGlow * 0.56 + uGuideGlow * 0.24 + uLitGlow * 0.26);
+          lit += mix(uStarColor, vec3(1.0, 0.94, 0.74), 0.5) * activeGlow * bodyMask;
+          lit += uStarColor * (fresnel * (uHoverGlow * 0.55 + uGuideGlow * 0.38 + uLitGlow * 0.24) * bodyMask);
 
           // Hidden Golden Nailong secret brushed-gold metallic sheen & glimmer
           if (uIsGolden > 0.5) {
@@ -227,7 +226,6 @@ export function createMochiSystem({
             lit += vec3(1.0, 0.97, 0.82) * shimmerBand * 0.58 * bodyMask;
           }
 
-          // Deep indigo-sepia hand-inked outline
           vec3 inkCol = mix(vec3(0.08, 0.10, 0.19), vec3(0.32, 0.22, 0.12), activeBoost * 0.5 + uIsGolden * 0.5);
           vec3 finalCol = mix(lit, inkCol, outerOutline * 0.86);
 
@@ -384,7 +382,9 @@ export function createMochiSystem({
       flightFrom: startPos.clone(),
       isDragged: false,
       dragLocalTarget: new THREE.Vector3(),
-      hoverGlow: fromNozzle ? 1.0 : 0.0
+      hoverGlow: fromNozzle ? 1.0 : 0.0,
+      isLit: Boolean(fromNozzle),
+      litGlow: fromNozzle ? 1.0 : 0.0
     };
 
     rig.hitMesh.userData.mochiItem = item;
@@ -804,18 +804,55 @@ export function createMochiSystem({
     }
   }
 
+  function lightUpMochi(item) {
+    if (!item) return;
+    if (!item.isLit) {
+      item.isLit = true;
+      state.litCount = (state.litCount || 0) + 1;
+    }
+    // Lock dynamic rack-focus DoF briefly onto the plucked Nailong!
+    state.rackFocusMochi = item;
+    state.rackFocusHold = 2.4;
+    if (onMochiLit) onMochiLit(item.index, 1.0);
+  }
+
+  function lightAllMochis() {
+    for (let i = 0; i < mochiItems.length; i++) {
+      mochiItems[i].isLit = true;
+    }
+    state.litCount = mochiItems.length;
+    state.treeLitTarget = 1.0;
+    if (onMochiLit) onMochiLit(-1, 1.0);
+  }
+
+  function resetLitMochis() {
+    for (let i = 0; i < mochiItems.length; i++) {
+      mochiItems[i].isLit = false;
+      mochiItems[i].litGlow = 0;
+    }
+    state.litCount = 0;
+    state.treeLitTarget = 0;
+    state.treeLitProgress = 0;
+    state.rackFocusMochi = null;
+    state.rackFocusHold = 0;
+    if (onMochiLit) onMochiLit(-2, 0.0);
+  }
+
   function pokeMochi(item, { playNote = true } = {}) {
     sound.unlockAndEnable();
     pulseAura();
-    item.squishVel -= 5.8 * (0.6 + state.bounciness * 0.8);
-    item.hopVel = 2.6;
+    item.squishVel -= 6.2 * (0.6 + state.bounciness * 0.8);
+    item.hopVel = 2.7;
     item.hoverGlow = 1.0;
     item.spinTarget += Math.PI * 2;
     item.velZ += 3.6;
+    lightUpMochi(item);
 
     const wp = new THREE.Vector3();
     item.rig.hitMesh.getWorldPosition(wp);
     const pan = clamp(wp.x / 4.2, -0.82, 0.82);
+    // Synchronized mirror lake ripple directly beneath the plucked Nailong!
+    triggerIceRipple(clamp(wp.x * 0.72, -6, 6), clamp(wp.z * 0.72, -6, 6));
 
     if (item.isGolden) {
       state.goldenMochiFound = true;
@@ -842,6 +879,7 @@ export function createMochiSystem({
 
   // Triggered automatically upon completing the《Time Machine》chorus ("I wish I could go back in time")!
   function triggerTimeMachineClimax() {
+    lightAllMochis();
     state.timeWarpPulse = 1.0;
     state.auroraBoost = 1.05;
     triggerMochiDominoWave(true);
@@ -1036,6 +1074,8 @@ export function createMochiSystem({
       const starLocalZ = (sx * vx + sz * vz) / starDist + 0.34;
       const slLen = Math.max(0.001, Math.hypot(starLocalX, starLocalY, starLocalZ));
 
+      m.litGlow = lerp(m.litGlow || 0, m.isLit ? 1.0 : 0.0, Math.min(1, dt * 3.6));
+
       const u = m.rig.shaderMat.uniforms;
       u.uAngleIdx.value = clamp(angleDeg / 22.5, 0.0, 8.0);
       u.uFlipX.value = dotFRight < 0 ? 1.0 : 0.0;
@@ -1043,12 +1083,14 @@ export function createMochiSystem({
       u.uSwayPhase.value = elapsed * wiggleFreq + m.wavePhase;
       u.uWiggleAmp.value = 0.013 + state.wiggleTempo * 0.020 + Math.abs(m.velZ) * 0.008;
       u.uHoverGlow.value = m.hoverGlow + state.audioPulse * 0.06;
+      u.uLitGlow.value = m.litGlow;
       u.uStarDirLocal.value.set(starLocalX / slLen, starLocalY / slLen, starLocalZ / slLen);
       u.uStarFalloff.value = Math.exp(-starDist * 0.22);
 
-      // Selective glow: idle Nailongs stay unlit so only played/guided/golden Nailongs bloom!
-      const goldenIdleAura = m.isGolden ? (0.30 + 0.16 * Math.sin(elapsed * 3.8)) : 0.018;
-      m.rig.aura.material.opacity = clamp(goldenIdleAura + m.hoverGlow * 0.78, 0, 0.92);
+      // Selective glow: unlit Nailongs sit quietly; lit Nailongs leave a permanent warm lantern glow!
+      const litIdleAura = m.litGlow * (0.28 + 0.07 * Math.sin(elapsed * 2.4 + m.wavePhase));
+      const goldenIdleAura = m.isGolden ? (0.30 + 0.16 * Math.sin(elapsed * 3.8)) : 0.014;
+      m.rig.aura.material.opacity = clamp(Math.max(goldenIdleAura, litIdleAura) + m.hoverGlow * 0.78, 0, 0.92);
     }
 
     if (partyTableGroup.visible) {
@@ -1059,8 +1101,9 @@ export function createMochiSystem({
       });
     }
 
+    // NEVER show empty white placeholder frames in Nebula mode (only real user photos!)
     photoCards.forEach((pc) => {
-      const shouldShow = pc.hasUserPhoto || state.nebulaBlend > 0.06 || state.focusedPhotoCard === pc;
+      const shouldShow = Boolean(pc.hasUserPhoto) || state.focusedPhotoCard === pc;
       pc.root.visible = shouldShow;
       if (!shouldShow) return;
       if (state.focusedPhotoCard === pc) {
@@ -1109,6 +1152,9 @@ export function createMochiSystem({
     triggerSuperMochiBurst,
     triggerMochiDominoWave,
     propagateNeighborShockwave,
+    lightUpMochi,
+    lightAllMochis,
+    resetLitMochis,
     pokeMochi,
     triggerTimeMachineClimax,
     updateLeverVisuals,

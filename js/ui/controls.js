@@ -1,6 +1,6 @@
 /* global THREE */
 import { clamp, pulseAura } from '../utils.js';
-import { CAMERA_LENSES } from '../config.js?v=6';
+import { CAMERA_LENSES } from '../config.js?v=13';
 
 const TIP_DICTIONARY = {
   '火漆信': '火漆信',
@@ -21,7 +21,8 @@ export function setupControls({
   mochiSystem,
   constellations,
   startCinemaOpening,
-  cancelIntroIfActive
+  cancelIntroIfActive,
+  onBreathRelease = null
 }) {
   const { triggerEnergyWave } = tree;
   const { snowMat, triggerIceRipple } = environment;
@@ -34,6 +35,7 @@ export function setupControls({
     dispenseNewMochiOntoTree,
     triggerSuperMochiBurst,
     triggerMochiDominoWave,
+    lightUpMochi,
     triggerTimeMachineClimax,
     updateLeverVisuals
   } = mochiSystem;
@@ -508,13 +510,13 @@ export function setupControls({
     state.resonance = clamp(state.resonance + (noteInfo.chorus ? 0.08 : 0.055), 0, 1);
 
     if (m) {
-      m.squishVel -= 3.2;
+      m.squishVel -= 3.6;
+      m.hopVel = Math.max(m.hopVel, 1.35);
       m.velZ += 2.2;
-      m.hoverGlow = 0.95;
+      m.hoverGlow = 0.98;
+      if (lightUpMochi) lightUpMochi(m);
       constellations.onTimeMachineNotePlayed(m, noteInfo);
-      if (noteInfo.hasChordHit) {
-        triggerIceRipple(clamp(m.curPos.x * 0.6, -5, 5), clamp(m.curPos.z * 0.6, -5, 5));
-      }
+      triggerIceRipple(clamp(m.curPos.x * 0.65, -5.5, 5.5), clamp(m.curPos.z * 0.65, -5.5, 5.5));
     }
 
     // "I wish I could go back in time" -> pierce the mirror lake & cross into the other season!
@@ -568,6 +570,7 @@ export function setupControls({
     if (next) {
       state.cinemaClock = 0;
       state.sitPovActive = false;
+      setBreathWriteMode(false, true);
       setOutroReveal(false, true);
       setAtelierOpen(false);
       if (!state.autoConcert) setAutoConcert(true);
@@ -582,6 +585,96 @@ export function setupControls({
       if (cancelIntroIfActive) cancelIntroIfActive();
       sound.unlockAndEnable();
       setCinemaTour(Boolean(cinemaTourSwitch.checked));
+    });
+  }
+
+  // Breath-Fog Glass Writing Mode (Wipe condensation on the crystal dome -> rise into constellation stars!)
+  const containerEl = document.getElementById('canvasContainer');
+  function setBreathWriteMode(on, silent = false) {
+    const next = Boolean(on);
+    state.breathWriteActive = next;
+    document.body.classList.toggle('breath-write-active', next);
+    if (containerEl) containerEl.classList.toggle('breath-writing', next);
+    const btn = document.getElementById('breathWriteBtn');
+    if (btn) btn.classList.toggle('active', next);
+    if (next) {
+      setOutroReveal(false, true);
+      setAtelierOpen(false);
+      if (state.gatherActive) setGatherParty(false);
+      // Frame the outside of the frosted snow globe cleanly for comfortable drawing
+      state.lensIdx = 0;
+      state.lensDists[0] = Math.min(state.lensDists[0] || CAMERA_LENSES[0].dist, 15.2);
+      state.targetPitchOffset = 0;
+      state.sitPovActive = false;
+      document.querySelectorAll('.cam-lens-btn').forEach((b) => {
+        const act = b.dataset.lens === '0';
+        b.classList.toggle('active', act);
+        b.setAttribute('aria-pressed', String(act));
+      });
+      if (!silent) {
+        sound.unlockAndEnable();
+        sound.playFoley('reveal');
+        showWhisperToast('✦ 在玻璃雾气上轻滑写字 · 写完点击「化作星辰」', 3800);
+      }
+    } else if (!silent) {
+      sound.playFoley('click');
+    }
+  }
+
+  const breathWriteBtn = document.getElementById('breathWriteBtn');
+  if (breathWriteBtn) {
+    breathWriteBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      wakeUI();
+      if (cancelIntroIfActive) cancelIntroIfActive();
+      setBreathWriteMode(!state.breathWriteActive);
+    });
+  }
+
+  const drawerBreathBtn = document.getElementById('drawerBreathBtn');
+  if (drawerBreathBtn) {
+    drawerBreathBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      wakeUI();
+      if (cancelIntroIfActive) cancelIntroIfActive();
+      setBreathWriteMode(true);
+    });
+  }
+
+  const breathReleaseBtn = document.getElementById('breathReleaseBtn');
+  if (breathReleaseBtn) {
+    breathReleaseBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      wakeUI();
+      sound.unlockAndEnable();
+      const pts = tree.harvestFrostPoints ? tree.harvestFrostPoints() : [];
+      if (!pts.length) {
+        showWhisperToast('✦ 先用手指或鼠标在雾蒙蒙的玻璃球上写点什么吧', 2800);
+        return;
+      }
+      if (onBreathRelease) onBreathRelease(pts);
+      setBreathWriteMode(false, true);
+      showWhisperToast('✦ 雾中字迹化作星光 · 正飞向夜空星座', 3400);
+    });
+  }
+
+  const breathClearBtn = document.getElementById('breathClearBtn');
+  if (breathClearBtn) {
+    breathClearBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      wakeUI();
+      if (tree.clearFrostStrokes) tree.clearFrostStrokes();
+      sound.playFoley('click');
+      showWhisperToast('✦ 玻璃重新起雾，可以再写一笔', 2000);
+    });
+  }
+
+  const breathExitBtn = document.getElementById('breathExitBtn');
+  if (breathExitBtn) {
+    breathExitBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      wakeUI();
+      setBreathWriteMode(false);
     });
   }
 
@@ -600,7 +693,6 @@ export function setupControls({
         const c = cvs.getContext('2d');
         c.drawImage(src, 0, 0, w, h);
 
-        // Subtle dark editorial corner gradient & golden watermark signature
         const pad = Math.round(Math.min(w, h) * 0.045);
         const grad = c.createLinearGradient(0, h - pad * 4.5, 0, h);
         grad.addColorStop(0, 'rgba(4, 9, 22, 0)');
@@ -655,6 +747,7 @@ export function setupControls({
     setAtelierOpen,
     setAutoConcert,
     setCinemaTour,
+    setBreathWriteMode,
     capturePostcard,
     setGuideMode,
     selectSong,

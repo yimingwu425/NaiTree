@@ -9,22 +9,22 @@ import {
   SNOW_GLOBE_RADIUS,
   createInitialState,
   createPaletteTargets
-} from './config.js?v=12';
+} from './config.js?v=13';
 import { createSoundEngine } from './audio/soundEngine.js?v=10';
-import { createPostFX } from './scene/postfx.js?v=11';
+import { createPostFX } from './scene/postfx.js?v=14';
 import { createMochiAtlas } from './scene/mochiAtlas.js';
-import { createEnvironment } from './scene/environment.js?v=12';
-import { createDreamscape } from './scene/dreamscape.js?v=10';
+import { createEnvironment } from './scene/environment.js?v=14';
+import { createDreamscape } from './scene/dreamscape.js?v=13';
 import { createEarthIntro } from './scene/earthIntro.js?v=10';
-import { createWindowSill } from './scene/windowSill.js?v=12';
-import { createTreeArchitecture } from './scene/tree.js?v=12';
+import { createWindowSill } from './scene/windowSill.js?v=13';
+import { createTreeArchitecture } from './scene/tree.js?v=14';
 import { createEffectsSystem } from './scene/effects.js';
-import { createMochiSystem } from './scene/mochiSystem.js?v=10';
-import { createConstellationSystem } from './scene/constellations.js?v=10';
-import { createLetterConstellation } from './scene/letterConstellation.js?v=10';
-import { setupControls } from './ui/controls.js?v=12';
-import { setupModals } from './ui/modals.js?v=10';
-import { setupInteraction } from './ui/interaction.js?v=12';
+import { createMochiSystem } from './scene/mochiSystem.js?v=13';
+import { createConstellationSystem } from './scene/constellations.js?v=13';
+import { createLetterConstellation } from './scene/letterConstellation.js?v=13';
+import { setupControls } from './ui/controls.js?v=13';
+import { setupModals } from './ui/modals.js?v=13';
+import { setupInteraction } from './ui/interaction.js?v=13';
 
 function bootstrap() {
   const container = document.getElementById('canvasContainer');
@@ -169,7 +169,12 @@ function bootstrap() {
     sound,
     effects,
     triggerIceRipple: environment.triggerIceRipple,
-    triggerEnergyWave: tree.triggerEnergyWave
+    triggerEnergyWave: tree.triggerEnergyWave,
+    onMochiLit: (idx, level) => {
+      if (idx === -2) tree.resetAllLamps();
+      else if (idx === -1) tree.setAllLampsLit(level);
+      else tree.setMochiLitLevel(idx, level);
+    }
   });
   const constellations = createConstellationSystem({
     treeGroup,
@@ -188,17 +193,18 @@ function bootstrap() {
 
   // =========================================================================
   // Cohesive 6.4s Opening:
-  // Act 1 (0.00–0.34): Orbit Earth's night hemisphere focused on one golden beacon
-  // Act 2 (0.34–0.68): Dive directly INTO that night beacon through midnight clouds
-  // Act 3 (0.62–1.00): Clouds part right in front of the glowing Snow Globe!
+  // Act 1 (0.00–0.46): Orbit Earth's night hemisphere with clean "奶 树" title card (NO lyrics yet!)
+  // Act 2 (0.46–0.64): Title card dissolves; dive directly INTO the golden beacon through clouds
+  // Act 3 (0.62–1.00): Clouds part onto the Snow Globe & handwritten lyrics softly appear!
   // =========================================================================
-  const INTRO_NOTE_TIMES = [0.55, 1.32, 1.98, 2.65, 4.15, 4.88, 5.55, 6.18];
+  const INTRO_NOTE_TIMES = [0.55, 1.32, 1.98, 2.65, 4.35, 5.05, 5.65, 6.20];
   let introNextNoteIdx = 0;
   let introDiveSwellPlayed = false;
   let introNotesAudiblyPlayed = 0;
   let sanctuaryRevealed = false;
   let introChromeShown = false;
   let controls = null;
+  let modals = null;
   let welcomeTimers = [];
 
   function clearWelcomeTimers() {
@@ -219,11 +225,12 @@ function bootstrap() {
         if (sanctuaryRevealed && !state.introActive) {
           const m = pickFrontArrivalMochi(idx);
           if (m) {
-            m.squishVel -= 2.8;
-            m.hopVel = 1.15;
+            m.squishVel -= 3.2;
+            m.hopVel = 1.25;
             m.hoverGlow = 1.0;
+            mochiSystem.lightUpMochi(m);
             constellations.onTimeMachineNotePlayed(m, noteInfo, { isGuidedHit: true });
-            if (noteInfo.hasChordHit) environment.triggerIceRipple(0, 0);
+            environment.triggerIceRipple(clamp(m.curPos.x * 0.65, -5.5, 5.5), clamp(m.curPos.z * 0.65, -5.5, 5.5));
             return;
           }
         }
@@ -245,7 +252,8 @@ function bootstrap() {
     if (!state.introActive) return false;
     state.introActive = false;
     state.introProgress = 1.0;
-    document.body.classList.remove('intro-active');
+    state.titleCardVisible = false;
+    document.body.classList.remove('intro-active', 'title-card-active');
     introChromeShown = true;
     revealSanctuaryObjects({ hideEarth: true });
     if (state.guideMode) {
@@ -266,6 +274,7 @@ function bootstrap() {
   function startCinemaOpening() {
     clearWelcomeTimers();
     if (controls && controls.setAutoConcert) controls.setAutoConcert(false);
+    if (controls && controls.setBreathWriteMode) controls.setBreathWriteMode(false, true);
     sound.cancelQuantizedQueue();
 
     if (state.spatialMode !== 'tree') mochiSystem.setSpatialMode('tree', true);
@@ -284,6 +293,7 @@ function bootstrap() {
     state.nozzleVis = 0;
     mochiSystem.nozzleGroup.visible = false;
     mochiSystem.photoCards.forEach((pc) => { pc.root.visible = false; });
+    mochiSystem.resetLitMochis();
 
     state.lensIdx = 0;
     state.targetPitchOffset = 0;
@@ -291,6 +301,7 @@ function bootstrap() {
     state.introElapsed = 0;
     state.introProgress = 0;
     state.introDuration = 6.4;
+    state.titleCardVisible = true;
     state.yaw = -0.62;
     state.auroraBoost = 0.0;
 
@@ -300,11 +311,12 @@ function bootstrap() {
     sanctuaryRevealed = false;
     introChromeShown = false;
 
-    document.body.classList.add('intro-active');
+    document.body.classList.add('intro-active', 'title-card-active');
 
     earthIntro.setVisible(true);
     worldPivot.visible = false;
     worldPivot.scale.setScalar(0.01);
+    tree.glassScene.visible = false; // Strictly hide crystal snow globe during Earth opening!
     environment.iceMirror.visible = false;
     constellations.resetChain();
     sound.resetTimeMachine();
@@ -324,9 +336,14 @@ function bootstrap() {
     mochiSystem,
     constellations,
     startCinemaOpening,
-    cancelIntroIfActive
+    cancelIntroIfActive,
+    onBreathRelease: (pts) => {
+      if (modals && modals.launchBreathWritingStar) {
+        modals.launchBreathWritingStar(pts);
+      }
+    }
   });
-  const modals = setupModals({
+  modals = setupModals({
     scene,
     camera,
     renderer,
@@ -394,6 +411,7 @@ function bootstrap() {
   const tmpPovLook = new THREE.Vector3();
   const tmpLookLerp = new THREE.Vector3();
   const globeCenter = new THREE.Vector3(0, SNOW_GLOBE_CENTER_Y, 0);
+  let frameCounter = 0;
 
   function animate() {
     requestAnimationFrame(animate);
@@ -451,6 +469,12 @@ function bootstrap() {
       diveVeil = earthRes.diveVeil;
       spaceDarkness = earthRes.spaceDarkness;
 
+      // Dissolve "奶 树" title card cleanly during cloud dive BEFORE lyrics appear!
+      if (state.titleCardVisible && rawT >= 0.48) {
+        state.titleCardVisible = false;
+        document.body.classList.remove('title-card-active');
+      }
+
       if (!introDiveSwellPlayed && state.introElapsed >= 2.05) {
         introDiveSwellPlayed = true;
         sound.playOrbitalDiveSwell();
@@ -467,7 +491,7 @@ function bootstrap() {
       if (rawT >= 0.58) {
         if (!sanctuaryRevealed) {
           revealSanctuaryObjects({ hideEarth: false });
-          state.auroraBoost = 0.72;
+          state.auroraBoost = 0.62;
           tree.triggerEnergyWave();
           environment.triggerIceRipple(0, 0);
           environment.spawnShootingStar();
@@ -485,9 +509,10 @@ function bootstrap() {
 
       if (rawT >= 1.0) {
         state.introActive = false;
+        state.titleCardVisible = false;
         state.yawVel = 0.0014;
         revealSanctuaryObjects({ hideEarth: true });
-        document.body.classList.remove('intro-active');
+        document.body.classList.remove('intro-active', 'title-card-active');
         if (state.guideMode) {
           constellations.pickNextGuideTarget(mochiSystem.mochiItems, null);
         }
@@ -496,16 +521,16 @@ function bootstrap() {
       if (!state.outroActive && state.outroBlend < 0.01 && (earthIntro.earthGroup.visible || !worldPivot.visible)) {
         revealSanctuaryObjects({ hideEarth: true });
       }
-      if (!state.isDraggingScene && !state.draggedMochi && !state.sitPovActive) {
+      if (!state.isDraggingScene && !state.draggedMochi && !state.sitPovActive && !state.breathWriteActive) {
         const autoSpeed = state.cinemaTour ? 0.0026 : lerp(0.0014, -0.0052, state.timeWarpBlend);
         state.yawVel = lerp(state.yawVel, autoSpeed, dt * 2.0);
         state.yaw += state.yawVel;
       }
       state.pitchOffset = lerp(state.pitchOffset, state.targetPitchOffset, dt * 4.5);
 
-      let baseTargetDist = lerp(lensDist + portraitBoost, 22.8 + portraitBoost * 0.65, state.outroBlend);
+      let baseTargetDist = lerp(lensDist + portraitBoost, 24.0 + portraitBoost * 0.65, state.outroBlend);
       let baseTargetCamY = lerp(lens.camY + state.pitchOffset * 2.2, 4.95, state.outroBlend);
-      let baseTargetLookY = lerp(lens.lookY, 3.75, state.outroBlend);
+      let baseTargetLookY = lerp(lens.lookY, 3.35, state.outroBlend);
 
       // Automated IMAX Cinema Tour Choreography (44s continuous showcase loop)
       if (state.cinemaTour) {
@@ -518,25 +543,25 @@ function bootstrap() {
           if (outSw) outSw.checked = wantOutro;
         }
         if (ct < 10.0) {
-          // Act 1: Heroic Snow Globe orbit showing opposite-season lake reflection
-          baseTargetDist = 15.6 + portraitBoost;
-          baseTargetCamY = 4.35;
-          baseTargetLookY = 3.55;
+          // Act 1: Heroic Snow Globe orbit showing sculpted base & crystal-clear summer sakura reflection
+          baseTargetDist = 18.6 + portraitBoost;
+          baseTargetCamY = 4.55;
+          baseTargetLookY = 2.55;
         } else if (ct < 21.0) {
           // Act 2: Glide straight THROUGH the glass sphere into the Snow Globe (audio opens up!)
           baseTargetDist = 4.45;
           baseTargetCamY = 3.95 + Math.sin(ct * 0.45) * 0.55;
           baseTargetLookY = 3.95;
         } else if (ct < 32.0) {
-          // Act 3: Skim low across the mirror lake watching opposite-season reflection & water lanterns
-          baseTargetDist = 11.4 + portraitBoost * 0.5;
-          baseTargetCamY = 1.65;
-          baseTargetLookY = 4.10;
+          // Act 3: Skim low across the mirror lake watching opposite-season reflection
+          baseTargetDist = 14.4 + portraitBoost * 0.5;
+          baseTargetCamY = 1.75;
+          baseTargetLookY = 2.95;
         } else {
           // Act 4: Pull back to the Moonlit Windowsill revealing the engraved 奶树 base & Earth!
-          baseTargetDist = lerp(15.6 + portraitBoost, 23.0 + portraitBoost * 0.65, state.outroBlend);
-          baseTargetCamY = lerp(4.35, 5.05, state.outroBlend);
-          baseTargetLookY = 3.75;
+          baseTargetDist = lerp(18.6 + portraitBoost, 24.2 + portraitBoost * 0.65, state.outroBlend);
+          baseTargetCamY = lerp(4.55, 5.05, state.outroBlend);
+          baseTargetLookY = 3.35;
         }
       }
 
@@ -546,9 +571,9 @@ function bootstrap() {
       state.lookYCur = lerp(state.lookYCur, baseTargetLookY, Math.min(1, dt * camLerpRate));
     }
 
-    // Palette + Chord Harmonic Drift
+    // Gentle Palette + Chord Harmonic Drift (stays strictly inside cohesive Indigo + Warm Gold family)
     if (!state.introActive || sanctuaryRevealed) {
-      const musicFlowSpeed = 0.016 + state.audioPulse * 0.055 + state.resonance * 0.035;
+      const musicFlowSpeed = 0.010 + state.audioPulse * 0.032 + state.resonance * 0.020;
       state.paletteFlowTarget += dt * musicFlowSpeed;
     }
     state.paletteFlow = lerp(state.paletteFlow, state.paletteFlowTarget, Math.min(1, dt * 0.75));
@@ -556,7 +581,7 @@ function bootstrap() {
 
     const cRate = Math.min(1, dt * 2.2);
     starPointLight.color.copy(chordStarCol);
-    starPointLight.intensity = 1.95 + state.audioPulse * 0.45 + state.resonance * 0.35;
+    starPointLight.intensity = 1.95 + state.audioPulse * 0.45 + state.resonance * 0.35 + (state.treeLitProgress || 0) * 0.35;
 
     // Eye Tracking & Blink Atlas
     state.smoothLookX = lerp(state.smoothLookX, state.pointerNormX, Math.min(1, dt * 8.5));
@@ -596,7 +621,6 @@ function bootstrap() {
       camera.lookAt(tmpLookLerp);
     } else {
       camera.position.copy(tmpOrbitPos);
-      // Dramatic 180-degree fluid roll as we pierce the lake mirror & flip worlds!
       const rollAngle = Math.sin(pFlip * Math.PI) * Math.PI;
       camera.up.set(Math.sin(rollAngle), Math.cos(rollAngle), 0);
       camera.lookAt(tmpOrbitLook);
@@ -612,7 +636,7 @@ function bootstrap() {
 
     worldPivot.updateMatrixWorld();
 
-    // Frame-clocked opening notes
+    // Frame-clocked opening notes (lyrics strictly staggered until title card has dissolved!)
     if (state.introActive && introNextNoteIdx < INTRO_NOTE_TIMES.length && state.introElapsed >= INTRO_NOTE_TIMES[introNextNoteIdx]) {
       const k = introNextNoteIdx;
       introNextNoteIdx += 1;
@@ -622,7 +646,7 @@ function bootstrap() {
       state.resonance = clamp(state.resonance + 0.08, 0, 1);
 
       if (k < 4 || !sanctuaryRevealed) {
-        constellations.showLyricHud(noteInfo);
+        if (!state.titleCardVisible) constellations.showLyricHud(noteInfo);
       } else {
         const m = pickFrontArrivalMochi(k - 4);
         if (m) {
@@ -633,7 +657,7 @@ function bootstrap() {
           m.rig.hitMesh.getWorldPosition(wp);
           effects.spawnStardustBurst(wp, 7, false);
           constellations.onTimeMachineNotePlayed(m, noteInfo, { isGuidedHit: true });
-          if (noteInfo.hasChordHit) environment.triggerIceRipple(0, 0);
+          environment.triggerIceRipple(clamp(wp.x * 0.65, -5.5, 5.5), clamp(wp.z * 0.65, -5.5, 5.5));
         }
       }
     }
@@ -651,6 +675,8 @@ function bootstrap() {
     if (worldPivot.visible) {
       tree.update(dt, elapsed, paletteTargets, cRate, chordStarCol);
       mochiSystem.update(dt, elapsed, paletteTargets, cRate, chordStarCol);
+    } else {
+      tree.glassScene.visible = false;
     }
     effects.update(dt, elapsed);
     constellations.update(dt, mochiSystem.mochiItems);
@@ -658,39 +684,76 @@ function bootstrap() {
 
     // =========================================================================
     // Real Planar Mirror-Lake Reflection Pass (Renders the OPPOSITE SEASON!)
+    // Updates every 2nd frame at steady state (every frame during water-crossing)
     // =========================================================================
-    if (worldPivot.visible && environment.iceMirror.visible && waterCross < 0.82 && !state.introActive) {
+    frameCounter += 1;
+    const shouldUpdateRefl = (frameCounter % 2 === 0) || waterCross > 0.01 || frameCounter <= 4;
+    if (shouldUpdateRefl && worldPivot.visible && environment.iceMirror.visible && waterCross < 0.82 && !state.introActive) {
       const oppSeason = 1.0 - state.seasonBlend;
       const prevSillVis = windowSill.sillGroup.visible;
       environment.renderLakeReflection(renderer, scene, camera, {
         onEnterReflection: () => {
           windowSill.sillGroup.visible = false;
-          environment.applySeasonVisuals(oppSeason);
+          environment.applySeasonVisuals(oppSeason, { isReflectionPass: true });
           dreamscape.applySeasonVisuals(oppSeason);
           tree.applySeasonVisuals(oppSeason);
         },
         onExitReflection: () => {
           windowSill.sillGroup.visible = prevSillVis;
-          environment.applySeasonVisuals(state.seasonBlend);
+          environment.applySeasonVisuals(state.seasonBlend, { isReflectionPass: false });
           dreamscape.applySeasonVisuals(state.seasonBlend);
           tree.applySeasonVisuals(state.seasonBlend);
         }
       });
     }
 
-    // Final Cinema PostFX Pass (Screen-Space Glass Refraction + Miniature DoF Bokeh + Selective Bloom)
-    const bloomStrength = 0.24 + state.audioPulse * 0.08 + state.resonance * 0.08;
-    const focusDist = Math.max(3.2, camera.position.distanceTo(globeCenter));
-    const dofStrength = state.introActive ? 0.15 : lerp(0.92, 0.55, state.outroBlend);
+    // =========================================================================
+    // Project Bethlehem Star to Screen UV (Volumetric Tyndall Light Shafts)
+    // + Dynamic Rack-Focus DoF (Crisp Whole Tree at Rest -> Follows Plucked Nailong!)
+    // =========================================================================
+    let starScreenUv = null;
+    let godRayStrength = 0.0;
+    if (worldPivot.visible && !state.introActive && state.spatialMode === 'tree') {
+      const starW = new THREE.Vector3();
+      tree.starGroup.getWorldPosition(starW);
+      const starProj = starW.clone().project(camera);
+      if (starProj.z < 1.0 && starProj.z > -1.0) {
+        starScreenUv = {
+          x: starProj.x * 0.5 + 0.5,
+          y: starProj.y * 0.5 + 0.5
+        };
+        godRayStrength = (0.46 + state.audioPulse * 0.16 + (state.treeLitProgress || 0) * 0.18) * (1.0 - state.outroBlend * 0.45);
+      }
+    }
+
+    // Update dynamic rack-focus DoF distance & blend
+    if (state.rackFocusHold > 0 && state.rackFocusMochi && !state.introActive && !state.breathWriteActive) {
+      state.rackFocusHold = Math.max(0, state.rackFocusHold - dt);
+      const mWp = new THREE.Vector3();
+      state.rackFocusMochi.rig.hitMesh.getWorldPosition(mWp);
+      const mDist = clamp(camera.position.distanceTo(mWp), 2.0, 34.0);
+      state.rackFocusDist = lerp(state.rackFocusDist || distToGlobe, mDist, Math.min(1, dt * 6.5));
+      state.rackFocusBlend = lerp(state.rackFocusBlend || 0, 1.0, Math.min(1, dt * 5.2));
+    } else {
+      state.rackFocusDist = lerp(state.rackFocusDist || distToGlobe, Math.max(3.2, distToGlobe), Math.min(1, dt * 3.5));
+      state.rackFocusBlend = lerp(state.rackFocusBlend || 0, 0.0, Math.min(1, dt * 2.4));
+    }
+
+    const bloomStrength = 0.24 + state.audioPulse * 0.08 + state.resonance * 0.08 + (state.treeLitProgress || 0) * 0.06;
+    const focusDist = Math.max(2.5, state.rackFocusDist || distToGlobe);
+    const dofStrength = state.introActive || state.breathWriteActive ? 0.0 : lerp(0.85, 0.45, state.outroBlend);
 
     postFX.render(scene, camera, elapsed, bloomStrength, state.bloomEnabled, {
       timeWarp: state.timeWarpBlend,
       diveVeil,
       waterCross,
       focusDist,
+      rackFocus: state.rackFocusBlend,
       dofStrength,
       chordWarmth,
       seasonBlend: state.seasonBlend,
+      starScreenUv,
+      godRayStrength,
       glassScene: tree.glassScene,
       glassUniforms: tree.snowGlobeUniforms
     });

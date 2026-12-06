@@ -173,6 +173,54 @@ export function createLetterConstellation({ scene, dreamscape, textures, effects
     return entry;
   }
 
+  const breathSwarms = [];
+
+  function addBreathStar(points3D, data, index) {
+    const entry = addLetterStar(data, index, { animateAscent: false });
+    // Temporarily hide the new star until the frost motes arrive & coalesce!
+    entry.ready = false;
+    entry.sprite.visible = false;
+    entry.ring.visible = false;
+    entry.hitMesh.visible = false;
+    rebuildConstellationLines();
+
+    const sampleCount = Math.min(44, Math.max(18, points3D.length));
+    const motes = [];
+    for (let i = 0; i < sampleCount; i++) {
+      const src = points3D.length
+        ? points3D[Math.floor((i / sampleCount) * points3D.length)]
+        : new THREE.Vector3((Math.random() - 0.5) * 3.0, 3.2 + Math.random() * 1.5, 4.8);
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: textures.warmGlowTex,
+        color: i % 3 === 0 ? 0xfff6d6 : 0xffdb80,
+        transparent: true,
+        opacity: 0.95,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      }));
+      sp.position.copy(src);
+      const sc = 0.24 + Math.random() * 0.22;
+      sp.scale.set(sc, sc, 1);
+      group.add(sp);
+      motes.push({
+        sprite: sp,
+        start: src.clone(),
+        delay: (i / sampleCount) * 0.42,
+        swirlPhase: Math.random() * Math.PI * 2,
+        swirlAmp: 0.45 + Math.random() * 0.75,
+        baseScale: sc
+      });
+    }
+
+    breathSwarms.push({
+      motes,
+      targetEntry: entry,
+      age: 0,
+      duration: 2.95
+    });
+    return entry;
+  }
+
   function removeLetterStar(id) {
     const idx = stars.findIndex((s) => s.id === id);
     if (idx < 0) return;
@@ -236,6 +284,42 @@ export function createLetterConstellation({ scene, dreamscape, textures, effects
       }
     }
 
+    // Animate breath-fog handwriting motes lifting off the crystal sphere & coalescing into a star!
+    for (let i = breathSwarms.length - 1; i >= 0; i--) {
+      const sw = breathSwarms[i];
+      sw.age += dt;
+      const dest = sw.targetEntry.pos;
+      let allDone = true;
+      for (let m = 0; m < sw.motes.length; m++) {
+        const mt = sw.motes[m];
+        const localT = clamp((sw.age - mt.delay) / (sw.duration - mt.delay), 0, 1);
+        if (localT < 1.0) allDone = false;
+        const ease = smoothstep(0, 1, localT);
+        const arc = Math.sin(localT * Math.PI);
+        const sx = mt.start.x + (dest.x - mt.start.x) * ease + Math.cos(localT * 5.0 + mt.swirlPhase) * mt.swirlAmp * arc;
+        const sy = mt.start.y + (dest.y - mt.start.y) * Math.pow(ease, 0.82) + arc * 1.15;
+        const sz = mt.start.z + (dest.z - mt.start.z) * ease + Math.sin(localT * 5.0 + mt.swirlPhase) * mt.swirlAmp * arc;
+        mt.sprite.position.set(sx, sy, sz);
+        const sc = mt.baseScale * (1.0 + arc * 0.65) * (1.0 - smoothstep(0.82, 1.0, localT) * 0.7);
+        mt.sprite.scale.set(sc, sc, 1);
+        mt.sprite.material.opacity = clamp((0.85 + 0.15 * Math.sin(elapsed * 8.0 + mt.swirlPhase)) * (1.0 - smoothstep(0.88, 1.0, localT)), 0, 1);
+      }
+      if (allDone) {
+        for (let m = 0; m < sw.motes.length; m++) {
+          group.remove(sw.motes[m].sprite);
+          sw.motes[m].sprite.material.dispose();
+        }
+        breathSwarms.splice(i, 1);
+        const s = sw.targetEntry;
+        s.ready = true;
+        s.sprite.visible = true;
+        s.ring.visible = true;
+        s.hitMesh.visible = true;
+        rebuildConstellationLines();
+        if (effects) effects.spawnStardustBurst(s.pos.clone(), 28, true);
+      }
+    }
+
     // Gentle starlight twinkle + hover ring
     for (let i = 0; i < stars.length; i++) {
       const s = stars[i];
@@ -257,6 +341,7 @@ export function createLetterConstellation({ scene, dreamscape, textures, effects
     stars,
     starHitMeshes,
     addLetterStar,
+    addBreathStar,
     removeLetterStar,
     setHoveredIndex,
     update

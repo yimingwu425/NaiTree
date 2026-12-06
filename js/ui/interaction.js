@@ -18,7 +18,7 @@ export function setupInteraction({
   modals,
   cancelIntroIfActive
 }) {
-  const { starGroup, starHitMesh } = tree;
+  const { starGroup, starHitMesh, snowGlobeMesh } = tree;
   const { triggerIceRipple, spawnShootingStar } = environment;
   const {
     mochiItems,
@@ -33,6 +33,7 @@ export function setupInteraction({
     setSpatialMode,
     triggerMochiDominoWave,
     propagateNeighborShockwave,
+    lightUpMochi,
     pokeMochi,
     triggerTimeMachineClimax
   } = mochiSystem;
@@ -52,6 +53,8 @@ export function setupInteraction({
   let lastShakeSoundMs = 0;
   let introCanceledOnDown = false;
   let isTouchBrushing = false;
+  let isBreathWiping = false;
+  let lastBreathSparkMs = 0;
   let deviceMotionReady = false;
 
   // Mobile DeviceMotion Snow-Globe Shake Detector
@@ -60,7 +63,6 @@ export function setupInteraction({
     const acc = e.accelerationIncludingGravity || e.acceleration;
     if (!acc) return;
     const mag = Math.hypot(acc.x || 0, acc.y || 0, acc.z || 0);
-    // Gravity is ~9.8; strong shake spikes above 17.5
     if (mag > 17.5) {
       const impulse = clamp((mag - 16.5) / 14.0, 0.25, 1.0);
       state.globeShakeEnergy = clamp((state.globeShakeEnergy || 0) + impulse * 0.45, 0, 1.45);
@@ -97,12 +99,21 @@ export function setupInteraction({
     lastPointerY = clientY;
   }
 
-  /**
-   * Front-Hemisphere + Inner Tree Core Occlusion Raycast:
-   * Strictly prevents clicking, dragging, or brushing through gaps onto Nailongs
-   * on the opposite (back) side of the tree in tree mode, while keeping sparse
-   * formations (heart/scatter/nebula/vortex/helix) freely reachable!
-   */
+  function tryWipeGlassFrost(isNewStroke = false) {
+    if (!snowGlobeMesh || !tree.wipeFrostAtHit) return false;
+    snowGlobeMesh.updateMatrixWorld(true);
+    const hits = raycaster.intersectObject(snowGlobeMesh, false);
+    if (!hits.length || !hits[0].uv) return false;
+    const h = hits[0];
+    tree.wipeFrostAtHit(h.uv, h.point, { radiusPx: 14, isNewStroke });
+    const now = performance.now();
+    if (now - lastBreathSparkMs > 75) {
+      lastBreathSparkMs = now;
+      effects.spawnStardustBurst(h.point.clone(), 2, false);
+    }
+    return true;
+  }
+
   function findFrontMochiHit() {
     if (!worldPivot.visible) return null;
     const hits = raycaster.intersectObjects(mochiHitMeshes, false);
@@ -160,10 +171,12 @@ export function setupInteraction({
   function handleQuantizedNoteFired(m, noteInfo) {
     const isGuidedHit = Boolean(state.guideMode && constellations.getGuideTarget() === m);
 
-    m.squishVel -= (isGuidedHit ? 3.4 : 2.5) * (0.5 + state.bounciness * 0.65);
+    // Organic squash & rebound + warm golden flash + permanent inner lamp ignition!
+    m.squishVel -= (isGuidedHit ? 4.2 : 3.2) * (0.55 + state.bounciness * 0.65);
     m.velZ += (Math.random() - 0.5) * 3.0;
-    if (isGuidedHit) m.hopVel = Math.max(m.hopVel, 1.35);
+    m.hopVel = Math.max(m.hopVel, isGuidedHit ? 1.65 : 1.15);
     m.hoverGlow = 1.0;
+    if (lightUpMochi) lightUpMochi(m);
 
     state.resonance = clamp(state.resonance + (isGuidedHit ? 0.11 : (noteInfo.chorus ? 0.085 : 0.06)), 0, 1);
     state.comboCount += 1;
@@ -175,18 +188,17 @@ export function setupInteraction({
       constellations.pickNextGuideTarget(mochiItems, m);
     }
 
-    if (noteInfo.hasChordHit || noteInfo.chorus || isGuidedHit) {
-      const wp = new THREE.Vector3();
-      m.anchor.getWorldPosition(wp);
-      triggerIceRipple(clamp(wp.x * 0.7, -6, 6), clamp(wp.z * 0.7, -6, 6));
-      effects.spawnStardustBurst(
-        wp.clone().add(new THREE.Vector3(0, -0.25, 0)),
-        isGuidedHit ? 14 : (noteInfo.chorus ? 8 : 5),
-        isGuidedHit && Math.random() > 0.65
-      );
-    }
+    // Every single plucked note drops a synchronized luminous ripple onto the Mirror Lake beneath that Nailong!
+    const wp = new THREE.Vector3();
+    m.anchor.getWorldPosition(wp);
+    triggerIceRipple(clamp(wp.x * 0.72, -6, 6), clamp(wp.z * 0.72, -6, 6));
+    effects.spawnStardustBurst(
+      wp.clone().add(new THREE.Vector3(0, -0.25, 0)),
+      isGuidedHit ? 14 : (noteInfo.chorus ? 9 : 6),
+      isGuidedHit && Math.random() > 0.65
+    );
 
-    // "I wish I could go back in time" climax -> cross through the lake surface into the opposite season!
+    // "I wish I could go back in time" climax -> tree fully illuminated + cross mirror lake!
     if (noteInfo.climax) {
       triggerTimeMachineClimax();
       controls.setTimeWarp(!state.mirrorWorldActive);
@@ -226,7 +238,16 @@ export function setupInteraction({
     state.movedDist = 0;
 
     raycaster.setFromCamera(pointerNDC, camera);
-    const picked = !state.sitPovActive ? findFrontMochiHit() : null;
+
+    // Breath-Fog Glass Writing: wipe frost directly on the 3D crystal snow globe!
+    if ((state.breathWriteActive || e.shiftKey) && worldPivot.visible && !state.sitPovActive) {
+      if (tryWipeGlassFrost(true)) {
+        isBreathWiping = true;
+        return;
+      }
+    }
+
+    const picked = (!state.sitPovActive && !state.breathWriteActive) ? findFrontMochiHit() : null;
     if (picked) {
       // On touchscreens, touching a Nailong starts silky harp-style finger brushing across the tree!
       if (e.pointerType === 'touch') {
@@ -274,6 +295,11 @@ export function setupInteraction({
     raycaster.setFromCamera(pointerNDC, camera);
     if (raycaster.ray.intersectPlane(forcePlane, forceHit)) {
       state.pointerWorld3D.lerp(forceHit, 0.35);
+    }
+
+    if (isBreathWiping) {
+      tryWipeGlassFrost(false);
+      return;
     }
 
     if (isTouchBrushing) {
@@ -335,7 +361,7 @@ export function setupInteraction({
       return;
     }
 
-    if (state.introActive || !worldPivot.visible) {
+    if (state.introActive || !worldPivot.visible || state.breathWriteActive) {
       container.classList.remove('hovering-interactive');
       constellations.clearHoverTouch();
       if (letterConstellation) letterConstellation.setHoveredIndex(-1);
@@ -379,6 +405,12 @@ export function setupInteraction({
 
   window.addEventListener('pointerup', (e) => {
     container.classList.remove('dragging');
+
+    if (isBreathWiping) {
+      isBreathWiping = false;
+      if (tree.endFrostStroke) tree.endFrostStroke();
+      return;
+    }
 
     if (isTouchBrushing) {
       isTouchBrushing = false;
@@ -511,6 +543,10 @@ export function setupInteraction({
   window.addEventListener('pointercancel', () => {
     container.classList.remove('dragging');
     isTouchBrushing = false;
+    if (isBreathWiping) {
+      isBreathWiping = false;
+      if (tree.endFrostStroke) tree.endFrostStroke();
+    }
     if (state.draggedMochi) {
       state.draggedMochi.isDragged = false;
       state.draggedMochi = null;
@@ -530,8 +566,8 @@ export function setupInteraction({
     if (state.outroActive && e.deltaY < 0) {
       controls.setOutroReveal(false, true);
     }
-    // Zoom seamlessly from outside the Snow Globe (17.5) right THROUGH the crystal glass to inside (3.6)!
-    state.lensDists[state.lensIdx] = clamp(state.lensDists[state.lensIdx] + e.deltaY * 0.005, 3.6, 17.5);
+    // Zoom seamlessly from outside the Snow Globe (21.5) right THROUGH the crystal glass to inside (3.6)!
+    state.lensDists[state.lensIdx] = clamp(state.lensDists[state.lensIdx] + e.deltaY * 0.005, 3.6, 21.5);
   }, { passive: false });
 
   window.addEventListener('keydown', (e) => {
@@ -542,6 +578,7 @@ export function setupInteraction({
     const k = e.key.toLowerCase();
     if (e.code === 'Escape') {
       controls.setAtelierOpen(false);
+      if (state.breathWriteActive && controls.setBreathWriteMode) controls.setBreathWriteMode(false, true);
       modals.closeAllModals();
       controls.hideHudTip();
       return;
@@ -556,6 +593,7 @@ export function setupInteraction({
     else if (e.key === '4') { if (cancelIntroIfActive) cancelIntroIfActive(); setSpatialMode('nebula'); }
     else if (e.key === '5') { if (cancelIntroIfActive) cancelIntroIfActive(); setSpatialMode('vortex'); }
     else if (e.key === '6') { if (cancelIntroIfActive) cancelIntroIfActive(); setSpatialMode('helix'); }
+    else if (k === 'b') { if (cancelIntroIfActive) cancelIntroIfActive(); if (controls.setBreathWriteMode) controls.setBreathWriteMode(!state.breathWriteActive); }
     else if (k === 'g') controls.setGuideMode(!state.guideMode);
     else if (k === 'o') controls.replayCinemaOpening();
     else if (k === 'c') { if (cancelIntroIfActive) cancelIntroIfActive(); controls.setCinemaTour(!state.cinemaTour); }

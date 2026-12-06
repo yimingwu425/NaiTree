@@ -76,7 +76,11 @@ body {
   cursor: pointer;
 }
 
-/* Cinema Opening Title Card ("奶 树") */
+#canvasContainer.breath-writing {
+  cursor: crosshair;
+}
+
+/* Cinema Opening Title Card ("奶 树") — strictly staggered BEFORE lyrics appear! */
 #cinemaTitleCard {
   position: fixed;
   left: 50%;
@@ -90,13 +94,18 @@ body {
   pointer-events: none;
   opacity: 0;
   filter: blur(8px);
-  transition: opacity 1200ms var(--ease-silk), filter 1200ms var(--ease-silk), transform 1400ms var(--ease-apple);
+  transition: opacity 960ms var(--ease-silk), filter 960ms var(--ease-silk), transform 1100ms var(--ease-apple);
 }
 
-body.intro-active #cinemaTitleCard {
+body.title-card-active #cinemaTitleCard {
   opacity: 0.94;
   filter: blur(0px);
   transform: translate3d(-50%, -6px, 0);
+}
+
+body.title-card-active #timeMachineHud {
+  opacity: 0 !important;
+  pointer-events: none !important;
 }
 
 .cinema-title-mark {
@@ -229,7 +238,7 @@ body.zen-idle:not(.intro-active):not(.atelier-open) #topNavbar {
   transition: opacity 900ms var(--ease-silk), transform 700ms var(--ease-apple);
 }
 
-body.zen-idle:not(.intro-active):not(.atelier-open) #stageFooter {
+body.zen-idle:not(.intro-active):not(.atelier-open):not(.breath-write-active) #stageFooter {
   opacity: 0;
   transform: translateY(8px);
   pointer-events: none;

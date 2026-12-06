@@ -411,21 +411,28 @@ body.audio-blocked #soundToggle {
 }
 
 .primary-normal-row,
-.party-active-row {
+.party-active-row,
+.breath-active-row {
   display: inline-flex;
   align-items: center;
   gap: 8px;
 }
 
-.party-active-row {
+.party-active-row,
+.breath-active-row {
   display: none;
 }
 
-body.gather-active .primary-normal-row {
+body.gather-active .primary-normal-row,
+body.breath-write-active .primary-normal-row {
   display: none;
 }
 
 body.gather-active .party-active-row {
+  display: inline-flex;
+}
+
+body.breath-write-active .breath-active-row {
   display: inline-flex;
 }
 

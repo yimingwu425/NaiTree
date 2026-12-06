@@ -39,29 +39,21 @@ export function createWindowSill({ scene, textures }) {
     opacity: 0
   });
 
-  // 1. Antique Turned Music-Box Base cradling the Crystal Snow Globe
+  // 1. Subtle Sub-Plinth Felt Pad & Brass Ring cradling the permanent snow-globe base at y = 0
   const baseProfile = [
-    new THREE.Vector2(4.65, -1.68),
-    new THREE.Vector2(4.52, -1.30),
-    new THREE.Vector2(4.12, -1.12),
-    new THREE.Vector2(4.24, -0.78),
-    new THREE.Vector2(3.96, -0.35),
-    new THREE.Vector2(4.12, -0.05)
+    new THREE.Vector2(4.46, -0.02),
+    new THREE.Vector2(4.40,  0.04),
+    new THREE.Vector2(4.24,  0.06)
   ];
   const musicBoxBase = new THREE.Mesh(new THREE.LatheGeometry(baseProfile, 48), walnutMat);
   sillGroup.add(musicBoxBase);
 
-  const brassCollarTop = new THREE.Mesh(new THREE.TorusGeometry(4.10, 0.045, 10, 56), brassMat);
-  brassCollarTop.rotation.x = Math.PI * 0.5;
-  brassCollarTop.position.y = -0.06;
-  sillGroup.add(brassCollarTop);
-
-  const brassCollarBot = new THREE.Mesh(new THREE.TorusGeometry(4.55, 0.055, 10, 56), brassMat);
+  const brassCollarBot = new THREE.Mesh(new THREE.TorusGeometry(4.42, 0.032, 10, 56), brassMat);
   brassCollarBot.rotation.x = Math.PI * 0.5;
-  brassCollarBot.position.y = -1.48;
+  brassCollarBot.position.y = 0.02;
   sillGroup.add(brassCollarBot);
 
-  // Engraved Antique Brass Nameplate ("奶 树 · TIME MACHINE") on front of the music-box base!
+  // Engraved Antique Brass Nameplate ("奶 树 · TIME MACHINE") docked cleanly onto the front of the base!
   function makeEngravedPlaqueTex() {
     const cvs = document.createElement('canvas');
     cvs.width = 512;
@@ -73,7 +65,6 @@ export function createWindowSill({ scene, textures }) {
     grad.addColorStop(1, '#b58432');
     c.fillStyle = grad;
     c.fillRect(0, 0, 512, 160);
-    // Double hairline vintage engraving border
     c.strokeStyle = 'rgba(42, 24, 8, 0.65)';
     c.lineWidth = 4;
     c.strokeRect(12, 12, 488, 136);
@@ -98,25 +89,25 @@ export function createWindowSill({ scene, textures }) {
     transparent: true,
     opacity: 0
   });
-  const plaque = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.62, 0.08), [
+  const plaque = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.42, 0.08), [
     brassMat, brassMat, brassMat, brassMat, plaqueFaceMat, brassMat
   ]);
-  plaque.position.set(0, -0.82, 4.18);
+  plaque.position.set(0, 0.24, 4.18);
   sillGroup.add(plaque);
 
   // Antique winding key sticking subtly out the right side of the snow-globe base
-  const keyStem = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.85, 10), brassMat);
+  const keyStem = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.78, 10), brassMat);
   keyStem.rotation.z = Math.PI * 0.5;
-  keyStem.position.set(4.55, -0.82, 0);
+  keyStem.position.set(4.42, 0.24, 0);
   sillGroup.add(keyStem);
 
-  const keyBow = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.042, 8, 20), brassMat);
-  keyBow.position.set(5.05, -0.82, 0);
+  const keyBow = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.038, 8, 20), brassMat);
+  keyBow.position.set(4.86, 0.24, 0);
   sillGroup.add(keyBow);
 
-  // 2. Wide Moonlit Wooden Windowsill Slab
+  // 2. Wide Moonlit Wooden Windowsill Slab resting right beneath y = 0
   const sillBoard = new THREE.Mesh(new THREE.BoxGeometry(36, 0.65, 11.5), walnutMat);
-  sillBoard.position.set(0, -2.0, -0.5);
+  sillBoard.position.set(0, -0.34, -0.5);
   sillGroup.add(sillBoard);
 
   // Subtle moonlight highlight lip along the sill edge
@@ -124,7 +115,7 @@ export function createWindowSill({ scene, textures }) {
     new THREE.BoxGeometry(36, 0.05, 0.14),
     new THREE.MeshBasicMaterial({ color: 0x3b527a, transparent: true, opacity: 0 })
   );
-  sillLip.position.set(0, -1.67, 5.22);
+  sillLip.position.set(0, -0.02, 5.22);
   sillGroup.add(sillLip);
 
   // 3. Dark Bedroom Window Frame Silhouette behind the Snow Globe (frames Earth outside!)

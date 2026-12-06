@@ -65,7 +65,8 @@ export function createConstellationSystem({
   }
 
   // =========================================================================
-  // 1. Active Touch / Click / Hover Halo Ring (Exact-Centered on Touched Nailong)
+  // 1. Warm Organic Lantern Bloom Flash on Plucked/Touched Nailong
+  //    (Replaces cold white geometric UI rings with warm candlelight aura!)
   // =========================================================================
   let touchFocusMochi = null;
   let touchFocusAlpha = 0;
@@ -78,61 +79,45 @@ export function createConstellationSystem({
   touchRingGroup.renderOrder = 22;
   treeGroup.add(touchRingGroup);
 
-  const touchMainRingGeo = new THREE.RingGeometry(0.35, 0.395, 48);
-  const touchMainRingMat = new THREE.MeshBasicMaterial({
-    color: 0xfff0b3,
-    transparent: true,
-    opacity: 0.92,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-    depthTest: false,
-    side: THREE.DoubleSide
-  });
-  const touchMainRing = new THREE.Mesh(touchMainRingGeo, touchMainRingMat);
-  touchRingGroup.add(touchMainRing);
-
-  const touchInnerRingGeo = new THREE.RingGeometry(0.28, 0.302, 44);
-  const touchInnerRingMat = new THREE.MeshBasicMaterial({
-    color: 0xffffff,
-    transparent: true,
-    opacity: 0.78,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-    depthTest: false,
-    side: THREE.DoubleSide
-  });
-  const touchInnerRing = new THREE.Mesh(touchInnerRingGeo, touchInnerRingMat);
-  touchRingGroup.add(touchInnerRing);
-
   const touchGlowSprite = new THREE.Sprite(new THREE.SpriteMaterial({
     map: textures.warmGlowTex,
-    color: 0xffe896,
+    color: 0xffdf84,
     transparent: true,
-    opacity: 0.48,
+    opacity: 0.62,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
     depthTest: false
   }));
-  touchGlowSprite.scale.set(1.08, 1.08, 1);
+  touchGlowSprite.scale.set(1.38, 1.38, 1);
   touchRingGroup.add(touchGlowSprite);
 
-  const rippleRingGeo = new THREE.RingGeometry(0.32, 0.355, 44);
+  const touchCoreSprite = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: textures.warmGlowTex,
+    color: 0xfff8dc,
+    transparent: true,
+    opacity: 0.45,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    depthTest: false
+  }));
+  touchCoreSprite.scale.set(0.66, 0.66, 1);
+  touchRingGroup.add(touchCoreSprite);
 
   function spawnTouchRipple(item, { strong = false } = {}) {
     if (!item) return;
-    const mat = new THREE.MeshBasicMaterial({
-      color: strong ? 0xfff6cf : 0xffe696,
+    // Soft expanding warm golden lantern flash (NOT a cold white ring!)
+    const mat = new THREE.SpriteMaterial({
+      map: textures.warmGlowTex,
+      color: strong ? 0xffe89c : 0xffd474,
       transparent: true,
-      opacity: strong ? 0.95 : 0.78,
+      opacity: strong ? 0.78 : 0.56,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
-      depthTest: false,
-      side: THREE.DoubleSide
+      depthTest: false
     });
-    const mesh = new THREE.Mesh(rippleRingGeo, mat);
+    const mesh = new THREE.Sprite(mat);
     mesh.renderOrder = 23;
-    getMochiCenterLocal(item, mesh.position, 0.20);
-    mesh.lookAt(camera.position);
+    getMochiCenterLocal(item, mesh.position, 0.16);
     treeGroup.add(mesh);
 
     touchRipples.push({
@@ -140,9 +125,9 @@ export function createConstellationSystem({
       mat,
       item,
       age: 0,
-      life: strong ? 0.92 : 0.68,
-      startScale: 0.85,
-      endScale: strong ? 2.15 : 1.72
+      life: strong ? 0.72 : 0.52,
+      startScale: 0.78,
+      endScale: strong ? 2.15 : 1.65
     });
 
     while (touchRipples.length > 14) {
@@ -152,7 +137,7 @@ export function createConstellationSystem({
     }
   }
 
-  function focusTouchMochi(item, { burst = false, hold = 1.9, hover = false } = {}) {
+  function focusTouchMochi(item, { burst = false, hold = 1.5, hover = false } = {}) {
     if (!item) {
       touchHoverActive = false;
       return;
@@ -160,7 +145,7 @@ export function createConstellationSystem({
     touchFocusMochi = item;
     touchFocusHold = Math.max(touchFocusHold, hold);
     touchHoverActive = hover;
-    touchFocusAlpha = Math.max(touchFocusAlpha, burst ? 1.0 : 0.85);
+    touchFocusAlpha = Math.max(touchFocusAlpha, burst ? 1.0 : 0.78);
     if (burst) {
       spawnTouchRipple(item, { strong: true });
     }
@@ -171,7 +156,7 @@ export function createConstellationSystem({
   }
 
   // =========================================================================
-  // 2. Sky-Style 3D Starlight Guide Beacon (Subtle Next-Note Whisper Halo)
+  // 2. Organic Firefly Starlight Guide Beacon (No cold UI rings!)
   // =========================================================================
   let guideTargetMochi = null;
   let guidePrevMochi = null;
@@ -182,40 +167,27 @@ export function createConstellationSystem({
   guideBeaconGroup.renderOrder = 19;
   treeGroup.add(guideBeaconGroup);
 
-  const guideOuterMat = new THREE.MeshBasicMaterial({
-    color: 0xffe484,
-    transparent: true,
-    opacity: 0.45,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-    depthTest: false,
-    side: THREE.DoubleSide
-  });
-  const guideOuterRing = new THREE.Mesh(new THREE.RingGeometry(0.36, 0.39, 40), guideOuterMat);
-  guideBeaconGroup.add(guideOuterRing);
-
-  const guideInnerMat = new THREE.MeshBasicMaterial({
-    color: 0xffffff,
-    transparent: true,
-    opacity: 0.38,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-    depthTest: false,
-    side: THREE.DoubleSide
-  });
-  const guideInnerRing = new THREE.Mesh(new THREE.RingGeometry(0.27, 0.288, 36), guideInnerMat);
-  guideBeaconGroup.add(guideInnerRing);
-
   const guideCoreGlow = new THREE.Sprite(new THREE.SpriteMaterial({
     map: textures.warmGlowTex,
-    color: 0xffe896,
+    color: 0xffe48c,
     transparent: true,
-    opacity: 0.34,
+    opacity: 0.48,
     blending: THREE.AdditiveBlending,
     depthWrite: false
   }));
-  guideCoreGlow.scale.set(1.12, 1.12, 1);
+  guideCoreGlow.scale.set(1.26, 1.26, 1);
   guideBeaconGroup.add(guideCoreGlow);
+
+  const guideSparkDot = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: textures.warmGlowTex,
+    color: 0xfff8de,
+    transparent: true,
+    opacity: 0.65,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false
+  }));
+  guideSparkDot.scale.set(0.32, 0.32, 1);
+  guideBeaconGroup.add(guideSparkDot);
 
   // Curved 3D Directional Starlight Guide Arc flowing from Prev Nailong -> Next Target Nailong
   const GUIDE_ARC_SEGS = 28;
@@ -225,7 +197,7 @@ export function createConstellationSystem({
   const guideArcMat = new THREE.LineBasicMaterial({
     color: 0xffe484,
     transparent: true,
-    opacity: 0.48,
+    opacity: 0.42,
     blending: THREE.AdditiveBlending,
     depthWrite: false
   });
@@ -243,7 +215,7 @@ export function createConstellationSystem({
     blending: THREE.AdditiveBlending,
     depthWrite: false
   }));
-  guideCometSprite.scale.set(0.42, 0.42, 1);
+  guideCometSprite.scale.set(0.40, 0.40, 1);
   guideCometSprite.visible = false;
   treeGroup.add(guideCometSprite);
 
@@ -324,6 +296,8 @@ export function createConstellationSystem({
     if (resonanceFillEl) {
       resonanceFillEl.style.width = `${Math.round(clamp(state.resonance, 0, 1) * 100)}%`;
     }
+    // Keep lyrics cleanly staggered until the cinema opening title card ("奶 树") finishes dissolving!
+    if (state.titleCardVisible) return;
     hudEl.classList.add('visible');
     hudEl.setAttribute('aria-hidden', 'false');
     if (hudHideTimer) clearTimeout(hudHideTimer);
@@ -338,8 +312,8 @@ export function createConstellationSystem({
   function onTimeMachineNotePlayed(mochiItem, noteInfo, { isGuidedHit = false } = {}) {
     showLyricHud(noteInfo);
 
-    // Bloom luminous ring right onto the exact Nailong that played the note!
-    focusTouchMochi(mochiItem, { burst: true, hold: 1.85, hover: touchHoverActive });
+    // Warm golden flash right onto the exact Nailong that played the note!
+    focusTouchMochi(mochiItem, { burst: true, hold: 1.5, hover: touchHoverActive });
 
     const wp = new THREE.Vector3();
     mochiItem.rig.hitMesh.getWorldPosition(wp);
@@ -434,31 +408,26 @@ export function createConstellationSystem({
       resonanceFillEl.style.width = `${Math.round(clamp(state.resonance, 0, 1) * 100)}%`;
     }
 
-    // 1. Update Active Touch/Click/Hover Ring (dead-center on the Nailong you touched!)
+    // 1. Update Warm Organic Lantern Bloom Flash on Touched Nailong (Zero cold white rings!)
     if (touchFocusMochi && !state.introActive) {
       if (!touchHoverActive) {
         touchFocusHold = Math.max(0, touchFocusHold - dt);
         if (touchFocusHold <= 0) {
-          touchFocusAlpha = Math.max(0, touchFocusAlpha - dt * 1.6);
+          touchFocusAlpha = Math.max(0, touchFocusAlpha - dt * 1.85);
         }
       } else {
-        touchFocusAlpha = lerp(touchFocusAlpha, 0.95, Math.min(1, dt * 14));
+        touchFocusAlpha = lerp(touchFocusAlpha, 0.90, Math.min(1, dt * 14));
       }
 
       if (touchFocusAlpha > 0.015) {
         touchRingGroup.visible = true;
-        getMochiCenterLocal(touchFocusMochi, touchRingGroup.position, 0.18);
-        touchRingGroup.lookAt(camera.position);
+        getMochiCenterLocal(touchFocusMochi, touchRingGroup.position, 0.14);
 
         const baseScale = touchFocusMochi.curScale || 1.0;
-        const pulse = 1.0 + Math.sin(touchFocusPhase * 4.4) * 0.07;
+        const pulse = 1.0 + Math.sin(touchFocusPhase * 4.4) * 0.09;
         touchRingGroup.scale.setScalar(baseScale * pulse);
-
-        const palTint = foliageUniforms.uPal3.value;
-        touchMainRingMat.color.copy(palTint).lerp(new THREE.Color(0xfff4c4), 0.55);
-        touchMainRingMat.opacity = touchFocusAlpha * (lm > 0.5 ? 0.68 : 0.94);
-        touchInnerRingMat.opacity = touchFocusAlpha * (lm > 0.5 ? 0.55 : 0.80);
-        touchGlowSprite.material.opacity = touchFocusAlpha * (lm > 0.5 ? 0.22 : 0.48);
+        touchGlowSprite.material.opacity = touchFocusAlpha * 0.62;
+        touchCoreSprite.material.opacity = touchFocusAlpha * 0.44;
       } else {
         touchRingGroup.visible = false;
         touchFocusMochi = null;
@@ -467,7 +436,7 @@ export function createConstellationSystem({
       touchRingGroup.visible = false;
     }
 
-    // Update expanding luminous click/tap ripples centered on their exact Nailongs
+    // Update expanding soft warm golden lantern flashes on played Nailongs
     for (let i = touchRipples.length - 1; i >= 0; i--) {
       const r = touchRipples[i];
       r.age += dt;
@@ -479,15 +448,14 @@ export function createConstellationSystem({
       }
       const t = r.age / r.life;
       const easeOut = 1.0 - Math.pow(1.0 - t, 2.4);
-      getMochiCenterLocal(r.item, r.mesh.position, 0.20);
-      r.mesh.lookAt(camera.position);
+      getMochiCenterLocal(r.item, r.mesh.position, 0.16);
       const sc = (r.item.curScale || 1.0) * lerp(r.startScale, r.endScale, easeOut);
-      r.mesh.scale.setScalar(sc);
-      r.mat.opacity = Math.pow(1.0 - t, 1.5) * (lm > 0.5 ? 0.62 : 0.92);
+      r.mesh.scale.set(sc, sc, 1);
+      r.mat.opacity = Math.pow(1.0 - t, 1.6) * 0.72;
     }
 
-    // 2. Update Subtle Sky-Style 3D Starlight Guide Beacon & Curved Light Arrow
-    const showGuide = state.guideMode && !state.autoConcert && !state.introActive;
+    // 2. Update Warm Firefly Starlight Guide Beacon & Delicate Golden Comet Arc (Zero UI circles!)
+    const showGuide = state.guideMode && !state.autoConcert && !state.introActive && !state.breathWriteActive;
     if (showGuide && mochiItems && mochiItems.length) {
       if (!guideTargetMochi || !isFrontVisible(guideTargetMochi)) {
         pickNextGuideTarget(mochiItems, null);
@@ -503,19 +471,20 @@ export function createConstellationSystem({
         const sameAsTouch = Boolean(touchRingGroup.visible && touchFocusMochi === guideTargetMochi);
         guideBeaconGroup.visible = !sameAsTouch;
         if (guideBeaconGroup.visible) {
-          getMochiCenterLocal(guideTargetMochi, guideBeaconGroup.position, 0.15);
-          guideBeaconGroup.lookAt(camera.position);
+          getMochiCenterLocal(guideTargetMochi, guideBeaconGroup.position, 0.14);
 
           const gScale = guideTargetMochi.curScale || 1.0;
-          const breath = 1.0 + Math.sin(guidePhase * 3.6) * 0.11;
-          const rippleCycle = (guidePhase * 0.85) % 1.0;
+          const breath = 1.0 + Math.sin(guidePhase * 3.4) * 0.16;
           guideBeaconGroup.scale.setScalar(gScale);
-          guideOuterRing.scale.setScalar(0.92 + rippleCycle * 0.48);
-          guideOuterMat.opacity = (1.0 - rippleCycle) * (lm > 0.5 ? 0.36 : 0.56);
-          guideInnerRing.scale.setScalar(breath);
-          guideInnerMat.opacity = (0.32 + 0.22 * Math.sin(guidePhase * 3.6)) * (lm > 0.5 ? 0.36 : 0.55);
-          guideCoreGlow.scale.setScalar(1.05 + Math.sin(guidePhase * 3.4) * 0.15);
-          guideCoreGlow.material.opacity = (lm > 0.5 ? 0.16 : 0.36);
+          guideCoreGlow.scale.set(1.22 * breath, 1.22 * breath, 1);
+          guideCoreGlow.material.opacity = 0.34 + 0.16 * Math.sin(guidePhase * 3.4);
+          // Tiny firefly spark gently orbiting the next guided Nailong
+          guideSparkDot.position.set(
+            Math.cos(guidePhase * 2.4) * 0.34,
+            Math.sin(guidePhase * 2.4) * 0.28 + 0.08,
+            0.04
+          );
+          guideSparkDot.material.opacity = 0.55 + 0.35 * Math.sin(guidePhase * 5.2);
         }
 
         if (guidePrevMochi && guidePrevMochi !== guideTargetMochi && isFrontVisible(guidePrevMochi)) {
@@ -538,7 +507,7 @@ export function createConstellationSystem({
             guideArcPos[k * 3 + 2] = it * it * tmpLocalA.z + 2 * it * t * oz + t * t * tmpLocalB.z;
           }
           guideArcGeo.attributes.position.needsUpdate = true;
-          guideArcMat.opacity = (0.26 + 0.18 * Math.sin(guidePhase * 3.8)) * (lm > 0.5 ? 0.55 : 0.88);
+          guideArcMat.opacity = (0.24 + 0.16 * Math.sin(guidePhase * 3.8)) * (lm > 0.5 ? 0.55 : 0.85);
 
           const ct = (guidePhase * 1.12) % 1.0;
           const cit = 1 - ct;

@@ -8,20 +8,20 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600&family=Noto+Serif+SC:wght@500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/tokens.css?v=12" />
-  <link rel="stylesheet" href="./css/base.css?v=12" />
-  <link rel="stylesheet" href="./css/chrome.css?v=12" />
-  <link rel="stylesheet" href="./css/overlays.css?v=12" />
+  <link rel="stylesheet" href="./css/tokens.css?v=13" />
+  <link rel="stylesheet" href="./css/base.css?v=13" />
+  <link rel="stylesheet" href="./css/chrome.css?v=13" />
+  <link rel="stylesheet" href="./css/overlays.css?v=13" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
 </head>
-<body class="intro-active">
+<body class="intro-active title-card-active">
   <div id="openingCurtain" aria-hidden="true"></div>
   <div id="canvasContainer" tabindex="-1"></div>
   <div id="vignetteOverlay"></div>
   <canvas id="overlayFxCanvas"></canvas>
 
-  <!-- Cinema Opening Title Card (Dissolves gracefully as clouds part onto 奶树) -->
+  <!-- Cinema Opening Title Card (Dissolves cleanly BEFORE lyrics appear!) -->
   <div id="cinemaTitleCard" aria-hidden="true">
     <div class="cinema-title-mark">奶 树</div>
     <div class="cinema-title-sub">TIME MACHINE · 雪景球星夜</div>
@@ -115,6 +115,7 @@
         <div class="prop-block">
           <span class="prop-label">雪景球与互动</span>
           <div class="pill-row" role="group" aria-label="雪景球互动">
+            <button type="button" id="drawerBreathBtn" class="seg-pill">呵气写字</button>
             <button type="button" id="shakeGlobeBtn" class="seg-pill">摇动雪景球</button>
             <button type="button" id="superBurstBtn" class="seg-pill">星落</button>
             <button type="button" id="nailongWaveBtn" class="seg-pill">音浪</button>
@@ -174,7 +175,14 @@
     <div class="footer-primary">
       <div class="primary-normal-row">
         <button type="button" id="btnInstantDispense" class="btn-primary">唤一只奶龙</button>
+        <button type="button" id="breathWriteBtn" class="ghost-text-btn" data-tip="在玻璃雾气上写字 · 化作星辰">呵气写字</button>
         <button type="button" id="partyGatherBtn" class="ghost-text-btn">茶会</button>
+      </div>
+
+      <div id="breathActiveBar" class="breath-active-row">
+        <button type="button" id="breathReleaseBtn" class="btn-primary">化作星辰</button>
+        <button type="button" id="breathClearBtn" class="ghost-text-btn">重写</button>
+        <button type="button" id="breathExitBtn" class="ghost-text-btn">完成</button>
       </div>
 
       <div id="hearthActiveBar" class="party-active-row">
@@ -292,6 +300,6 @@
     </div>
   </div>
 
-  <script type="module" src="./js/main.js?v=12"></script>
+  <script type="module" src="./js/main.js?v=14"></script>
 </body>
 </html>

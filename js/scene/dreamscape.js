@@ -136,12 +136,12 @@ export function createDreamscape({ scene, state, textures }) {
           float skirt = exp(-pow((vUv.y - 0.16) / 0.14, 2.0)) * 0.85;
           float intensity = (rays + skirt * n1) * edgeX * edgeY;
 
-          vec3 winterCol = mix(uColB, uColA, smoothstep(0.06, 0.46, vUv.y));
-          winterCol = mix(winterCol, uColC, smoothstep(0.36, 0.88, vUv.y) * 0.72);
-          vec3 summerCol = mix(vec3(0.96, 0.56, 0.74), vec3(1.0, 0.82, 0.58), vUv.y);
-          vec3 col = mix(winterCol, summerCol, uSeasonBlend * 0.75);
+          vec3 winterCol = mix(uColB, uColA, smoothstep(0.08, 0.52, vUv.y));
+          winterCol = mix(winterCol, uColC, smoothstep(0.42, 0.90, vUv.y) * 0.65);
+          vec3 summerCol = mix(vec3(0.42, 0.56, 0.88), vec3(1.0, 0.84, 0.62), vUv.y);
+          vec3 col = mix(winterCol, summerCol, uSeasonBlend * 0.60);
 
-          float alpha = clamp(intensity * uOpacityScale * (1.0 + uPulse * 0.30) * uVisibility, 0.0, 0.36);
+          float alpha = clamp(intensity * uOpacityScale * 0.72 * (1.0 + uPulse * 0.25) * uVisibility, 0.0, 0.24);
           if (alpha < 0.004) discard;
           gl_FragColor = vec4(col, alpha);
         }
@@ -154,8 +154,8 @@ export function createDreamscape({ scene, state, textures }) {
   }
 
   const auroraSpecs = [
-    { radius: 17.5, arcSpan: Math.PI * 1.05, arcCenter: -0.15, baseY: 3.4, height: 8.0, phase: 0.4, seed: 1.2, op: 0.24 },
-    { radius: 21.5, arcSpan: Math.PI * 1.15, arcCenter: 0.30,  baseY: 4.5, height: 8.6, phase: 2.8, seed: 4.1, op: 0.17 }
+    { radius: 17.5, arcSpan: Math.PI * 1.05, arcCenter: -0.15, baseY: 3.8, height: 7.6, phase: 0.4, seed: 1.2, op: 0.20 },
+    { radius: 21.5, arcSpan: Math.PI * 1.15, arcCenter: 0.30,  baseY: 4.8, height: 8.2, phase: 2.8, seed: 4.1, op: 0.14 }
   ];
   auroraSpecs.forEach((sp) => {
     const mesh = new THREE.Mesh(createAuroraRibbonGeometry(sp), makeAuroraMaterial(sp.seed, sp.op));
@@ -168,19 +168,19 @@ export function createDreamscape({ scene, state, textures }) {
   // 2. Season-Reactive Bioluminescent Fireflies
   //    (Whisper-subtle in Winter Night -> Lush Glowing Swarm in Summer Mirror!)
   // =========================================================================
-  const FIREFLY_COUNT = 110;
+  const FIREFLY_COUNT = 135;
   const ffBasePos = new Float32Array(FIREFLY_COUNT * 3);
   const ffSeeds = new Float32Array(FIREFLY_COUNT * 4);
   for (let i = 0; i < FIREFLY_COUNT; i++) {
     const ang = Math.random() * Math.PI * 2;
-    const nearLake = i < 55;
-    const r = nearLake ? (1.8 + Math.random() * 6.8) : (1.6 + Math.random() * 5.2);
-    const y = nearLake ? (0.30 + Math.random() * 2.2) : (1.2 + Math.random() * 6.4);
+    const nearTree = i < 75;
+    const r = nearTree ? (1.2 + Math.random() * 3.8) : (2.4 + Math.random() * 6.0);
+    const y = nearTree ? (0.85 + Math.random() * 6.2) : (0.55 + Math.random() * 4.5);
     ffBasePos[i * 3] = Math.cos(ang) * r;
     ffBasePos[i * 3 + 1] = y;
     ffBasePos[i * 3 + 2] = Math.sin(ang) * r;
     ffSeeds[i * 4] = Math.random() * Math.PI * 2;
-    ffSeeds[i * 4 + 1] = 0.65 + Math.random() * 1.1;
+    ffSeeds[i * 4 + 1] = 0.72 + Math.random() * 1.15;
     ffSeeds[i * 4 + 2] = (Math.random() < 0.5 ? 1 : -1) * (0.04 + Math.random() * 0.08);
     ffSeeds[i * 4 + 3] = Math.random();
   }
@@ -222,26 +222,25 @@ export function createDreamscape({ scene, state, textures }) {
           position.y,
           position.x * sa + position.z * ca
         );
-        // Lightweight organic harmonic drift (avoids heavy 3D simplex noise in vertex shader)
         vec3 drift = vec3(
-          sin(t * 0.55 + base.y * 0.7 + aSeed.x) * 0.72,
-          cos(t * 0.48 + base.x * 0.6 + aSeed.x * 1.3) * 0.42,
-          sin(t * 0.52 + base.z * 0.7 - aSeed.x) * 0.72
+          sin(t * 0.55 + base.y * 0.7 + aSeed.x) * 0.65,
+          cos(t * 0.48 + base.x * 0.6 + aSeed.x * 1.3) * 0.38,
+          sin(t * 0.52 + base.z * 0.7 - aSeed.x) * 0.65
         );
-        vec3 pos = base + drift * (0.75 + uSeasonBlend * 0.55);
-        pos.y = max(0.24, pos.y);
+        vec3 pos = base + drift * (0.72 + uSeasonBlend * 0.45);
+        pos.y = max(0.32, pos.y);
 
         float breathe = 0.5 + 0.5 * sin(uTime * (1.2 + aSeed.y * 0.7) + aSeed.x);
-        // In winter only ~30% of fireflies whisper faintly; in summer mirror 100% glow richly!
-        float winterMask = smoothstep(0.68, 0.95, aSeed.w);
-        float seasonPresence = mix(winterMask * 0.45, 1.0, uSeasonBlend);
-        vGlow = pow(breathe, 1.8) * seasonPresence * (0.75 + uPulse * 0.35);
+        // Quiet in winter; lush luminous swarm in summer reflection!
+        float winterMask = smoothstep(0.76, 0.96, aSeed.w);
+        float seasonPresence = mix(winterMask * 0.35, 1.15, uSeasonBlend);
+        vGlow = pow(breathe, 1.55) * seasonPresence * (0.82 + uPulse * 0.32);
         vTint = aSeed.w;
 
         vec4 mvPos = modelViewMatrix * vec4(pos, 1.0);
         gl_Position = projectionMatrix * mvPos;
-        float size = (58.0 + aSeed.y * 72.0) * (0.70 + vGlow * 0.45) * uPixelRatio / max(1.2, -mvPos.z);
-        gl_PointSize = clamp(size, 3.5, 36.0);
+        float size = (64.0 + aSeed.y * 78.0) * (0.75 + vGlow * 0.45) * uPixelRatio / max(1.2, -mvPos.z);
+        gl_PointSize = clamp(size, 4.0, 40.0);
       }
     `,
     fragmentShader: `
@@ -257,12 +256,12 @@ export function createDreamscape({ scene, state, textures }) {
         float d = length(uv) * 2.0;
         if (d > 1.0) discard;
         float core = exp(-d * d * 11.0);
-        float halo = exp(-d * d * 3.0) * 0.42;
+        float halo = exp(-d * d * 2.8) * 0.48;
         vec3 winterCol = mix(vec3(1.0, 0.88, 0.56), uColA, 0.35);
-        vec3 summerCol = mix(vec3(1.0, 0.90, 0.52), vec3(0.56, 0.98, 0.72), smoothstep(0.3, 0.9, vTint));
+        vec3 summerCol = mix(vec3(1.0, 0.92, 0.48), vec3(0.68, 1.0, 0.58), smoothstep(0.35, 0.88, vTint));
         vec3 col = mix(winterCol, summerCol, uSeasonBlend);
-        col = mix(col, vec3(1.0, 0.99, 0.94), core * 0.75);
-        float alpha = clamp((core + halo) * vGlow * uVisibility, 0.0, 0.95);
+        col = mix(col, vec3(1.0, 0.99, 0.92), core * 0.78);
+        float alpha = clamp((core + halo) * vGlow * uVisibility, 0.0, 0.98);
         if (alpha < 0.006) discard;
         gl_FragColor = vec4(col, alpha);
       }

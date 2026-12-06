@@ -1,6 +1,6 @@
 /* global THREE */
 import { pulseAura } from '../utils.js';
-import { CARD_TEMPLATES } from '../config.js?v=6';
+import { CARD_TEMPLATES } from '../config.js?v=13';
 import { createLettersService } from '../api/lettersService.js?v=6';
 
 const SEAL_SVG_PATHS = {
@@ -441,11 +441,35 @@ export function setupModals({
     pulseAura();
   });
 
+  async function launchBreathWritingStar(points3D) {
+    try {
+      const created = await lettersService.createLetter({
+        to: '致星夜里的奶树',
+        body: '在冬夜的雪景球玻璃上呵气写下的字迹，已化作一缕星光飞入夜空星座。',
+        from: '玻璃窗前',
+        paper: 'velvet',
+        seal: 'star'
+      });
+      const entry = create3DHangingGreetingCard(created);
+      if (letterConstellation && typeof letterConstellation.addBreathStar === 'function') {
+        letterConstellation.addBreathStar(points3D, created, entry.index);
+      } else if (letterConstellation) {
+        letterConstellation.addLetterStar(created, entry.index, { animateAscent: true });
+      }
+      state.activeReadingCardIdx = entry.index;
+      sound.playFoley('reveal');
+      pulseAura();
+      return entry;
+    } catch (_) {
+      return null;
+    }
+  }
+
   function closeAllModals() {
     if (letterModal.classList.contains('open')) {
       setModalOpen(false);
     }
   }
 
-  return { openCardViewer, openLetterComposer, closeAllModals };
+  return { openCardViewer, openLetterComposer, launchBreathWritingStar, closeAllModals };
 }

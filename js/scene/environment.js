@@ -4,7 +4,7 @@ import {
   HAUTE_PALETTES,
   SNOW_GLOBE_CENTER_Y,
   SNOW_GLOBE_RADIUS
-} from '../config.js';
+} from '../config.js?v=13';
 
 export function createEnvironment({ scene, state, textures }) {
   const { warmGlowTex } = textures;
@@ -80,30 +80,30 @@ export function createEnvironment({ scene, state, textures }) {
           float wash = sNoise(vec2(az * 2.5 + uTime * 0.01, dir.y * 8.0));
           float skyGrad = smoothstep(0.46, 0.94, h + (wash - 0.5) * 0.04 * terrestrial);
 
-          // Winter: deep midnight Prussian indigo; Summer Mirror: warm twilight violet-sakura dusk
-          vec3 winterMid = mix(uMidColor, uChordSky, 0.36);
+          // Winter & Summer reflection both keep clean deep midnight indigo (never muddy purple/orange!)
+          vec3 winterMid = mix(uMidColor, uChordSky, 0.32);
           vec3 winterTop = uTopColor;
-          vec3 summerMid = vec3(0.16, 0.11, 0.25);
-          vec3 summerTop = vec3(0.05, 0.04, 0.13);
+          vec3 summerMid = vec3(0.055, 0.082, 0.175);
+          vec3 summerTop = vec3(0.018, 0.028, 0.072);
 
           vec3 midCol = mix(winterMid, summerMid, uSeasonBlend);
           vec3 topCol = mix(winterTop, summerTop, uSeasonBlend);
           vec3 sky = mix(midCol, topCol, skyGrad);
 
-          // Restrained distant horizon twilight glow (never overexposed white!)
-          float horizonBand = exp(-pow(abs(dir.y - 0.025) * 9.5, 2.0)) * terrestrial;
-          vec3 winterHoriz = mix(vec3(0.12, 0.24, 0.44), uAuroraA * 0.45, 0.28);
-          vec3 summerHoriz = vec3(0.42, 0.22, 0.34);
-          sky += mix(winterHoriz, summerHoriz, uSeasonBlend) * horizonBand * (0.38 + uBoost * 0.14);
+          // Restrained distant horizon twilight glow (indigo + subtle warm gold whisper)
+          float horizonBand = exp(-pow(abs(dir.y - 0.02) * 10.5, 2.0)) * terrestrial;
+          vec3 winterHoriz = mix(vec3(0.08, 0.16, 0.34), uAuroraA * 0.35, 0.22);
+          vec3 summerHoriz = vec3(0.14, 0.16, 0.32);
+          sky += mix(winterHoriz, summerHoriz, uSeasonBlend) * horizonBand * (0.30 + uBoost * 0.12);
 
-          // Faint high-altitude aurora whisper (restrained so stars & tree remain focal!)
+          // Faint high-altitude aurora whisper (indigo-gold, restrained so stars & tree remain focal!)
           float tDir = mix(1.0, -1.6, uTimeWarp);
           float w1 = sin(dir.x * 3.4 + uTime * 0.22 * tDir + sin(dir.z * 2.4)) * 0.5 + 0.5;
           float w2 = cos(dir.z * 4.5 - uTime * 0.18 * tDir + dir.x * 2.1) * 0.5 + 0.5;
-          float band = smoothstep(0.16, 0.44, dir.y) * (1.0 - smoothstep(0.48, 0.82, dir.y));
-          float veil = pow(w1 * w2, 2.1) * band * (0.14 + uBoost * 0.16 + uTimeWarp * 0.18) * terrestrial;
-          vec3 aurCol = mix(uAuroraB, uAuroraA, w1 * 0.55);
-          aurCol = mix(aurCol, vec3(0.95, 0.62, 0.78), uSeasonBlend * 0.58);
+          float band = smoothstep(0.18, 0.46, dir.y) * (1.0 - smoothstep(0.50, 0.82, dir.y));
+          float veil = pow(w1 * w2, 2.2) * band * (0.10 + uBoost * 0.12 + uTimeWarp * 0.16) * terrestrial;
+          vec3 aurCol = mix(uAuroraB, uAuroraA, w1 * 0.52);
+          aurCol = mix(aurCol, vec3(0.88, 0.64, 0.78), uSeasonBlend * 0.42);
           sky += aurCol * veil;
 
           // Pure deep-space black-indigo while orbiting Earth
@@ -277,9 +277,9 @@ export function createEnvironment({ scene, state, textures }) {
   }
 
   // =========================================================================
-  // 4. Real Planar Reflection Mirror Lake ("Another Season" Reflection!)
+  // 4. Crystal-Clear Planar Reflection Mirror Lake ("Summer Beneath the Water"!)
   // =========================================================================
-  const reflectionRT = new THREE.WebGLRenderTarget(512, 512, {
+  const reflectionRT = new THREE.WebGLRenderTarget(768, 768, {
     minFilter: THREE.LinearFilter,
     magFilter: THREE.LinearFilter,
     format: THREE.RGBAFormat
@@ -356,61 +356,61 @@ export function createEnvironment({ scene, state, textures }) {
 
         void main() {
           float r = length(vWorldXZ);
-          float edgeFade = 1.0 - smoothstep(11.0, 26.5, r);
+          float edgeFade = 1.0 - smoothstep(12.0, 27.0, r);
           if (edgeFade < 0.005) discard;
 
-          // Organic gentle water wave normals
-          float wA = wNoise(vec2(vWorldXZ.x * 0.9 + uTime * 0.18, vWorldXZ.y * 2.4 - uTime * 0.22));
-          float wB = wNoise(vec2(vWorldXZ.x * 2.1 - uTime * 0.14, vWorldXZ.y * 4.2 + uTime * 0.16));
-          vec2 waveDisp = vec2(wA - 0.5, wB - 0.5) * 0.016 * (1.0 + uTimeWarp * 0.8);
+          // Clean, delicate horizontal liquid-mirror ripples so the inverted summer sakura tree stays crystal-legible!
+          float bandA = sin(vWorldXZ.y * 5.2 + uTime * 1.15 + vWorldXZ.x * 0.35);
+          float bandB = sin(vWorldXZ.y * 10.5 - uTime * 0.85 - vWorldXZ.x * 0.55);
+          float micro = wNoise(vec2(vWorldXZ.x * 0.85 + uTime * 0.14, vWorldXZ.y * 3.4 - uTime * 0.18)) - 0.5;
+          vec2 waveDisp = vec2(
+            (bandA * 0.0042 + bandB * 0.0020 + micro * 0.0055),
+            (bandA * 0.0014 + micro * 0.0022)
+          ) * (1.0 + uTimeWarp * 0.85);
 
-          // Expanding interactive audio ripples + refraction push
+          // Expanding luminous note ripples synchronized with every plucked Nailong!
           vec3 ringSum = vec3(0.0);
           vec2 rippleDisp = vec2(0.0);
           for (int i = 0; i < 10; i++) {
             float age = uTime - uRippleTimes[i];
-            if (age > 0.0 && age < 4.4) {
+            if (age > 0.0 && age < 4.2) {
               vec2 delta = vWorldXZ - uRippleCenters[i];
               float d = length(delta);
-              float radius = age * 2.55;
-              float fade = 1.0 - age / 4.4;
-              float bandMain = exp(-pow((d - radius) * 3.6, 2.0)) * fade;
+              float radius = age * 2.65;
+              float fade = pow(1.0 - age / 4.2, 1.25);
+              float bandMain = exp(-pow((d - radius) * 4.2, 2.0)) * fade;
+              float bandEcho = exp(-pow((d - max(0.0, radius - 0.45)) * 5.0, 2.0)) * fade * 0.42;
+              float combined = bandMain + bandEcho;
               if (d > 0.01) {
-                rippleDisp += (delta / d) * bandMain * 0.022;
+                rippleDisp += (delta / d) * combined * 0.018;
               }
-              vec3 rCol = mix(uLakeGlowA, uLakeGlowB, clamp(age * 0.30, 0.0, 1.0));
-              ringSum += rCol * bandMain * 0.58;
+              vec3 rCol = mix(vec3(1.0, 0.90, 0.58), vec3(0.66, 0.82, 1.0), clamp(age * 0.25, 0.0, 0.65));
+              ringSum += rCol * combined * 0.62;
             }
           }
 
-          // Sample true planar reflection of the OPPOSITE SEASON world!
+          // Sample crisp planar reflection of the OPPOSITE SEASON world (Winter -> Summer Sakura & Fireflies!)
           vec2 reflUv = (vReflClip.xy / max(0.0001, vReflClip.w)) * 0.5 + 0.5;
-          reflUv = clamp(reflUv + waveDisp + rippleDisp, 0.004, 0.996);
+          reflUv = clamp(reflUv + waveDisp + rippleDisp, 0.003, 0.997);
           vec3 reflCol = texture2D(tReflection, reflUv).rgb;
 
-          // Subtle opposite-season tint signature on the mirror surface:
-          // Winter surface -> reflects warm Summer Sakura / Firefly twilight;
-          // Summer surface -> reflects crisp Winter Cobalt snowlight!
-          vec3 reflSignature = mix(vec3(1.06, 0.92, 1.04), vec3(0.84, 0.95, 1.14), uSeasonBlend);
-          reflCol *= reflSignature;
+          // Crisp clarity boost (NO muddy purple tint!)
+          vec3 reflBalance = mix(vec3(1.04, 1.00, 1.04), vec3(0.92, 0.98, 1.08), uSeasonBlend);
+          reflCol *= reflBalance;
 
-          // Physical grazing-angle Fresnel so near water reveals deep dark indigo while grazing water mirrors vividly
+          // Physical grazing-angle Fresnel revealing deep dark indigo water + vivid inverted tree reflection
           vec3 viewDir = normalize(cameraPosition - vWorldPos);
           float ndv = clamp(abs(viewDir.y), 0.0, 1.0);
-          float fresnel = mix(0.46, 0.92, pow(1.0 - ndv, 2.1));
+          float fresnel = mix(0.62, 0.96, pow(1.0 - ndv, 1.85));
 
-          vec3 deepWater = mix(vec3(0.014, 0.026, 0.062), vec3(0.032, 0.018, 0.055), uSeasonBlend);
-          float centerGlow = exp(-r * r * 0.055) * (0.14 + uAudioPulse * 0.09);
+          vec3 deepWater = vec3(0.010, 0.020, 0.048);
+          vec3 col = mix(deepWater, reflCol, fresnel * 0.90) + ringSum;
 
-          vec3 col = mix(deepWater, reflCol, fresnel * 0.84)
-            + uLakeGlowA * centerGlow * (0.65 + 0.35 * wA)
-            + ringSum;
+          // Subtle crisp moonlight-gold shimmer right where the snow-globe pedestal meets the mirror lake (r = 4.22)
+          float baseLine = exp(-pow((r - 4.22) * 3.8, 2.0)) * (0.14 + 0.05 * bandA);
+          col += mix(vec3(1.0, 0.86, 0.52), vec3(0.65, 0.80, 1.0), 0.45) * baseLine;
 
-          // Soft shimmering snow-globe footprint rim on the lake
-          float globeFootprint = exp(-pow((r - 5.2) * 2.2, 2.0)) * 0.10;
-          col += mix(uLakeGlowA, vec3(0.82, 0.92, 1.0), 0.5) * globeFootprint;
-
-          float alpha = clamp((0.88 + length(ringSum) * 0.25) * edgeFade, 0.0, 0.96);
+          float alpha = clamp((0.92 + length(ringSum) * 0.22) * edgeFade, 0.0, 0.98);
           gl_FragColor = vec4(col, alpha);
         }
       `
@@ -457,23 +457,25 @@ export function createEnvironment({ scene, state, textures }) {
   }
 
   // =========================================================================
+  // =========================================================================
   // 5. Real Snow-Globe Confined Snow (Strictly INSIDE the Glass Sphere!)
+  //    Snowflakes glint warm gold as they pass through the top Star's Tyndall light cone!
   //    + Opposite-Season Drifting Sakura Petals (Summer Night Mirror World)
   // =========================================================================
-  const SNOW_COUNT = 520;
-  const GLOBE_INNER_R = SNOW_GLOBE_RADIUS - 0.36;
+  const SNOW_COUNT = 540;
+  const GLOBE_INNER_R = SNOW_GLOBE_RADIUS - 0.34;
+  const SNOW_FLOOR_Y = 0.56;
   const snowGeo = new THREE.BufferGeometry();
   const snowPos = new Float32Array(SNOW_COUNT * 3);
   const snowVel = new Float32Array(SNOW_COUNT * 3); // vx, vy, vz
   const snowSeed = new Float32Array(SNOW_COUNT);
 
   function randomInsideGlobe(outArr, idx3, topBias = false) {
-    // Rejection sample inside sphere centered at (0, SNOW_GLOBE_CENTER_Y, 0) with y >= 0.24
     for (let tries = 0; tries < 16; tries++) {
       const rx = (Math.random() * 2 - 1) * GLOBE_INNER_R;
       const ry = topBias
-        ? (SNOW_GLOBE_CENTER_Y + (0.25 + Math.random() * 0.72) * GLOBE_INNER_R)
-        : (0.24 + Math.random() * (SNOW_GLOBE_CENTER_Y + GLOBE_INNER_R - 0.35));
+        ? (SNOW_GLOBE_CENTER_Y + (0.24 + Math.random() * 0.72) * GLOBE_INNER_R)
+        : (SNOW_FLOOR_Y + Math.random() * (SNOW_GLOBE_CENTER_Y + GLOBE_INNER_R - SNOW_FLOOR_Y - 0.12));
       const rz = (Math.random() * 2 - 1) * GLOBE_INNER_R;
       const dy = ry - SNOW_GLOBE_CENTER_Y;
       if (rx * rx + dy * dy + rz * rz <= GLOBE_INNER_R * GLOBE_INNER_R) {
@@ -496,27 +498,83 @@ export function createEnvironment({ scene, state, textures }) {
     snowSeed[i] = Math.random() * Math.PI * 2;
   }
   snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
-  const snowMat = new THREE.PointsMaterial({
-    size: 0.125,
-    map: warmGlowTex,
-    color: 0xeef6ff,
+  snowGeo.setAttribute('aSeed', new THREE.BufferAttribute(snowSeed, 1));
+
+  const snowUniforms = {
+    uTime: { value: 0 },
+    uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 1.75) },
+    uSizeScale: { value: 1.0 },
+    uColor: { value: new THREE.Color(0xeef6ff) },
+    uOpacity: { value: 0.82 }
+  };
+
+  const snowMat = new THREE.ShaderMaterial({
     transparent: true,
-    opacity: 0.80,
+    depthWrite: false,
     blending: THREE.AdditiveBlending,
-    depthWrite: false
+    uniforms: snowUniforms,
+    vertexShader: `
+      uniform float uTime;
+      uniform float uPixelRatio;
+      uniform float uSizeScale;
+      attribute float aSeed;
+      varying float vRayGlint;
+      varying float vTwinkle;
+      void main() {
+        // Compute proximity to the diagonal Tyndall light cone pouring down from the Bethlehem Star (0, 7.71, 0)
+        float hBelow = clamp(7.9 - position.y, 0.0, 7.4);
+        float coneRadius = 0.65 + hBelow * 0.34;
+        float horizDist = length(position.xz);
+        float inShaft = 1.0 - smoothstep(coneRadius * 0.45, coneRadius * 1.15, horizDist);
+        float rayBeat = 0.5 + 0.5 * sin(uTime * 5.8 + aSeed * 11.0 + position.y * 2.4);
+        vRayGlint = inShaft * smoothstep(0.15, 1.0, rayBeat) * smoothstep(0.6, 4.5, position.y);
+        vTwinkle = 0.55 + 0.45 * sin(uTime * 2.6 + aSeed * 7.0);
+
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        gl_Position = projectionMatrix * mv;
+        float sz = (24.0 + 16.0 * fract(aSeed * 3.17) + vRayGlint * 24.0) * uSizeScale * uPixelRatio / max(1.4, -mv.z);
+        gl_PointSize = clamp(sz, 2.2, 26.0);
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 uColor;
+      uniform float uOpacity;
+      varying float vRayGlint;
+      varying float vTwinkle;
+      void main() {
+        vec2 uv = gl_PointCoord - 0.5;
+        float d = length(uv) * 2.0;
+        if (d > 1.0) discard;
+        float core = exp(-d * d * 7.2);
+        float halo = exp(-d * d * 2.4) * 0.42;
+        // Delicate diamond sparkle when crossing a Tyndall shaft
+        float starCross = (exp(-abs(uv.x) * 20.0) * exp(-abs(uv.y) * 5.0) + exp(-abs(uv.y) * 20.0) * exp(-abs(uv.x) * 5.0)) * vRayGlint * 0.65;
+        vec3 col = mix(uColor, vec3(1.0, 0.92, 0.66), clamp(vRayGlint * 0.85, 0.0, 1.0));
+        float alpha = clamp((core + halo + starCross) * (0.68 + 0.32 * vTwinkle + vRayGlint * 0.55) * uOpacity, 0.0, 0.98);
+        gl_FragColor = vec4(col, alpha);
+      }
+    `
+  });
+  // Keep backward compatibility with controls.js setting snowMat.size / snowMat.color
+  Object.defineProperty(snowMat, 'size', {
+    get() { return snowUniforms.uSizeScale.value * 0.125; },
+    set(v) { snowUniforms.uSizeScale.value = clamp(v / 0.125, 0.5, 2.2); }
+  });
+  Object.defineProperty(snowMat, 'color', {
+    get() { return snowUniforms.uColor.value; }
   });
   const snowPoints = new THREE.Points(snowGeo, snowMat);
   scene.add(snowPoints);
 
-  // Opposite-Season Cherry Blossom Petals (bloom in Summer Mirror World & Lake Reflection!)
-  const SAKURA_COUNT = 140;
+  // Opposite-Season Cherry Blossom Petals (lush in Summer Mirror World & Lake Reflection!)
+  const SAKURA_COUNT = 220;
   const sakuraGeo = new THREE.BufferGeometry();
   const sakuraPos = new Float32Array(SAKURA_COUNT * 3);
   const sakuraSeed = new Float32Array(SAKURA_COUNT * 2);
   for (let i = 0; i < SAKURA_COUNT; i++) {
     randomInsideGlobe(sakuraPos, i * 3, false);
     sakuraSeed[i * 2] = Math.random() * Math.PI * 2;
-    sakuraSeed[i * 2 + 1] = 0.55 + Math.random() * 0.9;
+    sakuraSeed[i * 2 + 1] = 0.65 + Math.random() * 0.95;
   }
   sakuraGeo.setAttribute('position', new THREE.BufferAttribute(sakuraPos, 3));
   sakuraGeo.setAttribute('aSeed', new THREE.BufferAttribute(sakuraSeed, 2));
@@ -541,7 +599,7 @@ export function createEnvironment({ scene, state, textures }) {
         vPhase = aSeed.x + uTime * 1.8;
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
         gl_Position = projectionMatrix * mv;
-        gl_PointSize = (64.0 * aSeed.y) * uPixelRatio / max(1.4, -mv.z);
+        gl_PointSize = (72.0 * aSeed.y) * uPixelRatio / max(1.4, -mv.z);
       }
     `,
     fragmentShader: `
@@ -552,11 +610,10 @@ export function createEnvironment({ scene, state, textures }) {
         float ca = cos(vPhase);
         float sa = sin(vPhase);
         vec2 r = vec2(uv.x * ca - uv.y * sa, uv.x * sa + uv.y * ca);
-        // Sculpted delicate cherry blossom petal silhouette
         float petal = length(vec2(r.x * 2.1, r.y * 1.35 + abs(r.x) * 0.35));
         if (petal > 0.52) discard;
-        float soft = 1.0 - smoothstep(0.28, 0.52, petal);
-        vec3 col = mix(vec3(1.0, 0.68, 0.80), vec3(1.0, 0.93, 0.96), soft * 0.72);
+        float soft = 1.0 - smoothstep(0.26, 0.52, petal);
+        vec3 col = mix(vec3(1.0, 0.66, 0.80), vec3(1.0, 0.94, 0.97), soft * 0.75);
         gl_FragColor = vec4(col, soft * uOpacity);
       }
     `
@@ -565,71 +622,73 @@ export function createEnvironment({ scene, state, textures }) {
   sakuraPoints.visible = false;
   scene.add(sakuraPoints);
 
-  // Floating Summer Mirror Water-Lantern Blossoms (drift inside Winter's lake reflection & bloom in Summer!)
-  const WATER_LANTERN_COUNT = 14;
+  // Subtle Summer Lotus Water-Lanterns (ONLY visible when actually crossed into Summer, kept out of Winter lake reflection so reflection stays razor-clean!)
+  const WATER_LANTERN_COUNT = 10;
   const waterLanternGroup = new THREE.Group();
   waterLanternGroup.visible = false;
   scene.add(waterLanternGroup);
 
-  const wlBaseGeo = new THREE.CylinderGeometry(0.16, 0.12, 0.05, 10);
+  const wlBaseGeo = new THREE.CylinderGeometry(0.14, 0.10, 0.04, 10);
   const wlBaseMat = new THREE.MeshBasicMaterial({ color: 0x3a2018, transparent: true, opacity: 0 });
-  const wlCupGeo = new THREE.CylinderGeometry(0.13, 0.10, 0.22, 10, 1, false);
-  const wlCupMat = new THREE.MeshBasicMaterial({ color: 0xffd280, transparent: true, opacity: 0 });
+  const wlCupGeo = new THREE.CylinderGeometry(0.11, 0.08, 0.18, 10, 1, false);
+  const wlCupMat = new THREE.MeshBasicMaterial({ color: 0xffe09c, transparent: true, opacity: 0 });
   const waterLanterns = [];
   for (let i = 0; i < WATER_LANTERN_COUNT; i++) {
     const ang = (i / WATER_LANTERN_COUNT) * Math.PI * 2 + 0.35;
-    const rad = 3.5 + (i % 4) * 1.45 + Math.random() * 0.6;
+    const rad = 5.4 + (i % 3) * 1.65 + Math.random() * 0.6;
     const holder = new THREE.Group();
     holder.position.set(Math.cos(ang) * rad, 0.08, Math.sin(ang) * rad);
-    const sc = 0.8 + (i % 3) * 0.22;
+    const sc = 0.72 + (i % 3) * 0.16;
     holder.scale.setScalar(sc);
     holder.add(new THREE.Mesh(wlBaseGeo, wlBaseMat));
     const cup = new THREE.Mesh(wlCupGeo, wlCupMat);
-    cup.position.y = 0.12;
+    cup.position.y = 0.10;
     holder.add(cup);
     const glow = new THREE.Sprite(new THREE.SpriteMaterial({
       map: warmGlowTex,
-      color: i % 2 === 0 ? 0xffcb74 : 0xffa6c4,
+      color: 0xffd98a,
       transparent: true,
       opacity: 0,
       blending: THREE.AdditiveBlending,
       depthWrite: false
     }));
-    glow.scale.set(1.25, 1.25, 1);
-    glow.position.y = 0.14;
+    glow.scale.set(0.85, 0.85, 1);
+    glow.position.y = 0.12;
     holder.add(glow);
     waterLanternGroup.add(holder);
-    waterLanterns.push({ holder, glow, ang, rad, speed: 0.035 + (i % 3) * 0.015, phase: i * 1.3 });
+    waterLanterns.push({ holder, glow, ang, rad, speed: 0.030 + (i % 3) * 0.014, phase: i * 1.3 });
   }
 
   const weatherCols = [
     new THREE.Color(0xeef6ff),
     new THREE.Color(0xffe4a8),
-    new THREE.Color(0xb8ffdf),
+    new THREE.Color(0xd8f5e8),
     new THREE.Color(0xffffff)
   ];
   const warpGoldCol = new THREE.Color(0xffe69c);
 
   let lastSpaceDarkness = 0;
 
-  function applySeasonVisuals(effectiveSeason) {
+  function applySeasonVisuals(effectiveSeason, { isReflectionPass = false } = {}) {
     skyUniforms.uSeasonBlend.value = effectiveSeason;
     iceUniforms.uSeasonBlend.value = effectiveSeason;
-    // Winter shows snow inside the globe; Summer shows sakura petals + glowing lotus water lanterns!
     const snowVis = (1.0 - effectiveSeason * 0.88) * (1.0 - lastSpaceDarkness);
-    snowMat.opacity = clamp(0.80 * snowVis, 0, 0.92);
-    snowPoints.visible = snowMat.opacity > 0.015;
+    snowUniforms.uOpacity.value = clamp(0.82 * snowVis, 0, 0.94);
+    snowPoints.visible = snowUniforms.uOpacity.value > 0.015;
 
     const sakVis = effectiveSeason * (1.0 - lastSpaceDarkness);
-    sakuraUniforms.uOpacity.value = clamp(sakVis * 0.90, 0, 0.95);
+    sakuraUniforms.uOpacity.value = clamp(sakVis * 0.94, 0, 0.98);
     sakuraPoints.visible = sakVis > 0.02;
 
-    const wlVis = clamp(effectiveSeason * (1.0 - lastSpaceDarkness) * (1.0 - (state.outroBlend || 0)), 0, 1);
+    // Keep water lanterns OUT of the planar reflection pass so they never smear as orange blobs on the water!
+    const wlVis = isReflectionPass
+      ? 0.0
+      : clamp(effectiveSeason * (1.0 - lastSpaceDarkness) * (1.0 - (state.outroBlend || 0)), 0, 1);
     waterLanternGroup.visible = wlVis > 0.03;
-    wlBaseMat.opacity = wlVis * 0.85;
-    wlCupMat.opacity = wlVis * 0.92;
+    wlBaseMat.opacity = wlVis * 0.80;
+    wlCupMat.opacity = wlVis * 0.88;
     for (let i = 0; i < waterLanterns.length; i++) {
-      waterLanterns[i].glow.material.opacity = wlVis * 0.72;
+      waterLanterns[i].glow.material.opacity = wlVis * 0.56;
     }
   }
 
@@ -651,19 +710,20 @@ export function createEnvironment({ scene, state, textures }) {
     starfieldUniforms.uAudioPulse.value = state.audioPulse;
     starfieldUniforms.uTimeWarp.value = tw;
     sakuraUniforms.uTime.value = elapsed;
+    snowUniforms.uTime.value = elapsed;
 
     skyUniforms.uTopColor.value.lerp(paletteTargets.skyTop, cRate);
     skyUniforms.uMidColor.value.lerp(paletteTargets.skyMid, cRate);
     skyUniforms.uAuroraA.value.lerp(paletteTargets.auroraA, cRate);
     skyUniforms.uAuroraB.value.lerp(paletteTargets.auroraB, cRate);
-    skyUniforms.uBoost.value = state.auroraBoost + state.audioPulse * 0.20 + state.resonance * 0.28;
+    skyUniforms.uBoost.value = state.auroraBoost + state.audioPulse * 0.18 + state.resonance * 0.24;
 
     iceUniforms.uLakeGlowA.value.lerp(paletteTargets.lakeGlow, cRate);
     iceUniforms.uLakeGlowB.value.lerp(paletteTargets.lakeSecondary, cRate);
 
     const wIdx = clamp(state.weatherMode, 0, 3);
-    snowMat.color.copy(weatherCols[wIdx]);
-    if (tw > 0.02) snowMat.color.lerp(warpGoldCol, tw * 0.55);
+    snowUniforms.uColor.value.copy(weatherCols[wIdx]);
+    if (tw > 0.02) snowUniforms.uColor.value.lerp(warpGoldCol, tw * 0.55);
 
     applySeasonVisuals(state.seasonBlend);
 
@@ -749,10 +809,10 @@ export function createEnvironment({ scene, state, textures }) {
         snowVel[i3 + 2] *= -0.35;
       }
 
-      // Respawn softly at upper dome interior when flake touches lake floor
-      if (y < 0.24) {
+      // Respawn softly at upper dome interior when flake settles on interior snow mound
+      if (y < SNOW_FLOOR_Y) {
         if (shake > 0.15) {
-          y = 0.26;
+          y = SNOW_FLOOR_Y + 0.04;
           snowVel[i3 + 1] = Math.abs(snowVel[i3 + 1]) * 0.65 + shake * 1.8;
         } else {
           randomInsideGlobe(pArr, i3, true);
@@ -775,7 +835,7 @@ export function createEnvironment({ scene, state, textures }) {
       let y = sakArr[i3 + 1] - (0.34 + (sd % 0.45)) * dt * lerp(1.0, -0.9, tw);
       let z = sakArr[i3 + 2] + Math.cos(elapsed * 0.75 + sd) * 0.36 * dt;
       const dy = y - SNOW_GLOBE_CENTER_Y;
-      if (y < 0.26 || x * x + dy * dy + z * z > rMax2) {
+      if (y < SNOW_FLOOR_Y || x * x + dy * dy + z * z > rMax2) {
         randomInsideGlobe(sakArr, i3, true);
       } else {
         sakArr[i3] = x;
@@ -819,8 +879,9 @@ export function createEnvironment({ scene, state, textures }) {
     const safeDpr = Math.min(dpr, 1.75);
     starfieldUniforms.uPixelRatio.value = safeDpr;
     sakuraUniforms.uPixelRatio.value = safeDpr;
-    const rw = clamp(Math.round(window.innerWidth * 0.45), 256, 640);
-    const rh = clamp(Math.round(window.innerHeight * 0.45), 256, 640);
+    snowUniforms.uPixelRatio.value = safeDpr;
+    const rw = clamp(Math.round(window.innerWidth * 0.56), 384, 768);
+    const rh = clamp(Math.round(window.innerHeight * 0.56), 384, 768);
     reflectionRT.setSize(rw, rh);
   }
 
