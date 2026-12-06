@@ -117,6 +117,7 @@ export function setupControls({
           clearTimeout(state.concertTimer);
           state.concertTimer = null;
         }
+        concertExpectedAtMs = 0;
         scheduleNextConcertStep();
       } else {
         const noteInfo = sound.playTimeMachineStep(0, { fromAuto: false });
@@ -498,12 +499,18 @@ export function setupControls({
     });
   });
 
-  // Auto Concert (unhurried dreamy rhythm + Mirror Crossing on "go back in time" + Windowsill Outro at song end!)
+  // Auto Concert (Exact original-song BPM with drift-compensated clock + Mirror Crossing on climax!)
   const autoConcertBtn = document.getElementById('autoConcertBtn');
   let autoMochiCursor = 0;
+  let concertExpectedAtMs = 0;
 
   function scheduleNextConcertStep() {
     if (!state.autoConcert) return;
+    const nowMs = performance.now();
+    if (!concertExpectedAtMs || Math.abs(nowMs - concertExpectedAtMs) > 1200) {
+      concertExpectedAtMs = nowMs;
+    }
+
     const m = mochiItems[autoMochiCursor % mochiItems.length];
     autoMochiCursor = (autoMochiCursor + 3) % Math.max(1, mochiItems.length);
     const pan = m ? clamp(m.curPos.x / 3.8, -0.75, 0.75) : 0;
@@ -512,16 +519,17 @@ export function setupControls({
     state.resonance = clamp(state.resonance + (noteInfo.chorus ? 0.08 : 0.055), 0, 1);
 
     if (m) {
-      m.squishVel -= 3.6;
-      m.hopVel = Math.max(m.hopVel, 1.35);
-      m.velZ += 2.2;
+      const accent = noteInfo.hasChordHit || noteInfo.climax ? 1.15 : 0.85;
+      m.squishVel -= 3.2 * accent;
+      m.hopVel = Math.max(m.hopVel, 1.25 * accent);
+      m.velZ += 2.0 * accent;
       m.hoverGlow = 0.98;
       if (lightUpMochi) lightUpMochi(m);
       constellations.onTimeMachineNotePlayed(m, noteInfo);
       triggerIceRipple(clamp(m.curPos.x * 0.65, -5.5, 5.5), clamp(m.curPos.z * 0.65, -5.5, 5.5));
     }
 
-    // "I wish I could go back in time" -> pierce the mirror lake & cross into the other season!
+    // Song climax -> pierce the mirror lake & cross into the opposite season!
     if (noteInfo.climax) {
       triggerTimeMachineClimax();
       setTimeWarp(!state.mirrorWorldActive);
@@ -534,8 +542,11 @@ export function setupControls({
       }, 900);
     }
 
-    const delayMs = Math.round((noteInfo.nextDelayMs || 420) * 1.18);
-    state.concertTimer = setTimeout(scheduleNextConcertStep, delayMs);
+    // Exact original-tempo beat scheduling with drift compensation (zero 1.18x drag!)
+    const stepMs = Math.max(115, noteInfo.nextDelayMs || 380);
+    concertExpectedAtMs += stepMs;
+    const waitMs = Math.max(16, Math.round(concertExpectedAtMs - performance.now()));
+    state.concertTimer = setTimeout(scheduleNextConcertStep, waitMs);
   }
 
   function setAutoConcert(on) {
@@ -545,6 +556,7 @@ export function setupControls({
       clearTimeout(state.concertTimer);
       state.concertTimer = null;
     }
+    concertExpectedAtMs = 0;
     if (state.autoConcert) {
       setOutroReveal(false, true);
       sound.cancelQuantizedQueue();

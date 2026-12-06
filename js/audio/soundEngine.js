@@ -1,5 +1,5 @@
 import { clamp, midiToHz, midiToName } from '../utils.js';
-import { CHORD_VOICINGS, SONG_LIBRARY } from './timeMachineScore.js?v=6';
+import { CHORD_VOICINGS, SONG_LIBRARY } from './timeMachineScore.js?v=7';
 
 export function createSoundEngine({ onAudioPulse, onHarmonicShift } = {}) {
   let ctx = null;
@@ -483,9 +483,82 @@ export function createSoundEngine({ onAudioPulse, onHarmonicShift } = {}) {
     });
   }
 
+  // Sample-accurate rhythmic accompaniment pulse during Auto Concert:
+  // Gives every song its authentic groove (sleigh-bell bounce, 6/8 & 12/8 waltz sway,
+  // 80s pulsing synth-bass, lo-fi Rhodes pocket, or broken felt-piano arpeggios)!
+  function playGroovePulse(chordName, stepDurSec, beatSec, groove, ac, now, panX = 0, isChorus = false) {
+    const voicing = CHORD_VOICINGS[chordName];
+    if (!voicing || !voicing.length) return;
+
+    // Schedule delicate rhythmic sub-pulses across sustained melody notes (> 0.65 beat)
+    const pulseStep = groove === 'waltz' ? beatSec : (groove === 'festive' || groove === 'synthpop' ? beatSec * 0.5 : beatSec * 0.5);
+    if (pulseStep < 0.14 || stepDurSec < pulseStep * 1.15) return;
+
+    const maxPulses = Math.min(6, Math.floor((stepDurSec - 0.04) / pulseStep));
+    for (let k = 1; k <= maxPulses; k++) {
+      const t = now + k * pulseStep;
+
+      if (groove === 'festive' && k % 2 === 1) {
+        // Delicate crystalline sleigh-bell shimmer on backbeats (Mariah Carey bounce!)
+        const bellNotes = [voicing[2] + 24, voicing[3] + 24];
+        bellNotes.forEach((bm, bi) => {
+          const osc = ac.createOscillator();
+          const g = ac.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(midiToHz(bm) * (1 + bi * 0.004), t);
+          g.gain.setValueAtTime(0.0004, t);
+          g.gain.linearRampToValueAtTime(isChorus ? 0.018 : 0.012, t + 0.006);
+          g.gain.exponentialRampToValueAtTime(0.0003, t + 0.19);
+          osc.connect(g);
+          connectWithPan(g, ac, clamp(panX * 0.25 + (bi === 0 ? -0.35 : 0.35), -0.65, 0.65), true, false);
+          osc.start(t);
+          osc.stop(t + 0.22);
+        });
+      }
+
+      // Soft left-hand bass / broken-chord accompaniment note locked to the groove
+      const isStrongPulse = (groove === 'waltz') ? (k % 3 === 0) : (k % 2 === 0);
+      const midi = isStrongPulse
+        ? voicing[0]
+        : voicing[1 + ((k - 1) % Math.max(1, voicing.length - 1))];
+      const osc = ac.createOscillator();
+      const filt = ac.createBiquadFilter();
+      const g = ac.createGain();
+
+      osc.type = (groove === 'synthpop' && isStrongPulse) ? 'triangle' : 'sine';
+      osc.frequency.setValueAtTime(midiToHz(midi), t);
+
+      filt.type = 'lowpass';
+      filt.frequency.setValueAtTime(isStrongPulse ? 880 : 1420, t);
+      filt.frequency.exponentialRampToValueAtTime(420, t + Math.min(0.85, pulseStep * 1.4));
+
+      const baseAmp = isChorus ? 0.044 : 0.034;
+      const peak = baseAmp * (isStrongPulse ? 1.15 : 0.78);
+      const dur = clamp(pulseStep * (groove === 'synthpop' ? 0.95 : 1.35), 0.22, 0.95);
+      g.gain.setValueAtTime(0.0004, t);
+      g.gain.linearRampToValueAtTime(peak, t + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0004, t + dur);
+
+      osc.connect(filt).connect(g);
+      connectWithPan(g, ac, clamp(panX * 0.22 + (isStrongPulse ? -0.18 : 0.18), -0.55, 0.55), true, false);
+      osc.start(t);
+      osc.stop(t + dur + 0.05);
+    }
+  }
+
   // Lead voice: switches character gracefully between dreamy Rhodes ('rhodes'),
-  // warm Felt Piano ('piano'), and crystalline Snow-Globe Celesta ('celesta')!
-  function synthTimeMachineLead(midi, ac, now, panX = 0, isChorus = false, isClimax = false) {
+  // warm Felt Piano ('piano'), and crystalline Snow-Globe Celesta ('celesta'),
+  // with duration-aware rhythmic articulation so 8th notes dance & holds sing!
+  function synthTimeMachineLead(
+    midi,
+    ac,
+    now,
+    panX = 0,
+    isChorus = false,
+    isClimax = false,
+    stepDurSec = 0.45,
+    isAccent = true
+  ) {
     const freq = midiToHz(midi);
     const isPiano = currentSong.timbre === 'piano';
     const isCelesta = currentSong.timbre === 'celesta';
@@ -513,20 +586,24 @@ export function createSoundEngine({ onAudioPulse, onHarmonicShift } = {}) {
     const spGain = ac.createGain();
     const voiceBus = ac.createGain();
 
-    const amp = isClimax ? 0.23 : (isChorus ? 0.205 : 0.185);
-    const tail = isClimax ? 2.85 : (isCelesta ? 2.35 : (isPiano ? 2.10 : 1.65));
+    const dynamicScale = isClimax ? 1.12 : (isAccent ? 1.04 : 0.86);
+    const amp = (isClimax ? 0.23 : (isChorus ? 0.205 : 0.185)) * dynamicScale;
+    const baseTail = isClimax ? 2.85 : (isCelesta ? 2.25 : (isPiano ? 2.05 : 1.65));
+    const tail = isClimax
+      ? baseTail
+      : clamp(stepDurSec * (isCelesta ? 2.6 : 2.35), 0.58, baseTail);
 
     fundGain.gain.setValueAtTime(0.0008, now);
-    fundGain.gain.linearRampToValueAtTime(amp, now + (isCelesta ? 0.004 : (isPiano ? 0.008 : 0.014)));
+    fundGain.gain.linearRampToValueAtTime(amp, now + (isCelesta ? 0.004 : (isPiano ? 0.008 : 0.012)));
     fundGain.gain.exponentialRampToValueAtTime(0.0008, now + tail);
 
     tineGain.gain.setValueAtTime(0.0006, now);
     tineGain.gain.linearRampToValueAtTime(amp * (isCelesta ? 0.44 : (isPiano ? 0.56 : 0.36)), now + 0.005);
-    tineGain.gain.exponentialRampToValueAtTime(0.0005, now + (isCelesta ? 1.10 : (isPiano ? 0.78 : 0.36)));
+    tineGain.gain.exponentialRampToValueAtTime(0.0005, now + Math.min(tail * 0.65, isCelesta ? 1.05 : (isPiano ? 0.78 : 0.36)));
 
     spGain.gain.setValueAtTime(0.0004, now);
     spGain.gain.linearRampToValueAtTime(amp * (isCelesta ? (isChorus ? 0.28 : 0.20) : (isPiano ? 0.20 : (isChorus ? 0.14 : 0.085))), now + 0.004);
-    spGain.gain.exponentialRampToValueAtTime(0.0004, now + (isCelesta ? 0.56 : (isPiano ? 0.34 : 0.22)));
+    spGain.gain.exponentialRampToValueAtTime(0.0004, now + Math.min(tail * 0.45, isCelesta ? 0.54 : (isPiano ? 0.34 : 0.22)));
 
     const toneFilter = ac.createBiquadFilter();
     toneFilter.type = 'lowpass';
@@ -692,9 +769,24 @@ export function createSoundEngine({ onAudioPulse, onHarmonicShift } = {}) {
     const now = ac.currentTime;
 
     try {
-      synthTimeMachineLead(playStep.m, ac, now, panX, noteInfo.chorus, noteInfo.climax);
+      const stepDurSec = (playStep.ms || 420) / 1000;
+      const beatSec = 60 / (playStep.bpm || currentSong.bpm || 96);
+      const isAccent = Boolean(playStep.c || playStep.climax || (playStep.b || 1) >= 1.5);
+      synthTimeMachineLead(playStep.m, ac, now, panX, noteInfo.chorus, noteInfo.climax, stepDurSec, isAccent);
       if (playStep.c) {
         playChordSwell(playStep.c, ac, now, panX, noteInfo.climax ? 1.35 : 1.0, fromAuto);
+      }
+      if (fromAuto && activeChordName) {
+        playGroovePulse(
+          activeChordName,
+          stepDurSec,
+          beatSec,
+          currentSong.groove || 'ballad',
+          ac,
+          now,
+          panX,
+          noteInfo.chorus
+        );
       }
     } catch (_) {}
 
@@ -933,8 +1025,8 @@ export function createSoundEngine({ onAudioPulse, onHarmonicShift } = {}) {
 
   function fireQuantizedBrush(payload) {
     const noteInfo = playTimeMachineStep(payload.panX);
-    const maxBeat = noteInfo.climax ? 960 : 820;
-    const beatMs = clamp(Math.round((noteInfo.nextDelayMs || 420) * 1.08), 340, maxBeat);
+    const maxBeat = noteInfo.climax ? 960 : 780;
+    const beatMs = clamp(Math.round((noteInfo.nextDelayMs || 380) * 0.92), 150, maxBeat);
     nextBeatAllowedMs = performance.now() + beatMs;
     if (payload.onFire) payload.onFire(payload.mochiItem, noteInfo);
   }

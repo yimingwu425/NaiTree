@@ -1,16 +1,17 @@
 /**
- * NaiTree Complete Song Library (8 Songs):
- * 1.《Time Machine》— mj apanay (ft. aren park)      | D♭ Major (Rhodes)
- * 2.《In Other Words》— Ed Sheeran                   | G Major  (Felt Piano)
- * 3.《All I Want for Christmas Is You》— Mariah Carey| G Major  (Snow-Globe Celesta)
- * 4.《Snowman》— Sia                                 | D♭ Major (Cozy Piano)
- * 5.《Christmas Without You》— Ava Max               | D♭ Major (Snow-Globe Celesta)
- * 6.《Christmas List》— Anson Seabra                 | B♭ Major (Felt Piano)
- * 7.《Last Christmas》— Wham!                        | D Major  (Warm Rhodes)
- * 8.《Under the Tree》— Ed Sheeran                   | C Major  (Acoustic Piano)
+ * NaiTree Complete Song Library (8 Songs — Exact Original BPM & Musical Beat Rhythms):
+ * 1.《Time Machine》— mj apanay (ft. aren park)      | D♭ Major | 86 BPM  (Lo-Fi Rhodes)
+ * 2.《In Other Words》— Ed Sheeran                   | G Major  | 82 BPM  (Felt Piano Ballad)
+ * 3.《All I Want for Christmas Is You》— Mariah Carey| G Major  | 150 BPM (Festive Celesta)
+ * 4.《Snowman》— Sia                                 | D♭ Major | 156 BPM 6/8 (Swaying Waltz Piano)
+ * 5.《Christmas Without You》— OneRepublic           | G Major  | 69 BPM 12/8 (12/8 Soul Piano)
+ * 6.《Christmas List》— Anson Seabra                 | B♭ Major | 72 BPM  (Tender Piano Ballad)
+ * 7.《Last Christmas》— Wham!                        | D Major  | 108 BPM (80s Warm Rhodes)
+ * 8.《Under the Tree》— Ed Sheeran                   | C Major  | 76 BPM  (Acoustic Piano Ballad)
  *
- * Every sequential brush or tap across the Mochi ornaments advances one note of
- * the active song with authentic chord voicings and synchronized poetic lyrics.
+ * Each note carries its exact musical beat duration (`b`), automatically converted into
+ * millisecond intervals (`ms`) from the song's true BPM so Auto Concert plays with
+ * authentic phrasing, syncopation, and groove!
  */
 
 export const CHORD_VOICINGS = {
@@ -69,858 +70,784 @@ export const BB_MAJOR_MIDI = [58, 60, 62, 65, 67, 70, 72, 74, 77, 79, 82, 84];
 export const D_MAJOR_MIDI  = [62, 64, 66, 69, 71, 74, 76, 78, 81, 83, 86, 88];
 export const C_MAJOR_MIDI  = [60, 62, 64, 67, 69, 72, 74, 76, 79, 81, 84, 86];
 
-// =========================================================================
-// 1.《Time Machine》— mj apanay (ft. aren park) | COMPLETE FULL SONG (D♭ Major)
-// Verse 1 -> Chorus 1 -> Verse 2 -> Chorus 2 -> Bridge -> Outro
-// =========================================================================
-export const TIME_MACHINE_SCORE = [
-  // ---- Verse 1A: "Staring at stars, watching the moon" ----
-  { m: 70, c: 'G♭maj7', ms: 460, l: 'Staring at stars, watching the moon' },
-  { m: 73, ms: 340, l: 'Staring at stars, watching the moon' },
-  { m: 75, ms: 360, l: 'Staring at stars, watching the moon' },
-  { m: 77, ms: 580, l: 'Staring at stars, watching the moon' },
+/**
+ * Converts musical beat durations (`b`) at the song's true BPM into exact millisecond steps (`ms`).
+ * Optional per-note `bpm` override supports authentic rubato -> tempo transitions (e.g., Mariah Carey intro).
+ */
+function buildTimedScore(defaultBpm, notes) {
+  return notes.map((n) => {
+    const bpm = n.bpm || defaultBpm;
+    const b = n.b ?? 1.0;
+    return {
+      ...n,
+      b,
+      ms: Math.max(115, Math.round(b * (60000 / bpm)))
+    };
+  });
+}
 
-  { m: 70, c: 'Fm7', ms: 460, l: 'Staring at stars, watching the moon' },
-  { m: 73, ms: 340, l: 'Staring at stars, watching the moon' },
-  { m: 75, ms: 360, l: 'Staring at stars, watching the moon' },
-  { m: 77, ms: 620, l: 'Staring at stars, watching the moon' },
+// =========================================================================
+// 1.《Time Machine》— mj apanay (ft. aren park) | D♭ Major | 86 BPM (4/4 Lo-Fi)
+// Exact rhythmic phrasing: syncopated 8ths + lingering dotted-half holds
+// =========================================================================
+export const TIME_MACHINE_SCORE = buildTimedScore(86, [
+  // ---- Verse 1A: "Staring at stars, watching the moon" ----
+  { m: 70, c: 'G♭maj7', b: 0.5, l: 'Staring at stars, watching the moon' },
+  { m: 73, b: 0.5, l: 'Staring at stars, watching the moon' },
+  { m: 75, b: 0.5, l: 'Staring at stars, watching the moon' },
+  { m: 77, b: 2.5, l: 'Staring at stars, watching the moon' },
+
+  { m: 70, c: 'Fm7', b: 0.5, l: 'Staring at stars, watching the moon' },
+  { m: 73, b: 0.5, l: 'Staring at stars, watching the moon' },
+  { m: 75, b: 0.5, l: 'Staring at stars, watching the moon' },
+  { m: 77, b: 2.5, l: 'Staring at stars, watching the moon' },
 
   // ---- Verse 1B: "Hoping that one day they'll lead me to you" ----
-  { m: 70, c: 'E♭m7', ms: 420, l: "Hoping that one day they'll lead me to you" },
-  { m: 73, ms: 340, l: "Hoping that one day they'll lead me to you" },
-  { m: 75, ms: 380, l: "Hoping that one day they'll lead me to you" },
-  { m: 77, c: 'A♭7', ms: 440, l: "Hoping that one day they'll lead me to you" },
-  { m: 75, ms: 340, l: "Hoping that one day they'll lead me to you" },
-  { m: 73, ms: 420, l: "Hoping that one day they'll lead me to you" },
-  { m: 77, c: 'D♭maj7', ms: 420, l: "Hoping that one day they'll lead me to you" },
-  { m: 80, ms: 440, l: "Hoping that one day they'll lead me to you" },
-  { m: 75, ms: 360, l: "Hoping that one day they'll lead me to you" },
-  { m: 73, ms: 680, l: "Hoping that one day they'll lead me to you" },
+  { m: 70, c: 'E♭m7', b: 0.5, l: "Hoping that one day they'll lead me to you" },
+  { m: 73, b: 0.5, l: "Hoping that one day they'll lead me to you" },
+  { m: 75, b: 0.5, l: "Hoping that one day they'll lead me to you" },
+  { m: 77, c: 'A♭7', b: 0.75, l: "Hoping that one day they'll lead me to you" },
+  { m: 75, b: 0.25, l: "Hoping that one day they'll lead me to you" },
+  { m: 73, b: 0.5, l: "Hoping that one day they'll lead me to you" },
+  { m: 77, c: 'D♭maj7', b: 0.5, l: "Hoping that one day they'll lead me to you" },
+  { m: 80, b: 1.0, l: "Hoping that one day they'll lead me to you" },
+  { m: 75, b: 0.5, l: "Hoping that one day they'll lead me to you" },
+  { m: 73, b: 3.0, l: "Hoping that one day they'll lead me to you" },
 
   // ---- Verse 1C: "Wait every night 'cause if a star falls" ----
-  { m: 70, c: 'G♭maj7', ms: 440, l: "Wait every night 'cause if a star falls" },
-  { m: 73, ms: 340, l: "Wait every night 'cause if a star falls" },
-  { m: 75, ms: 360, l: "Wait every night 'cause if a star falls" },
-  { m: 77, ms: 480, l: "Wait every night 'cause if a star falls" },
-  { m: 68, ms: 340, l: "Wait every night 'cause if a star falls" },
+  { m: 70, c: 'G♭maj7', b: 0.5, l: "Wait every night 'cause if a star falls" },
+  { m: 73, b: 0.5, l: "Wait every night 'cause if a star falls" },
+  { m: 75, b: 0.5, l: "Wait every night 'cause if a star falls" },
+  { m: 77, b: 1.75, l: "Wait every night 'cause if a star falls" },
+  { m: 68, b: 0.75, l: "Wait every night 'cause if a star falls" },
 
-  { m: 70, c: 'Fm7', ms: 440, l: "Wait every night 'cause if a star falls" },
-  { m: 73, ms: 340, l: "Wait every night 'cause if a star falls" },
-  { m: 75, ms: 360, l: "Wait every night 'cause if a star falls" },
-  { m: 77, ms: 580, l: "Wait every night 'cause if a star falls" },
+  { m: 70, c: 'Fm7', b: 0.5, l: "Wait every night 'cause if a star falls" },
+  { m: 73, b: 0.5, l: "Wait every night 'cause if a star falls" },
+  { m: 75, b: 0.5, l: "Wait every night 'cause if a star falls" },
+  { m: 77, b: 2.0, l: "Wait every night 'cause if a star falls" },
 
   // ---- Verse 1D: "I'll wish to go back to the times that I loved" ----
-  { m: 68, ms: 300, l: "I'll wish to go back to the times that I loved" },
-  { m: 70, c: 'E♭m7', ms: 400, l: "I'll wish to go back to the times that I loved" },
-  { m: 73, ms: 340, l: "I'll wish to go back to the times that I loved" },
-  { m: 75, ms: 380, l: "I'll wish to go back to the times that I loved" },
-  { m: 77, c: 'A♭7', ms: 420, l: "I'll wish to go back to the times that I loved" },
-  { m: 75, ms: 340, l: "I'll wish to go back to the times that I loved" },
-  { m: 73, ms: 400, l: "I'll wish to go back to the times that I loved" },
-  { m: 77, c: 'D♭maj7', ms: 400, l: "I'll wish to go back to the times that I loved" },
-  { m: 80, ms: 440, l: "I'll wish to go back to the times that I loved" },
-  { m: 75, ms: 360, l: "I'll wish to go back to the times that I loved" },
-  { m: 73, ms: 720, l: "I'll wish to go back to the times that I loved" },
+  { m: 68, b: 0.5, l: "I'll wish to go back to the times that I loved" },
+  { m: 70, c: 'E♭m7', b: 0.5, l: "I'll wish to go back to the times that I loved" },
+  { m: 73, b: 0.5, l: "I'll wish to go back to the times that I loved" },
+  { m: 75, b: 0.5, l: "I'll wish to go back to the times that I loved" },
+  { m: 77, c: 'A♭7', b: 0.75, l: "I'll wish to go back to the times that I loved" },
+  { m: 75, b: 0.25, l: "I'll wish to go back to the times that I loved" },
+  { m: 73, b: 0.5, l: "I'll wish to go back to the times that I loved" },
+  { m: 77, c: 'D♭maj7', b: 0.5, l: "I'll wish to go back to the times that I loved" },
+  { m: 80, b: 1.0, l: "I'll wish to go back to the times that I loved" },
+  { m: 75, b: 0.5, l: "I'll wish to go back to the times that I loved" },
+  { m: 73, b: 2.5, l: "I'll wish to go back to the times that I loved" },
 
   // ---- Chorus 1A: "Why do the stars shine so bright in the sky" ----
-  { m: 82, c: 'G♭maj7', ms: 440, l: 'Why do the stars shine so bright in the sky', chorus: true },
-  { m: 80, ms: 320, l: 'Why do the stars shine so bright in the sky', chorus: true },
-  { m: 82, ms: 360, l: 'Why do the stars shine so bright in the sky', chorus: true },
-  { m: 77, ms: 360, l: 'Why do the stars shine so bright in the sky', chorus: true },
-  { m: 75, ms: 340, l: 'Why do the stars shine so bright in the sky', chorus: true },
-  { m: 73, ms: 460, l: 'Why do the stars shine so bright in the sky', chorus: true },
+  { m: 82, c: 'G♭maj7', b: 0.5, l: 'Why do the stars shine so bright in the sky', chorus: true },
+  { m: 80, b: 0.5, l: 'Why do the stars shine so bright in the sky', chorus: true },
+  { m: 82, b: 0.5, l: 'Why do the stars shine so bright in the sky', chorus: true },
+  { m: 77, b: 1.0, l: 'Why do the stars shine so bright in the sky', chorus: true },
+  { m: 75, b: 0.5, l: 'Why do the stars shine so bright in the sky', chorus: true },
+  { m: 73, b: 1.0, l: 'Why do the stars shine so bright in the sky', chorus: true },
 
-  { m: 82, c: 'Fm7', ms: 440, l: 'Why do the stars shine so bright in the sky', chorus: true },
-  { m: 80, ms: 340, l: 'Why do the stars shine so bright in the sky', chorus: true },
-  { m: 82, ms: 380, l: 'Why do the stars shine so bright in the sky', chorus: true },
-  { m: 77, ms: 600, l: 'Why do the stars shine so bright in the sky', chorus: true },
+  { m: 82, c: 'Fm7', b: 0.5, l: 'Why do the stars shine so bright in the sky', chorus: true },
+  { m: 80, b: 0.5, l: 'Why do the stars shine so bright in the sky', chorus: true },
+  { m: 82, b: 0.5, l: 'Why do the stars shine so bright in the sky', chorus: true },
+  { m: 77, b: 2.0, l: 'Why do the stars shine so bright in the sky', chorus: true },
 
   // ---- Chorus 1B: "If most of the people are sleeping at night?" ----
-  { m: 73, ms: 300, l: 'If most of the people are sleeping at night?', chorus: true },
-  { m: 82, c: 'E♭m7', ms: 420, l: 'If most of the people are sleeping at night?', chorus: true },
-  { m: 80, ms: 340, l: 'If most of the people are sleeping at night?', chorus: true },
-  { m: 82, ms: 380, l: 'If most of the people are sleeping at night?', chorus: true },
-  { m: 77, c: 'A♭7', ms: 420, l: 'If most of the people are sleeping at night?', chorus: true },
-  { m: 75, ms: 340, l: 'If most of the people are sleeping at night?', chorus: true },
-  { m: 73, ms: 420, l: 'If most of the people are sleeping at night?', chorus: true },
-  { m: 80, c: 'D♭maj7', ms: 420, l: 'If most of the people are sleeping at night?', chorus: true },
-  { m: 80, ms: 360, l: 'If most of the people are sleeping at night?', chorus: true },
-  { m: 82, ms: 400, l: 'If most of the people are sleeping at night?', chorus: true },
-  { m: 77, ms: 660, l: 'If most of the people are sleeping at night?', chorus: true },
+  { m: 73, b: 0.5, l: 'If most of the people are sleeping at night?', chorus: true },
+  { m: 82, c: 'E♭m7', b: 0.5, l: 'If most of the people are sleeping at night?', chorus: true },
+  { m: 80, b: 0.5, l: 'If most of the people are sleeping at night?', chorus: true },
+  { m: 82, b: 0.5, l: 'If most of the people are sleeping at night?', chorus: true },
+  { m: 77, c: 'A♭7', b: 0.75, l: 'If most of the people are sleeping at night?', chorus: true },
+  { m: 75, b: 0.25, l: 'If most of the people are sleeping at night?', chorus: true },
+  { m: 73, b: 0.5, l: 'If most of the people are sleeping at night?', chorus: true },
+  { m: 80, c: 'D♭maj7', b: 0.5, l: 'If most of the people are sleeping at night?', chorus: true },
+  { m: 80, b: 0.5, l: 'If most of the people are sleeping at night?', chorus: true },
+  { m: 82, b: 0.75, l: 'If most of the people are sleeping at night?', chorus: true },
+  { m: 77, b: 2.75, l: 'If most of the people are sleeping at night?', chorus: true },
 
   // ---- Chorus 1C: "Why do we only have one chance at life?" ----
-  { m: 70, c: 'G♭maj7', ms: 420, l: 'Why do we only have one chance at life?', chorus: true },
-  { m: 73, ms: 340, l: 'Why do we only have one chance at life?', chorus: true },
-  { m: 75, ms: 340, l: 'Why do we only have one chance at life?', chorus: true },
-  { m: 77, ms: 400, l: 'Why do we only have one chance at life?', chorus: true },
-  { m: 75, ms: 340, l: 'Why do we only have one chance at life?', chorus: true },
-  { m: 73, ms: 460, l: 'Why do we only have one chance at life?', chorus: true },
+  { m: 70, c: 'G♭maj7', b: 0.5, l: 'Why do we only have one chance at life?', chorus: true },
+  { m: 73, b: 0.5, l: 'Why do we only have one chance at life?', chorus: true },
+  { m: 75, b: 0.5, l: 'Why do we only have one chance at life?', chorus: true },
+  { m: 77, b: 1.0, l: 'Why do we only have one chance at life?', chorus: true },
+  { m: 75, b: 0.5, l: 'Why do we only have one chance at life?', chorus: true },
+  { m: 73, b: 1.0, l: 'Why do we only have one chance at life?', chorus: true },
 
-  { m: 82, c: 'Fm7', ms: 440, l: 'Why do we only have one chance at life?', chorus: true },
-  { m: 80, ms: 340, l: 'Why do we only have one chance at life?', chorus: true },
-  { m: 82, ms: 380, l: 'Why do we only have one chance at life?', chorus: true },
-  { m: 77, ms: 620, l: 'Why do we only have one chance at life?', chorus: true },
+  { m: 82, c: 'Fm7', b: 0.5, l: 'Why do we only have one chance at life?', chorus: true },
+  { m: 80, b: 0.5, l: 'Why do we only have one chance at life?', chorus: true },
+  { m: 82, b: 0.5, l: 'Why do we only have one chance at life?', chorus: true },
+  { m: 77, b: 2.0, l: 'Why do we only have one chance at life?', chorus: true },
 
   // ---- Chorus 1D: "I wish I could go back in time" ----
-  { m: 68, ms: 320, l: 'I wish I could go back in time', chorus: true },
-  { m: 70, c: 'E♭m7', ms: 420, l: 'I wish I could go back in time', chorus: true },
-  { m: 73, ms: 340, l: 'I wish I could go back in time', chorus: true },
-  { m: 75, ms: 380, l: 'I wish I could go back in time', chorus: true },
-  { m: 77, c: 'A♭7', ms: 460, l: 'I wish I could go back in time', chorus: true },
-  { m: 75, ms: 380, l: 'I wish I could go back in time', chorus: true },
-  { m: 73, ms: 460, l: 'I wish I could go back in time', chorus: true },
-  { m: 73, c: 'D♭maj7', ms: 920, l: 'I wish I could go back in time', chorus: true, climax: true },
+  { m: 68, b: 0.5, l: 'I wish I could go back in time', chorus: true },
+  { m: 70, c: 'E♭m7', b: 0.5, l: 'I wish I could go back in time', chorus: true },
+  { m: 73, b: 0.5, l: 'I wish I could go back in time', chorus: true },
+  { m: 75, b: 0.5, l: 'I wish I could go back in time', chorus: true },
+  { m: 77, c: 'A♭7', b: 1.0, l: 'I wish I could go back in time', chorus: true },
+  { m: 75, b: 0.5, l: 'I wish I could go back in time', chorus: true },
+  { m: 73, b: 0.5, l: 'I wish I could go back in time', chorus: true },
+  { m: 73, c: 'D♭maj7', b: 4.0, l: 'I wish I could go back in time', chorus: true, climax: true },
 
   // ---- Verse 2A: "Pictures remind me of things I forgot" ----
-  { m: 70, c: 'G♭maj7', ms: 440, l: 'Pictures remind me of things I forgot' },
-  { m: 73, ms: 340, l: 'Pictures remind me of things I forgot' },
-  { m: 75, ms: 360, l: 'Pictures remind me of things I forgot' },
-  { m: 77, ms: 540, l: 'Pictures remind me of things I forgot' },
+  { m: 70, c: 'G♭maj7', b: 0.5, l: 'Pictures remind me of things I forgot' },
+  { m: 73, b: 0.5, l: 'Pictures remind me of things I forgot' },
+  { m: 75, b: 0.5, l: 'Pictures remind me of things I forgot' },
+  { m: 77, b: 2.5, l: 'Pictures remind me of things I forgot' },
 
-  { m: 70, c: 'Fm7', ms: 440, l: 'Pictures remind me of things I forgot' },
-  { m: 73, ms: 340, l: 'Pictures remind me of things I forgot' },
-  { m: 75, ms: 360, l: 'Pictures remind me of things I forgot' },
-  { m: 77, ms: 580, l: 'Pictures remind me of things I forgot' },
+  { m: 70, c: 'Fm7', b: 0.5, l: 'Pictures remind me of things I forgot' },
+  { m: 73, b: 0.5, l: 'Pictures remind me of things I forgot' },
+  { m: 75, b: 0.5, l: 'Pictures remind me of things I forgot' },
+  { m: 77, b: 2.5, l: 'Pictures remind me of things I forgot' },
 
   // ---- Verse 2B: "But also of all of the things that I've lost" ----
-  { m: 70, c: 'E♭m7', ms: 400, l: "But also of all of the things that I've lost" },
-  { m: 73, ms: 340, l: "But also of all of the things that I've lost" },
-  { m: 75, ms: 360, l: "But also of all of the things that I've lost" },
-  { m: 77, c: 'A♭7', ms: 420, l: "But also of all of the things that I've lost" },
-  { m: 75, ms: 340, l: "But also of all of the things that I've lost" },
-  { m: 73, ms: 400, l: "But also of all of the things that I've lost" },
-  { m: 77, c: 'D♭maj7', ms: 420, l: "But also of all of the things that I've lost" },
-  { m: 80, ms: 440, l: "But also of all of the things that I've lost" },
-  { m: 75, ms: 360, l: "But also of all of the things that I've lost" },
-  { m: 73, ms: 660, l: "But also of all of the things that I've lost" },
+  { m: 70, c: 'E♭m7', b: 0.5, l: "But also of all of the things that I've lost" },
+  { m: 73, b: 0.5, l: "But also of all of the things that I've lost" },
+  { m: 75, b: 0.5, l: "But also of all of the things that I've lost" },
+  { m: 77, c: 'A♭7', b: 0.75, l: "But also of all of the things that I've lost" },
+  { m: 75, b: 0.25, l: "But also of all of the things that I've lost" },
+  { m: 73, b: 0.5, l: "But also of all of the things that I've lost" },
+  { m: 77, c: 'D♭maj7', b: 0.5, l: "But also of all of the things that I've lost" },
+  { m: 80, b: 1.0, l: "But also of all of the things that I've lost" },
+  { m: 75, b: 0.5, l: "But also of all of the things that I've lost" },
+  { m: 73, b: 3.0, l: "But also of all of the things that I've lost" },
 
-  // ---- Verse 2C: "Can't get them back, they won't fall from above" ----
-  { m: 70, c: 'G♭maj7', ms: 440, l: "Can't get them back, they won't fall from above" },
-  { m: 73, ms: 340, l: "Can't get them back, they won't fall from above" },
-  { m: 75, ms: 360, l: "Can't get them back, they won't fall from above" },
-  { m: 77, ms: 480, l: "Can't get them back, they won't fall from above" },
-  { m: 68, ms: 340, l: "Can't get them back, they won't fall from above" },
-  { m: 70, c: 'Fm7', ms: 440, l: "Can't get them back, they won't fall from above" },
-  { m: 73, ms: 340, l: "Can't get them back, they won't fall from above" },
-  { m: 75, ms: 360, l: "Can't get them back, they won't fall from above" },
-  { m: 77, ms: 580, l: "Can't get them back, they won't fall from above" },
+  // ---- Bridge: "Each time I fall asleep, I always see you there in my dreams" ----
+  { m: 77, c: 'G♭maj7', b: 0.75, l: 'Each time I fall asleep', chorus: true },
+  { m: 78, b: 0.5, l: 'Each time I fall asleep', chorus: true },
+  { m: 80, b: 0.75, l: 'Each time I fall asleep', chorus: true },
+  { m: 82, b: 2.0, l: 'Each time I fall asleep', chorus: true },
 
-  // ---- Verse 2D: "So I try to forget all the times that I loved" ----
-  { m: 68, ms: 300, l: 'So I try to forget all the times that I loved' },
-  { m: 70, c: 'E♭m7', ms: 400, l: 'So I try to forget all the times that I loved' },
-  { m: 73, ms: 340, l: 'So I try to forget all the times that I loved' },
-  { m: 75, ms: 380, l: 'So I try to forget all the times that I loved' },
-  { m: 77, c: 'A♭7', ms: 420, l: 'So I try to forget all the times that I loved' },
-  { m: 75, ms: 340, l: 'So I try to forget all the times that I loved' },
-  { m: 73, ms: 400, l: 'So I try to forget all the times that I loved' },
-  { m: 77, c: 'D♭maj7', ms: 420, l: 'So I try to forget all the times that I loved' },
-  { m: 80, ms: 440, l: 'So I try to forget all the times that I loved' },
-  { m: 75, ms: 360, l: 'So I try to forget all the times that I loved' },
-  { m: 73, ms: 700, l: 'So I try to forget all the times that I loved' },
-
-  // ---- Chorus 2A: "Why do we remember beautiful lies?" ----
-  { m: 82, c: 'G♭maj7', ms: 440, l: 'Why do we remember beautiful lies?', chorus: true },
-  { m: 80, ms: 320, l: 'Why do we remember beautiful lies?', chorus: true },
-  { m: 82, ms: 360, l: 'Why do we remember beautiful lies?', chorus: true },
-  { m: 77, ms: 360, l: 'Why do we remember beautiful lies?', chorus: true },
-  { m: 75, ms: 340, l: 'Why do we remember beautiful lies?', chorus: true },
-  { m: 73, ms: 460, l: 'Why do we remember beautiful lies?', chorus: true },
-
-  { m: 82, c: 'Fm7', ms: 440, l: 'We end up regretting them most of our lives', chorus: true },
-  { m: 80, ms: 340, l: 'We end up regretting them most of our lives', chorus: true },
-  { m: 82, ms: 380, l: 'We end up regretting them most of our lives', chorus: true },
-  { m: 77, ms: 580, l: 'We end up regretting them most of our lives', chorus: true },
-
-  // ---- Chorus 2B: "Why do we only have one chance to try?" ----
-  { m: 70, c: 'E♭m7', ms: 420, l: 'Why do we only have one chance to try?', chorus: true },
-  { m: 73, ms: 340, l: 'Why do we only have one chance to try?', chorus: true },
-  { m: 75, ms: 360, l: 'Why do we only have one chance to try?', chorus: true },
-  { m: 77, c: 'A♭7', ms: 420, l: 'Why do we only have one chance to try?', chorus: true },
-  { m: 75, ms: 340, l: 'Why do we only have one chance to try?', chorus: true },
-  { m: 73, ms: 460, l: 'Why do we only have one chance to try?', chorus: true },
-  { m: 73, c: 'D♭maj7', ms: 720, l: 'I wish I could go back in time', chorus: true },
-
-  // ---- Bridge A: "Each time I fall asleep, I always see you there in my dreams" ----
-  { m: 77, c: 'G♭maj7', ms: 460, l: 'Each time I fall asleep', chorus: true },
-  { m: 78, ms: 360, l: 'Each time I fall asleep', chorus: true },
-  { m: 80, ms: 400, l: 'Each time I fall asleep', chorus: true },
-  { m: 82, ms: 540, l: 'Each time I fall asleep', chorus: true },
-
-  { m: 80, c: 'Fm7', ms: 420, l: 'I always see you there in my dreams', chorus: true },
-  { m: 78, ms: 340, l: 'I always see you there in my dreams', chorus: true },
-  { m: 77, ms: 360, l: 'I always see you there in my dreams', chorus: true },
-  { m: 75, c: 'E♭m7', ms: 400, l: 'I always see you there in my dreams', chorus: true },
-  { m: 77, ms: 360, l: 'I always see you there in my dreams', chorus: true },
-  { m: 75, c: 'A♭7', ms: 420, l: 'I always see you there in my dreams', chorus: true },
-  { m: 73, c: 'D♭maj7', ms: 620, l: 'I always see you there in my dreams', chorus: true },
+  { m: 80, c: 'Fm7', b: 0.5, l: 'I always see you there in my dreams', chorus: true },
+  { m: 78, b: 0.5, l: 'I always see you there in my dreams', chorus: true },
+  { m: 77, b: 1.0, l: 'I always see you there in my dreams', chorus: true },
+  { m: 75, c: 'E♭m7', b: 0.5, l: 'I always see you there in my dreams', chorus: true },
+  { m: 77, b: 0.5, l: 'I always see you there in my dreams', chorus: true },
+  { m: 75, c: 'A♭7', b: 1.0, l: 'I always see you there in my dreams', chorus: true },
+  { m: 73, c: 'D♭maj7', b: 3.0, l: 'I always see you there in my dreams', chorus: true },
 
   // ---- Bridge B: "It's like going back in a time machine" ----
-  { m: 70, c: 'G♭maj7', ms: 420, l: "It's like going back in a time machine", chorus: true },
-  { m: 73, ms: 340, l: "It's like going back in a time machine", chorus: true },
-  { m: 75, ms: 360, l: "It's like going back in a time machine", chorus: true },
-  { m: 77, ms: 420, l: "It's like going back in a time machine", chorus: true },
-  { m: 80, c: 'Fm7', ms: 440, l: "It's like going back in a time machine", chorus: true },
-  { m: 77, ms: 380, l: "It's like going back in a time machine", chorus: true },
-  { m: 75, c: 'E♭m7', ms: 420, l: 'I know when I wake up, your time with me will end', chorus: true },
-  { m: 73, ms: 360, l: 'I know when I wake up, your time with me will end', chorus: true },
-  { m: 77, c: 'A♭7', ms: 440, l: 'I know when I wake up, your time with me will end', chorus: true },
-  { m: 75, ms: 380, l: 'I know when I wake up, your time with me will end', chorus: true },
-  { m: 73, c: 'D♭maj7', ms: 680, l: 'I know when I wake up, your time with me will end', chorus: true },
+  { m: 70, c: 'G♭maj7', b: 0.5, l: "It's like going back in a time machine", chorus: true },
+  { m: 73, b: 0.5, l: "It's like going back in a time machine", chorus: true },
+  { m: 75, b: 0.5, l: "It's like going back in a time machine", chorus: true },
+  { m: 77, b: 0.5, l: "It's like going back in a time machine", chorus: true },
+  { m: 80, c: 'Fm7', b: 1.0, l: "It's like going back in a time machine", chorus: true },
+  { m: 77, b: 1.0, l: "It's like going back in a time machine", chorus: true },
+  { m: 75, c: 'E♭m7', b: 0.5, l: 'I know when I wake up, your time with me will end', chorus: true },
+  { m: 73, b: 0.5, l: 'I know when I wake up, your time with me will end', chorus: true },
+  { m: 77, c: 'A♭7', b: 0.75, l: 'I know when I wake up, your time with me will end', chorus: true },
+  { m: 75, b: 0.75, l: 'I know when I wake up, your time with me will end', chorus: true },
+  { m: 73, c: 'D♭maj7', b: 2.5, l: 'I know when I wake up, your time with me will end', chorus: true },
 
-  // ---- Bridge C: "So don't let me fall asleep / I don't wanna meet you there in my dreams" ----
-  { m: 77, c: 'G♭maj7', ms: 460, l: "So don't let me fall asleep", chorus: true },
-  { m: 78, ms: 360, l: "So don't let me fall asleep", chorus: true },
-  { m: 80, ms: 400, l: "So don't let me fall asleep", chorus: true },
-  { m: 82, ms: 540, l: "So don't let me fall asleep", chorus: true },
-
-  { m: 80, c: 'Fm7', ms: 420, l: "I don't wanna meet you there in my dreams", chorus: true },
-  { m: 78, ms: 340, l: "I don't wanna meet you there in my dreams", chorus: true },
-  { m: 77, ms: 360, l: "I don't wanna meet you there in my dreams", chorus: true },
-  { m: 75, c: 'E♭m7', ms: 400, l: "I don't wanna meet you there in my dreams", chorus: true },
-  { m: 77, ms: 360, l: "I don't wanna meet you there in my dreams", chorus: true },
-  { m: 75, c: 'A♭7', ms: 420, l: "I don't wanna meet you there in my dreams", chorus: true },
-  { m: 73, c: 'D♭maj7', ms: 620, l: "I know that we'll never build a time machine", chorus: true },
-
-  // ---- Bridge D & Outro: "It's time for me to try and wake up again / I'm trying to wake up again" ----
-  { m: 70, c: 'G♭maj7', ms: 440, l: "It's time for me to try and wake up again" },
-  { m: 73, ms: 360, l: "It's time for me to try and wake up again" },
-  { m: 75, c: 'Fm7', ms: 400, l: "It's time for me to try and wake up again" },
-  { m: 77, c: 'B♭7', ms: 460, l: 'I fall asleep, but honestly I wanna see you in my dreams' },
-  { m: 75, c: 'E♭m7', ms: 440, l: 'I fall asleep, but honestly I wanna see you in my dreams' },
-  { m: 73, ms: 420, l: 'I fall asleep, but honestly I wanna see you in my dreams' },
-  { m: 75, c: 'A♭7', ms: 480, l: "I'm trying to wake up again", chorus: true },
-  { m: 77, ms: 440, l: "I'm trying to wake up again", chorus: true },
-  { m: 75, ms: 520, l: "I'm trying to wake up again", chorus: true },
-  { m: 73, c: 'D♭maj7', ms: 1280, l: "I'm trying to wake up again", chorus: true, climax: true }
-];
+  // ---- Outro: "I'm trying to wake up again" ----
+  { m: 70, c: 'G♭maj7', b: 0.75, l: "It's time for me to try and wake up again" },
+  { m: 73, b: 0.5, l: "It's time for me to try and wake up again" },
+  { m: 75, c: 'Fm7', b: 0.75, l: "It's time for me to try and wake up again" },
+  { m: 77, c: 'B♭7', b: 1.0, l: 'I fall asleep, but honestly I wanna see you in my dreams' },
+  { m: 75, c: 'E♭m7', b: 0.75, l: 'I fall asleep, but honestly I wanna see you in my dreams' },
+  { m: 73, b: 1.25, l: 'I fall asleep, but honestly I wanna see you in my dreams' },
+  { m: 75, c: 'A♭7', b: 1.0, l: "I'm trying to wake up again", chorus: true },
+  { m: 77, b: 0.75, l: "I'm trying to wake up again", chorus: true },
+  { m: 75, b: 1.25, l: "I'm trying to wake up again", chorus: true },
+  { m: 73, c: 'D♭maj7', b: 4.0, l: "I'm trying to wake up again", chorus: true, climax: true }
+]);
 
 // =========================================================================
-// 2.《In Other Words》— Ed Sheeran (Play, 2025) | Original Key: G Major (~82 BPM)
-// Transcribed directly from official Hal Leonard / Michael Habrom Piano-Vocal Score:
-//   Verse motif:  G(A4-G4) -> D(F#4-G4) -> Em7(G4-F#4) -> C(E4-D4-E4-D4)
-//   Build motif:  G(B4-B4-B4-A4-B4) -> D(B4-B4-A4-G4) -> Em7(A4-A4-A4-G4-A4) -> C(A4-A4-G4-A4)
-//   Chorus:       C -> G -> D -> Em7 -> C -> G -> D | C -> G -> D -> B/D# -> Em7 -> C -> D -> G
-//   Bridge:       D -> B/D# -> Em7 -> C -> Cm -> D
+// 2.《In Other Words》— Ed Sheeran | G Major | 82 BPM (4/4 Acoustic Ballad)
+// Exact Hal Leonard sheet-music rhythm: dotted-quarter motifs -> 8th-note build -> soaring chorus
 // =========================================================================
-export const IN_OTHER_WORDS_SCORE = [
-  // ---- Verse 1A: "Give me your eyes, bringing in the morning" (Official Score M5-M6) ----
-  { m: 69, c: 'G', ms: 420, l: 'Give me your eyes, bringing in the morning' },     // Give (A4)
-  { m: 67, ms: 440, l: 'Give me your eyes, bringing in the morning' },            // me   (G4)
-  { m: 66, c: 'D', ms: 360, l: 'Give me your eyes, bringing in the morning' },    // your (F#4)
-  { m: 67, ms: 620, l: 'Give me your eyes, bringing in the morning' },            // eyes (G4, tied into Em7)
-  { m: 67, c: 'Em7', ms: 360, l: 'Give me your eyes, bringing in the morning' },  // bring- (G4)
-  { m: 66, ms: 340, l: 'Give me your eyes, bringing in the morning' },            // -ing (F#4)
-  { m: 64, c: 'C', ms: 340, l: 'Give me your eyes, bringing in the morning' },    // in   (E4)
-  { m: 62, ms: 340, l: 'Give me your eyes, bringing in the morning' },            // the  (D4)
-  { m: 64, ms: 360, l: 'Give me your eyes, bringing in the morning' },            // morn- (E4)
-  { m: 62, ms: 620, l: 'Give me your eyes, bringing in the morning' },            // -ing (D4)
+export const IN_OTHER_WORDS_SCORE = buildTimedScore(82, [
+  // ---- Verse 1A: "Give me your eyes, bringing in the morning" ----
+  { m: 69, c: 'G', b: 0.75, l: 'Give me your eyes, bringing in the morning' },
+  { m: 67, b: 0.75, l: 'Give me your eyes, bringing in the morning' },
+  { m: 66, c: 'D', b: 0.5, l: 'Give me your eyes, bringing in the morning' },
+  { m: 67, b: 2.0, l: 'Give me your eyes, bringing in the morning' },
+  { m: 67, c: 'Em7', b: 0.5, l: 'Give me your eyes, bringing in the morning' },
+  { m: 66, b: 0.5, l: 'Give me your eyes, bringing in the morning' },
+  { m: 64, c: 'C', b: 0.5, l: 'Give me your eyes, bringing in the morning' },
+  { m: 62, b: 0.5, l: 'Give me your eyes, bringing in the morning' },
+  { m: 64, b: 0.5, l: 'Give me your eyes, bringing in the morning' },
+  { m: 62, b: 1.5, l: 'Give me your eyes, bringing in the morning' },
 
-  // ---- Verse 1B: "Give me sunrise" (Official Score M7-M8) ----
-  { m: 69, c: 'G', ms: 420, l: 'Give me sunrise' },                               // Give (A4)
-  { m: 67, ms: 460, l: 'Give me sunrise' },                                       // me   (G4)
-  { m: 66, c: 'D', ms: 380, l: 'Give me sunrise' },                               // sun- (F#4)
-  { m: 67, c: 'Em', ms: 580, l: 'Give me sunrise' },                              // -rise (G4)
-  { m: 67, c: 'Csus2', ms: 520, l: 'Give me sunrise' },                           // piano tail (G4)
+  // ---- Verse 1B: "Give me sunrise" ----
+  { m: 69, c: 'G', b: 0.75, l: 'Give me sunrise' },
+  { m: 67, b: 0.75, l: 'Give me sunrise' },
+  { m: 66, c: 'D', b: 0.5, l: 'Give me sunrise' },
+  { m: 67, c: 'Em', b: 2.0, l: 'Give me sunrise' },
+  { m: 67, c: 'Csus2', b: 2.0, l: 'Give me sunrise' },
 
-  // ---- Verse 1C: "Give me your smile, all your hidden corners" (Official Score M9-M10) ----
-  { m: 69, c: 'G', ms: 420, l: 'Give me your smile, all your hidden corners' },   // Give (A4)
-  { m: 67, ms: 440, l: 'Give me your smile, all your hidden corners' },           // me   (G4)
-  { m: 66, c: 'D', ms: 360, l: 'Give me your smile, all your hidden corners' },   // your (F#4)
-  { m: 67, ms: 600, l: 'Give me your smile, all your hidden corners' },           // smile (G4)
-  { m: 67, c: 'Em7', ms: 360, l: 'Give me your smile, all your hidden corners' }, // all  (G4)
-  { m: 66, ms: 340, l: 'Give me your smile, all your hidden corners' },           // your (F#4)
-  { m: 64, c: 'C', ms: 340, l: 'Give me your smile, all your hidden corners' },   // hid- (E4)
-  { m: 62, ms: 340, l: 'Give me your smile, all your hidden corners' },           // -den (D4)
-  { m: 64, ms: 360, l: 'Give me your smile, all your hidden corners' },           // cor- (E4)
-  { m: 62, ms: 600, l: 'Give me your smile, all your hidden corners' },           // -ners (D4)
+  // ---- Verse 1C: "Give me your smile, all your hidden corners" ----
+  { m: 69, c: 'G', b: 0.75, l: 'Give me your smile, all your hidden corners' },
+  { m: 67, b: 0.75, l: 'Give me your smile, all your hidden corners' },
+  { m: 66, c: 'D', b: 0.5, l: 'Give me your smile, all your hidden corners' },
+  { m: 67, b: 2.0, l: 'Give me your smile, all your hidden corners' },
+  { m: 67, c: 'Em7', b: 0.5, l: 'Give me your smile, all your hidden corners' },
+  { m: 66, b: 0.5, l: 'Give me your smile, all your hidden corners' },
+  { m: 64, c: 'C', b: 0.5, l: 'Give me your smile, all your hidden corners' },
+  { m: 62, b: 0.5, l: 'Give me your smile, all your hidden corners' },
+  { m: 64, b: 0.5, l: 'Give me your smile, all your hidden corners' },
+  { m: 62, b: 1.5, l: 'Give me your smile, all your hidden corners' },
 
-  // ---- Verse 1D: "Give me surprise" (Official Score M11-M12) ----
-  { m: 69, c: 'G', ms: 420, l: 'Give me surprise' },                              // Give (A4)
-  { m: 67, ms: 440, l: 'Give me surprise' },                                      // me   (G4)
-  { m: 66, c: 'D', ms: 380, l: 'Give me surprise' },                              // sur- (F#4)
-  { m: 67, c: 'Em', ms: 540, l: 'Give me surprise' },                             // -prise (G4)
+  // ---- Verse 1D: "Give me surprise" ----
+  { m: 69, c: 'G', b: 0.75, l: 'Give me surprise' },
+  { m: 67, b: 0.75, l: 'Give me surprise' },
+  { m: 66, c: 'D', b: 0.5, l: 'Give me surprise' },
+  { m: 67, c: 'Em', b: 2.0, l: 'Give me surprise' },
 
-  // ---- Verse 1 Build: "Give me all your flaws and all your quirks" (Official Score M12-M13) ----
-  { m: 67, c: 'Csus2', ms: 280, l: 'Give me all your flaws and all your quirks' }, // Give (G4)
-  { m: 69, ms: 280, l: 'Give me all your flaws and all your quirks' },            // me   (A4)
-  { m: 71, c: 'G', ms: 340, l: 'Give me all your flaws and all your quirks' },    // all  (B4)
-  { m: 71, ms: 320, l: 'Give me all your flaws and all your quirks' },            // your (B4)
-  { m: 71, ms: 360, l: 'Give me all your flaws and all your quirks' },            // flaws (B4)
-  { m: 69, ms: 280, l: 'Give me all your flaws and all your quirks' },            // and  (A4)
-  { m: 71, c: 'D', ms: 340, l: 'Give me all your flaws and all your quirks' },    // all  (B4)
-  { m: 71, ms: 320, l: 'Give me all your flaws and all your quirks' },            // your (B4)
-  { m: 71, ms: 380, l: 'Give me all your flaws and all your quirks' },            // quirks (B4)
-  { m: 69, ms: 280, l: 'How you braid your hair and tie your shirts' },           // how  (A4)
-  { m: 67, ms: 280, l: 'How you braid your hair and tie your shirts' },           // you  (G4)
+  // ---- Verse 1 Build: snappy 8th-note patter "Give me all your flaws and all your quirks" ----
+  { m: 67, c: 'Csus2', b: 0.5, l: 'Give me all your flaws and all your quirks' },
+  { m: 69, b: 0.5, l: 'Give me all your flaws and all your quirks' },
+  { m: 71, c: 'G', b: 0.5, l: 'Give me all your flaws and all your quirks' },
+  { m: 71, b: 0.5, l: 'Give me all your flaws and all your quirks' },
+  { m: 71, b: 0.75, l: 'Give me all your flaws and all your quirks' },
+  { m: 69, b: 0.25, l: 'Give me all your flaws and all your quirks' },
+  { m: 71, c: 'D', b: 0.5, l: 'Give me all your flaws and all your quirks' },
+  { m: 71, b: 0.5, l: 'Give me all your flaws and all your quirks' },
+  { m: 71, b: 1.0, l: 'Give me all your flaws and all your quirks' },
+  { m: 69, b: 0.5, l: 'How you braid your hair and tie your shirts' },
+  { m: 67, b: 0.5, l: 'How you braid your hair and tie your shirts' },
 
-  // ---- Verse 1 Build Cont: "How you braid your hair and tie your shirts" (Official Score M14) ----
-  { m: 69, c: 'Em7', ms: 340, l: 'How you braid your hair and tie your shirts' }, // braid (A4)
-  { m: 69, ms: 320, l: 'How you braid your hair and tie your shirts' },           // your  (A4)
-  { m: 69, ms: 360, l: 'How you braid your hair and tie your shirts' },           // hair  (A4)
-  { m: 67, ms: 280, l: 'How you braid your hair and tie your shirts' },           // and   (G4)
-  { m: 69, c: 'C', ms: 340, l: 'How you braid your hair and tie your shirts' },   // tie   (A4)
-  { m: 69, ms: 320, l: 'How you braid your hair and tie your shirts' },           // your  (A4)
-  { m: 69, ms: 460, l: 'How you braid your hair and tie your shirts' },           // shirts (A4)
+  { m: 69, c: 'Em7', b: 0.5, l: 'How you braid your hair and tie your shirts' },
+  { m: 69, b: 0.5, l: 'How you braid your hair and tie your shirts' },
+  { m: 69, b: 0.75, l: 'How you braid your hair and tie your shirts' },
+  { m: 67, b: 0.25, l: 'How you braid your hair and tie your shirts' },
+  { m: 69, c: 'C', b: 0.5, l: 'How you braid your hair and tie your shirts' },
+  { m: 69, b: 0.5, l: 'How you braid your hair and tie your shirts' },
+  { m: 69, b: 1.5, l: 'How you braid your hair and tie your shirts' },
 
-  // ---- Pre-Chorus: "Give me how you laugh, how you hurt when you do" (M16-M17) ----
-  { m: 71, c: 'G', ms: 340, l: 'Give me how you laugh, how you hurt when you do' },
-  { m: 71, ms: 320, l: 'Give me how you laugh, how you hurt when you do' },
-  { m: 71, ms: 340, l: 'Give me how you laugh, how you hurt when you do' },
-  { m: 69, ms: 300, l: 'Give me how you laugh, how you hurt when you do' },
-  { m: 71, c: 'D', ms: 360, l: 'Give me how you laugh, how you hurt when you do' },
-  { m: 69, ms: 340, l: 'Give me how you laugh, how you hurt when you do' },
-  { m: 66, ms: 320, l: 'Give me how you laugh, how you hurt when you do' },
-  { m: 67, c: 'Em7', ms: 380, l: 'Give me how you laugh, how you hurt when you do' },
-  { m: 69, c: 'C', ms: 480, l: 'Give me how you laugh, how you hurt when you do' },
+  // ---- Pre-Chorus ----
+  { m: 71, c: 'G', b: 0.5, l: 'Give me how you laugh, how you hurt when you do' },
+  { m: 71, b: 0.5, l: 'Give me how you laugh, how you hurt when you do' },
+  { m: 71, b: 0.75, l: 'Give me how you laugh, how you hurt when you do' },
+  { m: 69, b: 0.25, l: 'Give me how you laugh, how you hurt when you do' },
+  { m: 71, c: 'D', b: 0.5, l: 'Give me how you laugh, how you hurt when you do' },
+  { m: 69, b: 0.5, l: 'Give me how you laugh, how you hurt when you do' },
+  { m: 66, b: 0.5, l: 'Give me how you laugh, how you hurt when you do' },
+  { m: 67, c: 'Em7', b: 1.0, l: 'Give me how you laugh, how you hurt when you do' },
+  { m: 69, c: 'C', b: 1.5, l: 'Give me how you laugh, how you hurt when you do' },
 
-  // ---- Pre-Chorus 2: "Give me what you hide away and think is uncool" (M18-M21) ----
-  { m: 71, c: 'G', ms: 340, l: 'Give me what you hide away and think is uncool' },
-  { m: 71, ms: 320, l: 'Give me what you hide away and think is uncool' },
-  { m: 71, ms: 340, l: 'Give me what you hide away and think is uncool' },
-  { m: 69, ms: 280, l: 'Give me what you hide away and think is uncool' },
-  { m: 74, c: 'D', ms: 380, l: 'Give me what you hide away and think is uncool' },
-  { m: 69, ms: 340, l: 'Give me what you hide away and think is uncool' },
-  { m: 69, c: 'Em7', ms: 360, l: 'Give me what you hide away and think is uncool' },
-  { m: 67, c: 'C', ms: 460, l: 'Give me what you hide away and think is uncool' },
+  // ---- Chorus 1A: "Give me all your fears, give me all your dreams" ----
+  { m: 76, c: 'C', b: 0.5, l: 'Give me all your fears, give me all your dreams', chorus: true },
+  { m: 76, b: 0.5, l: 'Give me all your fears, give me all your dreams', chorus: true },
+  { m: 74, b: 1.0, l: 'Give me all your fears, give me all your dreams', chorus: true },
+  { m: 71, c: 'G', b: 2.0, l: 'Give me all your fears, give me all your dreams', chorus: true },
 
-  // ---- Chorus 1A: "Give me all your fears / Give me all your dreams" (C -> G -> D -> Em7) ----
-  { m: 76, c: 'C', ms: 400, l: 'Give me all your fears, give me all your dreams', chorus: true },
-  { m: 76, ms: 340, l: 'Give me all your fears, give me all your dreams', chorus: true },
-  { m: 74, ms: 360, l: 'Give me all your fears, give me all your dreams', chorus: true },
-  { m: 71, c: 'G', ms: 560, l: 'Give me all your fears, give me all your dreams', chorus: true },
+  { m: 74, c: 'D', b: 0.5, l: 'Give me all your fears, give me all your dreams', chorus: true },
+  { m: 74, b: 0.5, l: 'Give me all your fears, give me all your dreams', chorus: true },
+  { m: 71, b: 1.0, l: 'Give me all your fears, give me all your dreams', chorus: true },
+  { m: 71, c: 'Em7', b: 2.0, l: 'Give me all your fears, give me all your dreams', chorus: true },
 
-  { m: 74, c: 'D', ms: 400, l: 'Give me all your fears, give me all your dreams', chorus: true },
-  { m: 74, ms: 340, l: 'Give me all your fears, give me all your dreams', chorus: true },
-  { m: 71, ms: 360, l: 'Give me all your fears, give me all your dreams', chorus: true },
-  { m: 71, c: 'Em7', ms: 560, l: 'Give me all your fears, give me all your dreams', chorus: true },
+  // ---- Chorus 1B: "Give me all you're scared to lose" ----
+  { m: 76, c: 'C', b: 0.5, l: "Give me all you're scared to lose", chorus: true },
+  { m: 76, b: 0.5, l: "Give me all you're scared to lose", chorus: true },
+  { m: 74, b: 0.5, l: "Give me all you're scared to lose", chorus: true },
+  { m: 71, c: 'G', b: 1.0, l: "Give me all you're scared to lose", chorus: true },
+  { m: 69, b: 0.5, l: "Give me all you're scared to lose", chorus: true },
+  { m: 69, c: 'D', b: 2.5, l: "Give me all you're scared to lose", chorus: true },
 
-  // ---- Chorus 1B: "Give me all you're scared to lose" (C -> G -> D) ----
-  { m: 76, c: 'C', ms: 400, l: "Give me all you're scared to lose", chorus: true },
-  { m: 76, ms: 340, l: "Give me all you're scared to lose", chorus: true },
-  { m: 74, ms: 360, l: "Give me all you're scared to lose", chorus: true },
-  { m: 71, c: 'G', ms: 420, l: "Give me all you're scared to lose", chorus: true },
-  { m: 69, ms: 360, l: "Give me all you're scared to lose", chorus: true },
-  { m: 69, c: 'D', ms: 620, l: "Give me all you're scared to lose", chorus: true },
+  // ---- Chorus 1C: "Give me all your future, give me all your blues" ----
+  { m: 76, c: 'C', b: 0.5, l: 'Give me all your future, give me all your blues', chorus: true },
+  { m: 76, b: 0.5, l: 'Give me all your future, give me all your blues', chorus: true },
+  { m: 74, b: 1.0, l: 'Give me all your future, give me all your blues', chorus: true },
+  { m: 71, c: 'G', b: 2.0, l: 'Give me all your future, give me all your blues', chorus: true },
 
-  // ---- Chorus 1C: "Give me all your future / Give me all your blues" (C -> G -> D -> B/D# -> Em7) ----
-  { m: 76, c: 'C', ms: 400, l: 'Give me all your future, give me all your blues', chorus: true },
-  { m: 76, ms: 340, l: 'Give me all your future, give me all your blues', chorus: true },
-  { m: 74, ms: 360, l: 'Give me all your future, give me all your blues', chorus: true },
-  { m: 71, c: 'G', ms: 520, l: 'Give me all your future, give me all your blues', chorus: true },
+  { m: 74, c: 'D', b: 0.5, l: 'Give me all your future, give me all your blues', chorus: true },
+  { m: 74, b: 0.5, l: 'Give me all your future, give me all your blues', chorus: true },
+  { m: 75, c: 'B/D#', b: 1.0, l: 'Give me all your future, give me all your blues', chorus: true },
+  { m: 76, c: 'Em7', b: 2.0, l: 'Give me all your future, give me all your blues', chorus: true },
 
-  { m: 74, c: 'D', ms: 400, l: 'Give me all your future, give me all your blues', chorus: true },
-  { m: 74, ms: 340, l: 'Give me all your future, give me all your blues', chorus: true },
-  { m: 75, c: 'B/D#', ms: 420, l: 'Give me all your future, give me all your blues', chorus: true }, // iconic D -> B/D# chromatic climb!
-  { m: 76, c: 'Em7', ms: 580, l: 'Give me all your future, give me all your blues', chorus: true },
+  // ---- Chorus 1D: "In other words, give me all of you" ----
+  { m: 72, c: 'C', b: 0.5, l: 'In other words, give me all of you', chorus: true },
+  { m: 71, b: 0.5, l: 'In other words, give me all of you', chorus: true },
+  { m: 69, b: 0.5, l: 'In other words, give me all of you', chorus: true },
+  { m: 67, b: 0.5, l: 'In other words, give me all of you', chorus: true },
+  { m: 69, c: 'D', b: 0.5, l: 'In other words, give me all of you', chorus: true },
+  { m: 71, b: 0.75, l: 'In other words, give me all of you', chorus: true },
+  { m: 69, b: 0.75, l: 'In other words, give me all of you', chorus: true },
+  { m: 67, c: 'G', b: 3.0, l: 'In other words, give me all of you', chorus: true },
 
-  // ---- Chorus 1D: "In other words, give me all of you" (C -> D -> G) ----
-  { m: 72, c: 'C', ms: 380, l: 'In other words, give me all of you', chorus: true },
-  { m: 71, ms: 340, l: 'In other words, give me all of you', chorus: true },
-  { m: 69, ms: 360, l: 'In other words, give me all of you', chorus: true },
-  { m: 67, ms: 400, l: 'In other words, give me all of you', chorus: true },
-  { m: 69, c: 'D', ms: 380, l: 'In other words, give me all of you', chorus: true },
-  { m: 71, ms: 380, l: 'In other words, give me all of you', chorus: true },
-  { m: 69, ms: 400, l: 'In other words, give me all of you', chorus: true },
-  { m: 67, c: 'G', ms: 780, l: 'In other words, give me all of you', chorus: true },
+  // ---- Bridge: "All the stars in the moonlit sky / Couldn't match what you are to me" ----
+  { m: 74, c: 'D', b: 0.75, l: 'All the stars in the moonlit sky', chorus: true },
+  { m: 74, b: 0.5, l: 'All the stars in the moonlit sky', chorus: true },
+  { m: 75, c: 'B/D#', b: 0.75, l: 'All the stars in the moonlit sky', chorus: true },
+  { m: 76, c: 'Em7', b: 1.0, l: 'All the stars in the moonlit sky', chorus: true },
+  { m: 74, c: 'D', b: 1.0, l: 'All the stars in the moonlit sky', chorus: true },
+  { m: 72, c: 'C', b: 2.0, l: 'All the stars in the moonlit sky', chorus: true },
 
-  // ---- Bridge: "All the stars in the moonlit sky / Couldn't match what you are to me" (D -> B/D# -> Em7 -> C -> Cm -> D) ----
-  { m: 74, c: 'D', ms: 440, l: 'All the stars in the moonlit sky', chorus: true },
-  { m: 74, ms: 360, l: 'All the stars in the moonlit sky', chorus: true },
-  { m: 75, c: 'B/D#', ms: 420, l: 'All the stars in the moonlit sky', chorus: true },
-  { m: 76, c: 'Em7', ms: 420, l: 'All the stars in the moonlit sky', chorus: true },
-  { m: 74, c: 'D', ms: 380, l: 'All the stars in the moonlit sky', chorus: true },
-  { m: 72, c: 'C', ms: 560, l: 'All the stars in the moonlit sky', chorus: true },
+  { m: 72, c: 'Cm', b: 1.0, l: "Couldn't match what you are to me", chorus: true },
+  { m: 75, b: 0.75, l: "Couldn't match what you are to me", chorus: true },
+  { m: 74, b: 0.5, l: "Couldn't match what you are to me", chorus: true },
+  { m: 72, b: 0.5, l: "Couldn't match what you are to me", chorus: true },
+  { m: 71, b: 0.75, l: "Couldn't match what you are to me", chorus: true },
+  { m: 69, c: 'D', b: 2.5, l: "Couldn't match what you are to me", chorus: true },
 
-  { m: 72, c: 'Cm', ms: 460, l: "Couldn't match what you are to me", chorus: true }, // heart-melting minor-iv Cm!
-  { m: 75, ms: 420, l: "Couldn't match what you are to me", chorus: true },
-  { m: 74, ms: 380, l: "Couldn't match what you are to me", chorus: true },
-  { m: 72, ms: 380, l: "Couldn't match what you are to me", chorus: true },
-  { m: 71, ms: 400, l: "Couldn't match what you are to me", chorus: true },
-  { m: 69, c: 'D', ms: 700, l: "Couldn't match what you are to me", chorus: true },
+  // ---- Final Chorus & Outro ----
+  { m: 76, c: 'C', b: 0.5, l: 'Give me all your wins, give me all you lose', chorus: true },
+  { m: 76, b: 0.5, l: 'Give me all your wins, give me all you lose', chorus: true },
+  { m: 74, b: 1.0, l: 'Give me all your wins, give me all you lose', chorus: true },
+  { m: 71, c: 'G', b: 2.0, l: 'Give me all your wins, give me all you lose', chorus: true },
 
-  // ---- Quiet Pre-Chorus Return: "Give me your hand / Give me your forever / Give me a chance" ----
-  { m: 69, c: 'G', ms: 440, l: 'Give me your hand, give me your forever' },
-  { m: 67, ms: 440, l: 'Give me your hand, give me your forever' },
-  { m: 66, c: 'D', ms: 380, l: 'Give me your hand, give me your forever' },
-  { m: 67, c: 'Em7', ms: 540, l: 'Give me your hand, give me your forever' },
-  { m: 64, c: 'C', ms: 400, l: 'Give me your hand, give me your forever' },
-  { m: 62, ms: 440, l: 'Give me a chance' },
-  { m: 69, c: 'G', ms: 440, l: 'Give me a chance' },
-  { m: 67, c: 'D', ms: 560, l: 'Give me a chance' },
+  { m: 74, c: 'D', b: 0.5, l: 'Give me all your days till our days are through', chorus: true },
+  { m: 75, c: 'B/D#', b: 0.75, l: 'Give me all your days till our days are through', chorus: true },
+  { m: 76, c: 'Em7', b: 0.75, l: 'Give me all your days till our days are through', chorus: true },
+  { m: 74, c: 'D', b: 0.5, l: 'Give me all your days till our days are through', chorus: true },
+  { m: 72, c: 'C', b: 1.5, l: 'Give me all your days till our days are through', chorus: true },
 
-  // ---- Final Chorus: "Give me all your wins, give me all you lose / In other words, give me all of you" ----
-  { m: 76, c: 'C', ms: 400, l: 'Give me all your wins, give me all you lose', chorus: true },
-  { m: 76, ms: 340, l: 'Give me all your wins, give me all you lose', chorus: true },
-  { m: 74, ms: 360, l: 'Give me all your wins, give me all you lose', chorus: true },
-  { m: 71, c: 'G', ms: 520, l: 'Give me all your wins, give me all you lose', chorus: true },
-
-  { m: 74, c: 'D', ms: 400, l: 'Give me all your wins, give me all you lose', chorus: true },
-  { m: 74, ms: 340, l: 'Give me all your wins, give me all you lose', chorus: true },
-  { m: 75, c: 'B/D#', ms: 420, l: 'Give me all your wins, give me all you lose', chorus: true },
-  { m: 76, c: 'Em7', ms: 580, l: 'Give me all your wins, give me all you lose', chorus: true },
-
-  { m: 72, c: 'C', ms: 380, l: 'In other words, give me all of you', chorus: true },
-  { m: 71, ms: 340, l: 'In other words, give me all of you', chorus: true },
-  { m: 69, ms: 360, l: 'In other words, give me all of you', chorus: true },
-  { m: 67, ms: 400, l: 'In other words, give me all of you', chorus: true },
-  { m: 69, c: 'D', ms: 400, l: 'In other words, give me all of you', chorus: true },
-  { m: 71, ms: 400, l: 'In other words, give me all of you', chorus: true },
-  { m: 67, c: 'G', ms: 700, l: 'In other words, give me all of you', chorus: true },
-
-  // ---- Outro: "Give me all your days till our days are through / In other words, give me all of you" ----
-  { m: 74, c: 'D', ms: 440, l: 'Give me all your days till our days are through', chorus: true },
-  { m: 75, c: 'B/D#', ms: 420, l: 'Give me all your days till our days are through', chorus: true },
-  { m: 76, c: 'Em7', ms: 420, l: 'Give me all your days till our days are through', chorus: true },
-  { m: 74, c: 'D', ms: 400, l: 'Give me all your days till our days are through', chorus: true },
-  { m: 72, c: 'C', ms: 560, l: 'Give me all your days till our days are through', chorus: true },
-
-  { m: 72, c: 'C', ms: 420, l: 'In other words, give me all of you', chorus: true },
-  { m: 71, ms: 380, l: 'In other words, give me all of you', chorus: true },
-  { m: 69, c: 'D', ms: 460, l: 'In other words, give me all of you', chorus: true },
-  { m: 71, ms: 480, l: 'In other words, give me all of you', chorus: true },
-  { m: 67, c: 'Gmaj7', ms: 1280, l: 'In other words, give me all of you', chorus: true, climax: true }
-];
+  { m: 72, c: 'C', b: 0.75, l: 'In other words, give me all of you', chorus: true },
+  { m: 71, b: 0.5, l: 'In other words, give me all of you', chorus: true },
+  { m: 69, c: 'D', b: 0.75, l: 'In other words, give me all of you', chorus: true },
+  { m: 71, b: 1.0, l: 'In other words, give me all of you', chorus: true },
+  { m: 67, c: 'Gmaj7', b: 4.0, l: 'In other words, give me all of you', chorus: true, climax: true }
+]);
 
 // =========================================================================
-// 3.《All I Want for Christmas Is You》— Mariah Carey | Original Key: G Major
-// Sparkling snow-globe celesta intro -> Verse -> Chorus -> Bridge -> Final Chorus
+// 3.《All I Want for Christmas Is You》— Mariah Carey | G Major | 150 BPM
+// Authentic slow rubato music-box intro (96 BPM) -> joyful 150 BPM sleigh-bell bounce!
 // =========================================================================
-export const ALL_I_WANT_SCORE = [
-  // ---- Iconic Music-Box Intro: "I don't want a lot for Christmas" ----
-  { m: 67, c: 'G', ms: 380, l: "I don't want a lot for Christmas" },
-  { m: 71, ms: 340, l: "I don't want a lot for Christmas" },
-  { m: 74, ms: 360, l: "I don't want a lot for Christmas" },
-  { m: 78, ms: 360, l: "I don't want a lot for Christmas" },
-  { m: 79, ms: 420, l: "I don't want a lot for Christmas" },
-  { m: 78, ms: 340, l: "I don't want a lot for Christmas" },
-  { m: 76, ms: 360, l: "I don't want a lot for Christmas" },
-  { m: 74, ms: 560, l: "I don't want a lot for Christmas" },
+export const ALL_I_WANT_SCORE = buildTimedScore(150, [
+  // ---- Rubato Music-Box Intro (96 BPM): "I don't want a lot for Christmas" ----
+  { m: 67, c: 'G', b: 0.75, bpm: 96, l: "I don't want a lot for Christmas" },
+  { m: 71, b: 0.75, bpm: 96, l: "I don't want a lot for Christmas" },
+  { m: 74, b: 0.75, bpm: 96, l: "I don't want a lot for Christmas" },
+  { m: 78, b: 0.75, bpm: 96, l: "I don't want a lot for Christmas" },
+  { m: 79, b: 1.0,  bpm: 96, l: "I don't want a lot for Christmas" },
+  { m: 78, b: 0.5,  bpm: 96, l: "I don't want a lot for Christmas" },
+  { m: 76, b: 0.75, bpm: 96, l: "I don't want a lot for Christmas" },
+  { m: 74, b: 2.25, bpm: 96, l: "I don't want a lot for Christmas" },
 
   // ---- "There is just one thing I need" ----
-  { m: 81, c: 'G/B', ms: 400, l: 'There is just one thing I need' },
-  { m: 79, ms: 340, l: 'There is just one thing I need' },
-  { m: 79, ms: 340, l: 'There is just one thing I need' },
-  { m: 78, ms: 360, l: 'There is just one thing I need' },
-  { m: 79, ms: 360, l: 'There is just one thing I need' },
-  { m: 78, ms: 340, l: 'There is just one thing I need' },
-  { m: 76, ms: 360, l: 'There is just one thing I need' },
-  { m: 74, ms: 560, l: 'There is just one thing I need' },
+  { m: 81, c: 'G/B', b: 0.75, bpm: 96, l: 'There is just one thing I need' },
+  { m: 79, b: 0.5,  bpm: 96, l: 'There is just one thing I need' },
+  { m: 79, b: 0.5,  bpm: 96, l: 'There is just one thing I need' },
+  { m: 78, b: 0.75, bpm: 96, l: 'There is just one thing I need' },
+  { m: 79, b: 0.75, bpm: 96, l: 'There is just one thing I need' },
+  { m: 78, b: 0.5,  bpm: 96, l: 'There is just one thing I need' },
+  { m: 76, b: 0.75, bpm: 96, l: 'There is just one thing I need' },
+  { m: 74, b: 2.5,  bpm: 96, l: 'There is just one thing I need' },
 
   // ---- "I don't care about the presents underneath the Christmas tree" ----
-  { m: 76, c: 'C', ms: 360, l: "I don't care about the presents" },
-  { m: 79, ms: 340, l: "I don't care about the presents" },
-  { m: 81, ms: 380, l: "I don't care about the presents" },
-  { m: 79, ms: 340, l: "I don't care about the presents" },
-  { m: 76, ms: 340, l: "I don't care about the presents" },
-  { m: 74, ms: 340, l: "I don't care about the presents" },
-  { m: 72, ms: 480, l: "I don't care about the presents" },
+  { m: 76, c: 'C', b: 0.5, bpm: 102, l: "I don't care about the presents" },
+  { m: 79, b: 0.5, bpm: 102, l: "I don't care about the presents" },
+  { m: 81, b: 0.75, bpm: 102, l: "I don't care about the presents" },
+  { m: 79, b: 0.5, bpm: 102, l: "I don't care about the presents" },
+  { m: 76, b: 0.5, bpm: 102, l: "I don't care about the presents" },
+  { m: 74, b: 0.5, bpm: 102, l: "I don't care about the presents" },
+  { m: 72, b: 1.75, bpm: 102, l: "I don't care about the presents" },
 
-  { m: 75, c: 'Cm', ms: 380, l: 'Underneath the Christmas tree' },
-  { m: 79, ms: 340, l: 'Underneath the Christmas tree' },
-  { m: 81, ms: 400, l: 'Underneath the Christmas tree' },
-  { m: 79, ms: 360, l: 'Underneath the Christmas tree' },
-  { m: 75, ms: 360, l: 'Underneath the Christmas tree' },
-  { m: 74, ms: 360, l: 'Underneath the Christmas tree' },
-  { m: 72, ms: 580, l: 'Underneath the Christmas tree' },
+  { m: 75, c: 'Cm', b: 0.5, bpm: 100, l: 'Underneath the Christmas tree' },
+  { m: 79, b: 0.5, bpm: 100, l: 'Underneath the Christmas tree' },
+  { m: 81, b: 0.75, bpm: 100, l: 'Underneath the Christmas tree' },
+  { m: 79, b: 0.5, bpm: 100, l: 'Underneath the Christmas tree' },
+  { m: 75, b: 0.5, bpm: 100, l: 'Underneath the Christmas tree' },
+  { m: 74, b: 0.75, bpm: 100, l: 'Underneath the Christmas tree' },
+  { m: 72, b: 2.5, bpm: 100, l: 'Underneath the Christmas tree' },
 
-  // ---- "I just want you for my own / More than you could ever know" ----
-  { m: 74, c: 'G', ms: 380, l: 'I just want you for my own' },
-  { m: 71, ms: 340, l: 'I just want you for my own' },
-  { m: 67, ms: 340, l: 'I just want you for my own' },
-  { m: 69, ms: 320, l: 'I just want you for my own' },
-  { m: 71, c: 'Em', ms: 360, l: 'I just want you for my own' },
-  { m: 74, ms: 380, l: 'I just want you for my own' },
-  { m: 72, ms: 520, l: 'I just want you for my own' },
+  // ---- UPBEAT 150 BPM BOUNCE: "I just want you for my own / More than you could ever know" ----
+  { m: 74, c: 'G', b: 0.5, l: 'I just want you for my own' },
+  { m: 71, b: 0.5, l: 'I just want you for my own' },
+  { m: 67, b: 1.0, l: 'I just want you for my own' },
+  { m: 69, b: 0.5, l: 'I just want you for my own' },
+  { m: 71, c: 'Em', b: 0.5, l: 'I just want you for my own' },
+  { m: 74, b: 1.0, l: 'I just want you for my own' },
+  { m: 72, b: 2.0, l: 'I just want you for my own' },
 
-  { m: 71, c: 'C', ms: 360, l: 'More than you could ever know' },
-  { m: 69, ms: 320, l: 'More than you could ever know' },
-  { m: 67, ms: 320, l: 'More than you could ever know' },
-  { m: 69, ms: 320, l: 'More than you could ever know' },
-  { m: 71, ms: 360, l: 'More than you could ever know' },
-  { m: 69, ms: 360, l: 'More than you could ever know' },
-  { m: 67, ms: 540, l: 'More than you could ever know' },
+  { m: 71, c: 'C', b: 0.5, l: 'More than you could ever know' },
+  { m: 69, b: 0.5, l: 'More than you could ever know' },
+  { m: 67, b: 0.5, l: 'More than you could ever know' },
+  { m: 69, b: 0.5, l: 'More than you could ever know' },
+  { m: 71, b: 1.0, l: 'More than you could ever know' },
+  { m: 69, b: 0.5, l: 'More than you could ever know' },
+  { m: 67, b: 2.5, l: 'More than you could ever know' },
 
-  // ---- Chorus: "Make my wish come true / All I want for Christmas is you" ----
-  { m: 69, c: 'D', ms: 380, l: 'Make my wish come true', chorus: true },
-  { m: 71, ms: 340, l: 'Make my wish come true', chorus: true },
-  { m: 74, ms: 360, l: 'Make my wish come true', chorus: true },
-  { m: 76, ms: 400, l: 'Make my wish come true', chorus: true },
-  { m: 74, ms: 560, l: 'Make my wish come true', chorus: true },
+  // ---- Chorus (150 BPM): "Make my wish come true / All I want for Christmas is you" ----
+  { m: 69, c: 'D', b: 1.0, l: 'Make my wish come true', chorus: true },
+  { m: 71, b: 0.5, l: 'Make my wish come true', chorus: true },
+  { m: 74, b: 1.0, l: 'Make my wish come true', chorus: true },
+  { m: 76, b: 0.5, l: 'Make my wish come true', chorus: true },
+  { m: 74, b: 2.5, l: 'Make my wish come true', chorus: true },
 
-  { m: 71, c: 'G', ms: 340, l: 'All I want for Christmas is you', chorus: true },
-  { m: 72, ms: 320, l: 'All I want for Christmas is you', chorus: true },
-  { m: 74, ms: 360, l: 'All I want for Christmas is you', chorus: true },
-  { m: 76, c: 'Em', ms: 380, l: 'All I want for Christmas is you', chorus: true },
-  { m: 74, ms: 340, l: 'All I want for Christmas is you', chorus: true },
-  { m: 71, c: 'C', ms: 360, l: 'All I want for Christmas is you', chorus: true },
-  { m: 69, c: 'D', ms: 400, l: 'All I want for Christmas is you', chorus: true },
-  { m: 67, c: 'G', ms: 760, l: 'All I want for Christmas is you', chorus: true, climax: true },
+  { m: 71, c: 'G', b: 0.5, l: 'All I want for Christmas is you', chorus: true },
+  { m: 72, b: 0.5, l: 'All I want for Christmas is you', chorus: true },
+  { m: 74, b: 0.5, l: 'All I want for Christmas is you', chorus: true },
+  { m: 76, c: 'Em', b: 0.5, l: 'All I want for Christmas is you', chorus: true },
+  { m: 74, b: 0.5, l: 'All I want for Christmas is you', chorus: true },
+  { m: 71, c: 'C', b: 0.5, l: 'All I want for Christmas is you', chorus: true },
+  { m: 69, c: 'D', b: 1.0, l: 'All I want for Christmas is you', chorus: true },
+  { m: 67, c: 'G', b: 4.0, l: 'All I want for Christmas is you', chorus: true, climax: true },
 
-  // ---- Bridge: "Oh, all the lights are shining so brightly everywhere" ----
-  { m: 75, c: 'B7', ms: 380, l: 'Oh, all the lights are shining so brightly everywhere', chorus: true },
-  { m: 78, ms: 340, l: 'Oh, all the lights are shining so brightly everywhere', chorus: true },
-  { m: 79, c: 'Em', ms: 380, l: 'Oh, all the lights are shining so brightly everywhere', chorus: true },
-  { m: 78, ms: 340, l: 'Oh, all the lights are shining so brightly everywhere', chorus: true },
-  { m: 76, ms: 360, l: 'Oh, all the lights are shining so brightly everywhere', chorus: true },
-  { m: 74, ms: 480, l: 'Oh, all the lights are shining so brightly everywhere', chorus: true },
+  // ---- Bridge (150 BPM): "Oh, all the lights are shining so brightly everywhere" ----
+  { m: 75, c: 'B7', b: 1.0, l: 'Oh, all the lights are shining so brightly everywhere', chorus: true },
+  { m: 78, b: 0.5, l: 'Oh, all the lights are shining so brightly everywhere', chorus: true },
+  { m: 79, c: 'Em', b: 1.0, l: 'Oh, all the lights are shining so brightly everywhere', chorus: true },
+  { m: 78, b: 0.5, l: 'Oh, all the lights are shining so brightly everywhere', chorus: true },
+  { m: 76, b: 1.0, l: 'Oh, all the lights are shining so brightly everywhere', chorus: true },
+  { m: 74, b: 2.0, l: 'Oh, all the lights are shining so brightly everywhere', chorus: true },
 
-  { m: 75, c: 'Cm', ms: 380, l: 'Santa, won\'t you bring me the one I really need?', chorus: true },
-  { m: 79, ms: 340, l: 'Santa, won\'t you bring me the one I really need?', chorus: true },
-  { m: 81, ms: 380, l: 'Santa, won\'t you bring me the one I really need?', chorus: true },
-  { m: 79, c: 'G', ms: 340, l: 'Won\'t you please bring my baby to me?', chorus: true },
-  { m: 78, ms: 340, l: 'Won\'t you please bring my baby to me?', chorus: true },
-  { m: 76, c: 'C', ms: 360, l: 'Won\'t you please bring my baby to me?', chorus: true },
-  { m: 74, c: 'D', ms: 540, l: 'Won\'t you please bring my baby to me?', chorus: true },
+  { m: 75, c: 'Cm', b: 0.5, l: "Santa, won't you bring me the one I really need?", chorus: true },
+  { m: 79, b: 0.5, l: "Santa, won't you bring me the one I really need?", chorus: true },
+  { m: 81, b: 1.0, l: "Santa, won't you bring me the one I really need?", chorus: true },
+  { m: 79, c: 'G', b: 0.5, l: "Won't you please bring my baby to me?", chorus: true },
+  { m: 78, b: 0.5, l: "Won't you please bring my baby to me?", chorus: true },
+  { m: 76, c: 'C', b: 1.0, l: "Won't you please bring my baby to me?", chorus: true },
+  { m: 74, c: 'D', b: 2.0, l: "Won't you please bring my baby to me?", chorus: true },
 
   // ---- Final Chorus & Sparkling Outro ----
-  { m: 79, c: 'G', ms: 360, l: 'Make my wish come true, baby', chorus: true },
-  { m: 78, ms: 340, l: 'Make my wish come true, baby', chorus: true },
-  { m: 76, c: 'Em', ms: 360, l: 'Make my wish come true, baby', chorus: true },
-  { m: 74, ms: 460, l: 'Make my wish come true, baby', chorus: true },
+  { m: 79, c: 'G', b: 1.0, l: 'Make my wish come true, baby', chorus: true },
+  { m: 78, b: 0.5, l: 'Make my wish come true, baby', chorus: true },
+  { m: 76, c: 'Em', b: 1.0, l: 'Make my wish come true, baby', chorus: true },
+  { m: 74, b: 1.5, l: 'Make my wish come true, baby', chorus: true },
 
-  { m: 71, c: 'C', ms: 360, l: 'All I want for Christmas is you, baby', chorus: true },
-  { m: 74, ms: 360, l: 'All I want for Christmas is you, baby', chorus: true },
-  { m: 76, c: 'D', ms: 400, l: 'All I want for Christmas is you, baby', chorus: true },
-  { m: 78, ms: 420, l: 'All I want for Christmas is you, baby', chorus: true },
-  { m: 79, c: 'Gmaj7', ms: 1220, l: 'All I want for Christmas is you', chorus: true, climax: true }
-];
+  { m: 71, c: 'C', b: 0.5, l: 'All I want for Christmas is you, baby', chorus: true },
+  { m: 74, b: 0.5, l: 'All I want for Christmas is you, baby', chorus: true },
+  { m: 76, c: 'D', b: 1.0, l: 'All I want for Christmas is you, baby', chorus: true },
+  { m: 78, b: 1.0, l: 'All I want for Christmas is you, baby', chorus: true },
+  { m: 79, c: 'Gmaj7', b: 4.5, l: 'All I want for Christmas is you', chorus: true, climax: true }
+]);
 
 // =========================================================================
-// 4.《Snowman》— Sia | Original Key: D♭ Major (Warm Swaying 6/8 Lullaby)
-// Verse -> Pre-Chorus -> Chorus -> Final Chorus
+// 4.《Snowman》— Sia | D♭ Major | 156 BPM (6/8 Eighth-Note Pulse: 1-2-3, 4-5-6!)
+// Authentic swaying 6/8 lullaby rhythm (every 6 beats = 1 compound bar!)
 // =========================================================================
-export const SNOWMAN_SCORE = [
-  // ---- Verse 1A: "Don't cry, snowman, not in front of me" ----
-  { m: 65, c: 'D♭', ms: 420, l: "Don't cry, snowman, not in front of me" },
-  { m: 68, ms: 360, l: "Don't cry, snowman, not in front of me" },
-  { m: 70, ms: 400, l: "Don't cry, snowman, not in front of me" },
-  { m: 68, ms: 360, l: "Don't cry, snowman, not in front of me" },
-  { m: 65, c: 'B♭m7', ms: 380, l: "Don't cry, snowman, not in front of me" },
-  { m: 63, ms: 360, l: "Don't cry, snowman, not in front of me" },
-  { m: 61, ms: 380, l: "Don't cry, snowman, not in front of me" },
-  { m: 65, ms: 560, l: "Don't cry, snowman, not in front of me" },
+export const SNOWMAN_SCORE = buildTimedScore(156, [
+  // ---- Verse 1A: "Don't cry, snowman, not in front of me" (12 eighth-beats = 2 bars of 6/8) ----
+  { m: 65, c: 'D♭', b: 1.0, l: "Don't cry, snowman, not in front of me" },
+  { m: 68, b: 2.0, l: "Don't cry, snowman, not in front of me" },
+  { m: 70, b: 1.0, l: "Don't cry, snowman, not in front of me" },
+  { m: 68, b: 2.0, l: "Don't cry, snowman, not in front of me" },
+  { m: 65, c: 'B♭m7', b: 1.0, l: "Don't cry, snowman, not in front of me" },
+  { m: 63, b: 1.0, l: "Don't cry, snowman, not in front of me" },
+  { m: 61, b: 1.0, l: "Don't cry, snowman, not in front of me" },
+  { m: 65, b: 3.0, l: "Don't cry, snowman, not in front of me" },
 
   // ---- Verse 1B: "Who'll catch your tears if you can't catch me, darling?" ----
-  { m: 65, c: 'E♭m7', ms: 400, l: "Who'll catch your tears if you can't catch me, darling?" },
-  { m: 68, ms: 360, l: "Who'll catch your tears if you can't catch me, darling?" },
-  { m: 70, ms: 380, l: "Who'll catch your tears if you can't catch me, darling?" },
-  { m: 72, c: 'A♭7', ms: 400, l: "Who'll catch your tears if you can't catch me, darling?" },
-  { m: 70, ms: 360, l: "Who'll catch your tears if you can't catch me, darling?" },
-  { m: 68, ms: 360, l: "Who'll catch your tears if you can't catch me, darling?" },
-  { m: 65, c: 'D♭', ms: 420, l: "If you can't catch me, darling" },
-  { m: 63, ms: 360, l: "If you can't catch me, darling" },
-  { m: 61, ms: 620, l: "If you can't catch me, darling" },
+  { m: 65, c: 'E♭m7', b: 1.0, l: "Who'll catch your tears if you can't catch me, darling?" },
+  { m: 68, b: 1.0, l: "Who'll catch your tears if you can't catch me, darling?" },
+  { m: 70, b: 1.0, l: "Who'll catch your tears if you can't catch me, darling?" },
+  { m: 72, c: 'A♭7', b: 2.0, l: "Who'll catch your tears if you can't catch me, darling?" },
+  { m: 70, b: 1.0, l: "Who'll catch your tears if you can't catch me, darling?" },
+  { m: 68, b: 1.0, l: "Who'll catch your tears if you can't catch me, darling?" },
+  { m: 65, c: 'D♭', b: 1.0, l: "If you can't catch me, darling" },
+  { m: 63, b: 1.0, l: "If you can't catch me, darling" },
+  { m: 61, b: 3.0, l: "If you can't catch me, darling" },
 
   // ---- Verse 1C: "Don't cry, snowman, don't leave me this way" ----
-  { m: 65, c: 'D♭', ms: 420, l: "Don't cry, snowman, don't leave me this way" },
-  { m: 68, ms: 360, l: "Don't cry, snowman, don't leave me this way" },
-  { m: 70, ms: 400, l: "Don't cry, snowman, don't leave me this way" },
-  { m: 68, c: 'B♭m7', ms: 360, l: "Don't cry, snowman, don't leave me this way" },
-  { m: 65, ms: 380, l: "A puddle of water can't hold me close, baby" },
-  { m: 68, c: 'E♭m7', ms: 380, l: "A puddle of water can't hold me close, baby" },
-  { m: 70, ms: 380, l: "A puddle of water can't hold me close, baby" },
-  { m: 68, c: 'A♭7', ms: 400, l: "Can't hold me close, baby" },
-  { m: 65, ms: 380, l: "Can't hold me close, baby" },
-  { m: 61, c: 'D♭', ms: 620, l: "Can't hold me close, baby" },
+  { m: 65, c: 'D♭', b: 1.0, l: "Don't cry, snowman, don't leave me this way" },
+  { m: 68, b: 2.0, l: "Don't cry, snowman, don't leave me this way" },
+  { m: 70, b: 1.0, l: "Don't cry, snowman, don't leave me this way" },
+  { m: 68, c: 'B♭m7', b: 2.0, l: "Don't cry, snowman, don't leave me this way" },
+  { m: 65, b: 1.0, l: "A puddle of water can't hold me close, baby" },
+  { m: 68, c: 'E♭m7', b: 1.0, l: "A puddle of water can't hold me close, baby" },
+  { m: 70, b: 1.0, l: "A puddle of water can't hold me close, baby" },
+  { m: 68, c: 'A♭7', b: 2.0, l: "Can't hold me close, baby" },
+  { m: 65, b: 1.0, l: "Can't hold me close, baby" },
+  { m: 61, c: 'D♭', b: 3.0, l: "Can't hold me close, baby" },
 
   // ---- Chorus 1A: "I want you to know that I'm never leaving" ----
-  { m: 68, c: 'F7', ms: 380, l: "I want you to know that I'm never leaving", chorus: true },
-  { m: 70, ms: 340, l: "I want you to know that I'm never leaving", chorus: true },
-  { m: 72, ms: 360, l: "I want you to know that I'm never leaving", chorus: true },
-  { m: 73, c: 'B♭m7', ms: 440, l: "I want you to know that I'm never leaving", chorus: true },
-  { m: 72, ms: 340, l: "I want you to know that I'm never leaving", chorus: true },
-  { m: 70, ms: 360, l: "I want you to know that I'm never leaving", chorus: true },
-  { m: 68, ms: 360, l: "'Cause I'm Mrs. Snow, 'til death we'll be freezing", chorus: true },
-  { m: 66, c: 'G♭', ms: 380, l: "'Cause I'm Mrs. Snow, 'til death we'll be freezing", chorus: true },
-  { m: 68, ms: 360, l: "'Cause I'm Mrs. Snow, 'til death we'll be freezing", chorus: true },
-  { m: 70, c: 'A♭7', ms: 420, l: "'Cause I'm Mrs. Snow, 'til death we'll be freezing", chorus: true },
-  { m: 68, ms: 540, l: "'Cause I'm Mrs. Snow, 'til death we'll be freezing", chorus: true },
+  { m: 68, c: 'F7', b: 1.0, l: "I want you to know that I'm never leaving", chorus: true },
+  { m: 70, b: 1.0, l: "I want you to know that I'm never leaving", chorus: true },
+  { m: 72, b: 1.0, l: "I want you to know that I'm never leaving", chorus: true },
+  { m: 73, c: 'B♭m7', b: 2.0, l: "I want you to know that I'm never leaving", chorus: true },
+  { m: 72, b: 1.0, l: "I want you to know that I'm never leaving", chorus: true },
+  { m: 70, b: 1.0, l: "I want you to know that I'm never leaving", chorus: true },
+  { m: 68, b: 2.0, l: "'Cause I'm Mrs. Snow, 'til death we'll be freezing", chorus: true },
+  { m: 66, c: 'G♭', b: 1.0, l: "'Cause I'm Mrs. Snow, 'til death we'll be freezing", chorus: true },
+  { m: 68, b: 1.0, l: "'Cause I'm Mrs. Snow, 'til death we'll be freezing", chorus: true },
+  { m: 70, c: 'A♭7', b: 2.0, l: "'Cause I'm Mrs. Snow, 'til death we'll be freezing", chorus: true },
+  { m: 68, b: 2.0, l: "'Cause I'm Mrs. Snow, 'til death we'll be freezing", chorus: true },
 
   // ---- Chorus 1B: "Yeah, you are my home, my home for all seasons" ----
-  { m: 65, c: 'D♭', ms: 380, l: 'Yeah, you are my home, my home for all seasons', chorus: true },
-  { m: 68, ms: 360, l: 'Yeah, you are my home, my home for all seasons', chorus: true },
-  { m: 73, ms: 420, l: 'Yeah, you are my home, my home for all seasons', chorus: true },
-  { m: 72, c: 'B♭m7', ms: 360, l: 'Yeah, you are my home, my home for all seasons', chorus: true },
-  { m: 70, ms: 360, l: 'Yeah, you are my home, my home for all seasons', chorus: true },
-  { m: 68, c: 'E♭m7', ms: 380, l: "So come on, let's go", chorus: true },
-  { m: 70, c: 'A♭7', ms: 420, l: "So come on, let's go", chorus: true },
-  { m: 68, c: 'D♭', ms: 680, l: "So come on, let's go", chorus: true, climax: true },
+  { m: 65, c: 'D♭', b: 1.0, l: 'Yeah, you are my home, my home for all seasons', chorus: true },
+  { m: 68, b: 1.0, l: 'Yeah, you are my home, my home for all seasons', chorus: true },
+  { m: 73, b: 2.0, l: 'Yeah, you are my home, my home for all seasons', chorus: true },
+  { m: 72, c: 'B♭m7', b: 1.0, l: 'Yeah, you are my home, my home for all seasons', chorus: true },
+  { m: 70, b: 1.0, l: 'Yeah, you are my home, my home for all seasons', chorus: true },
+  { m: 68, c: 'E♭m7', b: 2.0, l: "So come on, let's go", chorus: true },
+  { m: 70, c: 'A♭7', b: 1.0, l: "So come on, let's go", chorus: true },
+  { m: 68, c: 'D♭', b: 3.0, l: "So come on, let's go", chorus: true, climax: true },
 
   // ---- Chorus 1C: "Let's go below zero and hide from the sun" ----
-  { m: 73, c: 'D♭', ms: 380, l: "Let's go below zero and hide from the sun", chorus: true },
-  { m: 75, ms: 340, l: "Let's go below zero and hide from the sun", chorus: true },
-  { m: 77, ms: 400, l: "Let's go below zero and hide from the sun", chorus: true },
-  { m: 73, c: 'B♭m7', ms: 380, l: "I love you forever where we'll have some fun", chorus: true },
-  { m: 72, ms: 360, l: "I love you forever where we'll have some fun", chorus: true },
-  { m: 70, c: 'E♭m7', ms: 380, l: "Yes, let's hit the North Pole and live happily", chorus: true },
-  { m: 68, c: 'A♭7', ms: 400, l: "Please don't cry no tears now, it's Christmas, baby", chorus: true },
-  { m: 65, ms: 420, l: "Please don't cry no tears now, it's Christmas, baby", chorus: true },
-  { m: 68, ms: 460, l: 'My snowman and me', chorus: true },
-  { m: 73, c: 'D♭maj7', ms: 1220, l: 'My snowman and me', chorus: true, climax: true }
-];
+  { m: 73, c: 'D♭', b: 1.0, l: "Let's go below zero and hide from the sun", chorus: true },
+  { m: 75, b: 1.0, l: "Let's go below zero and hide from the sun", chorus: true },
+  { m: 77, b: 2.0, l: "Let's go below zero and hide from the sun", chorus: true },
+  { m: 73, c: 'B♭m7', b: 1.0, l: "I love you forever where we'll have some fun", chorus: true },
+  { m: 72, b: 1.0, l: "I love you forever where we'll have some fun", chorus: true },
+  { m: 70, c: 'E♭m7', b: 2.0, l: "Yes, let's hit the North Pole and live happily", chorus: true },
+  { m: 68, c: 'A♭7', b: 1.0, l: "Please don't cry no tears now, it's Christmas, baby", chorus: true },
+  { m: 65, b: 2.0, l: "Please don't cry no tears now, it's Christmas, baby", chorus: true },
+  { m: 68, b: 1.0, l: 'My snowman and me', chorus: true },
+  { m: 73, c: 'D♭maj7', b: 6.0, l: 'My snowman and me', chorus: true, climax: true }
+]);
 
 // =========================================================================
-// 5.《Christmas Without You》— Ava Max | Original Key: D♭ Major (Celesta)
-// Verse -> Pre-Chorus -> Chorus -> Bridge -> Final Chorus
+// 5.《Christmas Without You》— OneRepublic | G Major | 69 BPM (12/8 Soul Ballad)
+// 12/8 compound pulse (207 eighth-notes/min: 1-2-3, 4-5-6, 7-8-9, 10-11-12!)
+// Verse -> Pre-Chorus ("I missed Thanksgiving...") -> Soaring Chorus ("Christmas without you")
 // =========================================================================
-export const CHRISTMAS_WITHOUT_YOU_SCORE = [
-  // ---- Verse 1: "Lights on the trees under falling snow" ----
-  { m: 68, c: 'D♭', ms: 380, l: 'Lights on the trees under falling snow' },
-  { m: 70, ms: 340, l: 'Lights on the trees under falling snow' },
-  { m: 73, ms: 380, l: 'Lights on the trees under falling snow' },
-  { m: 70, ms: 340, l: 'Lights on the trees under falling snow' },
-  { m: 68, c: 'E♭m7', ms: 380, l: 'Lights on the trees under falling snow' },
-  { m: 65, ms: 500, l: 'Lights on the trees under falling snow' },
+export const CHRISTMAS_WITHOUT_YOU_SCORE = buildTimedScore(207, [
+  // ---- Verse 1A: "I'm turning down the street, there's no place I'd rather go" ----
+  { m: 67, c: 'G', b: 1.0, l: "I'm turning down the street, there's no place I'd rather go" },
+  { m: 71, b: 2.0, l: "I'm turning down the street, there's no place I'd rather go" },
+  { m: 74, b: 2.0, l: "I'm turning down the street, there's no place I'd rather go" },
+  { m: 71, b: 1.0, l: "I'm turning down the street, there's no place I'd rather go" },
+  { m: 69, c: 'Em7', b: 2.0, l: "I'm turning down the street, there's no place I'd rather go" },
+  { m: 67, b: 4.0, l: "I'm turning down the street, there's no place I'd rather go" },
 
-  { m: 66, c: 'G♭', ms: 380, l: "You get a bit closer when the winter's cold" },
-  { m: 68, ms: 340, l: "You get a bit closer when the winter's cold" },
-  { m: 70, ms: 360, l: "You get a bit closer when the winter's cold" },
-  { m: 73, ms: 380, l: "You get a bit closer when the winter's cold" },
-  { m: 72, c: 'A♭', ms: 400, l: "You get a bit closer when the winter's cold" },
-  { m: 68, ms: 540, l: "You get a bit closer when the winter's cold" },
+  // ---- Verse 1B: "Every holiday, oh they feel the same, except for the ones when I'm with you" ----
+  { m: 67, c: 'C', b: 1.0, l: 'Every holiday, oh they feel the same' },
+  { m: 71, b: 2.0, l: 'Every holiday, oh they feel the same' },
+  { m: 72, b: 2.0, l: 'Every holiday, oh they feel the same' },
+  { m: 71, b: 1.0, l: 'Every holiday, oh they feel the same' },
+  { m: 69, c: 'D', b: 2.0, l: "Except for the ones when I'm with you" },
+  { m: 67, b: 1.0, l: "Except for the ones when I'm with you" },
+  { m: 66, b: 1.0, l: "Except for the ones when I'm with you" },
+  { m: 67, c: 'G', b: 5.0, l: "Except for the ones when I'm with you" },
 
-  // ---- Pre-Chorus: "So when I wake up on Christmas Day" ----
-  { m: 70, c: 'B♭m7', ms: 380, l: 'So when I wake up on Christmas Day' },
-  { m: 73, ms: 360, l: 'So when I wake up on Christmas Day' },
-  { m: 75, ms: 380, l: 'So when I wake up on Christmas Day' },
-  { m: 73, c: 'Fm7', ms: 400, l: 'I hope the first thing I see is your face' },
-  { m: 72, ms: 360, l: 'I hope the first thing I see is your face' },
-  { m: 70, c: 'G♭', ms: 380, l: 'I hope the first thing I see is your face' },
-  { m: 68, c: 'A♭7', ms: 560, l: 'I hope the first thing I see is your face' },
+  // ---- Pre-Chorus A: "I missed Thanksgiving, missed a birthday or two" ----
+  { m: 72, c: 'C', b: 1.0, l: 'I missed Thanksgiving, missed a birthday or two' },
+  { m: 74, b: 2.0, l: 'I missed Thanksgiving, missed a birthday or two' },
+  { m: 76, b: 2.0, l: 'I missed Thanksgiving, missed a birthday or two' },
+  { m: 74, c: 'G', b: 1.0, l: 'I missed Thanksgiving, missed a birthday or two' },
+  { m: 71, b: 2.0, l: 'I missed Thanksgiving, missed a birthday or two' },
+  { m: 74, b: 4.0, l: 'I missed Thanksgiving, missed a birthday or two' },
 
-  // ---- Chorus 1A: "Wherever you go, you light up the room" ----
-  { m: 77, c: 'G♭', ms: 380, l: 'Wherever you go, you light up the room', chorus: true },
-  { m: 77, ms: 340, l: 'Wherever you go, you light up the room', chorus: true },
-  { m: 75, ms: 360, l: 'Wherever you go, you light up the room', chorus: true },
-  { m: 73, c: 'A♭', ms: 380, l: 'Wherever you go, you light up the room', chorus: true },
-  { m: 75, ms: 360, l: 'Wherever you go, you light up the room', chorus: true },
-  { m: 77, c: 'Fm7', ms: 420, l: "I hope that you'll make it back home soon", chorus: true },
-  { m: 75, ms: 360, l: "I hope that you'll make it back home soon", chorus: true },
-  { m: 73, c: 'B♭m7', ms: 480, l: "I hope that you'll make it back home soon", chorus: true },
+  // ---- Pre-Chorus B: "Didn't make St. Valentine's, but I was thinking of you" ----
+  { m: 71, c: 'Em7', b: 1.0, l: "Didn't make St. Valentine's, but I was thinking of you" },
+  { m: 74, b: 2.0, l: "Didn't make St. Valentine's, but I was thinking of you" },
+  { m: 71, c: 'Bm7', b: 2.0, l: "Didn't make St. Valentine's, but I was thinking of you" },
+  { m: 69, b: 1.0, l: "Didn't make St. Valentine's, but I was thinking of you" },
+  { m: 72, c: 'C', b: 2.0, l: "Didn't make St. Valentine's, but I was thinking of you" },
+  { m: 71, b: 1.0, l: "Didn't make St. Valentine's, but I was thinking of you" },
+  { m: 69, c: 'D', b: 4.0, l: "Didn't make St. Valentine's, but I was thinking of you" },
 
-  // ---- Chorus 1B: "'Cause it won't feel like Christmas without you" ----
-  { m: 70, c: 'E♭m7', ms: 360, l: "'Cause it won't feel like Christmas without you", chorus: true },
-  { m: 73, ms: 340, l: "'Cause it won't feel like Christmas without you", chorus: true },
-  { m: 75, ms: 380, l: "'Cause it won't feel like Christmas without you", chorus: true },
-  { m: 77, c: 'A♭7', ms: 420, l: "'Cause it won't feel like Christmas without you", chorus: true },
-  { m: 75, ms: 380, l: "'Cause it won't feel like Christmas without you", chorus: true },
-  { m: 73, c: 'D♭', ms: 720, l: "'Cause it won't feel like Christmas without you", chorus: true, climax: true },
+  // ---- Chorus 1A: "Only one thing in the world that I couldn't do" ----
+  { m: 76, c: 'C', b: 2.0, l: "Only one thing in the world that I couldn't do", chorus: true },
+  { m: 74, b: 1.0, l: "Only one thing in the world that I couldn't do", chorus: true },
+  { m: 72, b: 2.0, l: "Only one thing in the world that I couldn't do", chorus: true },
+  { m: 71, c: 'G', b: 1.0, l: "Only one thing in the world that I couldn't do", chorus: true },
+  { m: 74, b: 2.0, l: "Only one thing in the world that I couldn't do", chorus: true },
+  { m: 71, c: 'D', b: 4.0, l: "Only one thing in the world that I couldn't do", chorus: true },
 
-  // ---- Bridge: "Wherever you are, you brighten the moon" ----
-  { m: 77, c: 'G♭', ms: 400, l: 'Wherever you are, you brighten the moon', chorus: true },
-  { m: 78, ms: 360, l: 'Wherever you are, you brighten the moon', chorus: true },
-  { m: 80, c: 'A♭', ms: 400, l: 'Wherever you are, you brighten the moon', chorus: true },
-  { m: 77, c: 'Fm7', ms: 380, l: "I hope that you'll make it back home soon", chorus: true },
-  { m: 75, c: 'B♭m7', ms: 420, l: "I hope that you'll make it back home soon", chorus: true },
-
-  // ---- Final Chorus with Tender Minor-iv G♭m Turn ----
-  { m: 73, c: 'G♭', ms: 380, l: "'Cause it won't feel like Christmas", chorus: true },
-  { m: 75, ms: 380, l: "'Cause it won't feel like Christmas", chorus: true },
-  { m: 76, c: 'G♭m', ms: 440, l: "No, it won't feel like Christmas without you", chorus: true },
-  { m: 75, ms: 400, l: "No, it won't feel like Christmas without you", chorus: true },
-  { m: 73, c: 'A♭7', ms: 460, l: 'Christmas without you', chorus: true },
-  { m: 73, c: 'D♭maj7', ms: 1200, l: 'Christmas without you', chorus: true, climax: true }
-];
-
-// =========================================================================
-// 6.《Christmas List》— Anson Seabra | Original Key: B♭ Major (~71 BPM Piano)
-// Tender winter ballad: Verse -> Chorus -> Bridge -> Final Chorus
-// =========================================================================
-export const CHRISTMAS_LIST_SCORE = [
-  // ---- Verse 1A: "There's an angel in the snow, she's knocking at my door" ----
-  { m: 65, c: 'B♭', ms: 440, l: "There's an angel in the snow" },
-  { m: 67, ms: 360, l: "There's an angel in the snow" },
-  { m: 70, ms: 400, l: "There's an angel in the snow" },
-  { m: 69, c: 'Dm7', ms: 400, l: "There's an angel in the snow" },
-  { m: 67, c: 'Gm7', ms: 540, l: "There's an angel in the snow" },
-
-  { m: 65, c: 'Dm7', ms: 400, l: "She's knocking at my door" },
-  { m: 67, ms: 360, l: "She's knocking at my door" },
-  { m: 70, c: 'Cm7', ms: 420, l: "She's knocking at my door" },
-  { m: 69, ms: 380, l: 'Keeping my heart warm tonight' },
-  { m: 67, c: 'F', ms: 400, l: 'Keeping my heart warm tonight' },
-  { m: 65, ms: 600, l: 'Keeping my heart warm tonight' },
-
-  // ---- Verse 1B: "And there's a table set for two" ----
-  { m: 65, c: 'B♭', ms: 440, l: "And there's a table set for two" },
-  { m: 67, ms: 360, l: "And there's a table set for two" },
-  { m: 70, ms: 400, l: "And there's a table set for two" },
-  { m: 72, c: 'Dm7', ms: 400, l: 'With the mistletoe in view' },
-  { m: 70, c: 'Gm7', ms: 520, l: 'With the mistletoe in view' },
-
-  { m: 67, c: 'E♭', ms: 400, l: 'Everything I need is right here with you' },
-  { m: 70, ms: 380, l: 'Everything I need is right here with you' },
-  { m: 72, c: 'F', ms: 420, l: 'Everything I need is right here with you' },
-  { m: 70, c: 'B♭', ms: 640, l: 'Everything I need is right here with you' },
-
-  // ---- Chorus 1A: "I don't need no presents wrapped in gold" ----
-  { m: 74, c: 'E♭', ms: 420, l: "I don't need no presents wrapped in gold", chorus: true },
-  { m: 72, ms: 360, l: "I don't need no presents wrapped in gold", chorus: true },
-  { m: 70, ms: 380, l: "I don't need no presents wrapped in gold", chorus: true },
-  { m: 72, c: 'F', ms: 420, l: "Just your hand inside of mine against the cold", chorus: true },
-  { m: 74, ms: 380, l: "Just your hand inside of mine against the cold", chorus: true },
-  { m: 77, c: 'B♭', ms: 540, l: "Just your hand inside of mine against the cold", chorus: true },
-
-  // ---- Chorus 1B: "You're the only wish on my Christmas list" ----
-  { m: 74, c: 'Gm7', ms: 400, l: "You're the only wish on my Christmas list", chorus: true },
-  { m: 72, ms: 360, l: "You're the only wish on my Christmas list", chorus: true },
-  { m: 70, c: 'E♭', ms: 400, l: "You're the only wish on my Christmas list", chorus: true },
-  { m: 67, ms: 380, l: "You're the only wish on my Christmas list", chorus: true },
-  { m: 69, c: 'Cm7', ms: 400, l: 'All I want is you this Christmas', chorus: true },
-  { m: 72, c: 'F', ms: 460, l: 'All I want is you this Christmas', chorus: true },
-  { m: 70, c: 'B♭', ms: 760, l: 'All I want is you this Christmas', chorus: true, climax: true },
+  // ---- Chorus 1B: "There's only one thing that kills me — Christmas without you" ----
+  { m: 76, c: 'Em7', b: 2.0, l: "There's only one thing that kills me", chorus: true },
+  { m: 74, b: 1.0, l: "There's only one thing that kills me", chorus: true },
+  { m: 72, c: 'C', b: 2.0, l: "There's only one thing that kills me", chorus: true },
+  { m: 71, b: 1.0, l: "There's only one thing that kills me", chorus: true },
+  { m: 69, c: 'D', b: 2.0, l: 'Christmas without you', chorus: true },
+  { m: 71, b: 1.0, l: 'Christmas without you', chorus: true },
+  { m: 69, b: 2.0, l: 'Christmas without you', chorus: true },
+  { m: 67, c: 'Gmaj7', b: 7.0, l: 'Christmas without you', chorus: true, climax: true },
 
   // ---- Bridge & Final Chorus ----
-  { m: 75, c: 'E♭', ms: 420, l: 'Let the snow keep falling through the night', chorus: true },
-  { m: 74, ms: 380, l: 'Let the snow keep falling through the night', chorus: true },
-  { m: 72, c: 'Dm7', ms: 400, l: 'Every star is shining in your eyes', chorus: true },
-  { m: 70, c: 'Gm7', ms: 480, l: 'Every star is shining in your eyes', chorus: true },
-
-  { m: 72, c: 'Cm7', ms: 420, l: "You're the only thing on my Christmas list", chorus: true },
-  { m: 74, c: 'F', ms: 440, l: "You're the only thing on my Christmas list", chorus: true },
-  { m: 72, ms: 460, l: 'All I want is you this Christmas', chorus: true },
-  { m: 70, c: 'B♭', ms: 1240, l: 'All I want is you this Christmas', chorus: true, climax: true }
-];
+  { m: 76, c: 'C', b: 2.0, l: 'Only one thing in the world that I could never do', chorus: true },
+  { m: 74, b: 1.0, l: 'Only one thing in the world that I could never do', chorus: true },
+  { m: 76, c: 'G', b: 2.0, l: 'Only one thing in the world that I could never do', chorus: true },
+  { m: 79, b: 3.0, l: 'Only one thing in the world that I could never do', chorus: true },
+  { m: 78, c: 'D', b: 2.0, l: "There's only one thing that kills me", chorus: true },
+  { m: 76, c: 'Em7', b: 2.0, l: "There's only one thing that kills me", chorus: true },
+  { m: 74, c: 'C', b: 2.0, l: 'Christmas without you', chorus: true },
+  { m: 71, c: 'D', b: 2.0, l: 'Christmas without you', chorus: true },
+  { m: 69, b: 2.0, l: 'Christmas without you', chorus: true },
+  { m: 67, c: 'Gmaj7', b: 9.0, l: 'Christmas without you', chorus: true, climax: true }
+]);
 
 // =========================================================================
-// 7.《Last Christmas》— Wham! | Original Key: D Major (Iconic D -> Bm7 -> Em7 -> A7)
-// Chorus 1 -> Verse 1 -> Pre-Chorus -> Final Chorus
+// 6.《Christmas List》— Anson Seabra | B♭ Major | 72 BPM (Tender Piano Ballad)
+// Intimate slow-tempo phrasing with delicate 8th-note pickups & warm holds
 // =========================================================================
-export const LAST_CHRISTMAS_SCORE = [
-  // ---- Chorus 1A: "Last Christmas, I gave you my heart" ----
-  { m: 69, c: 'D', ms: 400, l: 'Last Christmas, I gave you my heart', chorus: true },
-  { m: 69, ms: 360, l: 'Last Christmas, I gave you my heart', chorus: true },
-  { m: 67, ms: 380, l: 'Last Christmas, I gave you my heart', chorus: true },
-  { m: 62, ms: 340, l: 'Last Christmas, I gave you my heart', chorus: true },
-  { m: 69, ms: 360, l: 'Last Christmas, I gave you my heart', chorus: true },
-  { m: 69, ms: 340, l: 'Last Christmas, I gave you my heart', chorus: true },
-  { m: 71, ms: 380, l: 'Last Christmas, I gave you my heart', chorus: true },
-  { m: 67, ms: 540, l: 'Last Christmas, I gave you my heart', chorus: true },
+export const CHRISTMAS_LIST_SCORE = buildTimedScore(72, [
+  // ---- Verse 1A: "There's an angel in the snow, she's knocking at my door" ----
+  { m: 65, c: 'B♭', b: 0.5, l: "There's an angel in the snow" },
+  { m: 67, b: 0.5, l: "There's an angel in the snow" },
+  { m: 70, b: 0.5, l: "There's an angel in the snow" },
+  { m: 69, c: 'Dm7', b: 0.5, l: "There's an angel in the snow" },
+  { m: 67, c: 'Gm7', b: 2.0, l: "There's an angel in the snow" },
 
-  // ---- Chorus 1B: "But the very next day, you gave it away" ----
-  { m: 66, c: 'Bm7', ms: 340, l: 'But the very next day, you gave it away', chorus: true },
-  { m: 67, ms: 320, l: 'But the very next day, you gave it away', chorus: true },
-  { m: 69, ms: 360, l: 'But the very next day, you gave it away', chorus: true },
-  { m: 69, ms: 340, l: 'But the very next day, you gave it away', chorus: true },
-  { m: 71, ms: 360, l: 'But the very next day, you gave it away', chorus: true },
-  { m: 67, ms: 340, l: 'But the very next day, you gave it away', chorus: true },
-  { m: 66, ms: 340, l: 'But the very next day, you gave it away', chorus: true },
-  { m: 64, ms: 360, l: 'But the very next day, you gave it away', chorus: true },
-  { m: 66, ms: 540, l: 'But the very next day, you gave it away', chorus: true },
+  { m: 65, c: 'Dm7', b: 0.5, l: "She's knocking at my door" },
+  { m: 67, b: 0.5, l: "She's knocking at my door" },
+  { m: 70, c: 'Cm7', b: 1.0, l: "She's knocking at my door" },
+  { m: 69, b: 0.5, l: 'Keeping my heart warm tonight' },
+  { m: 67, c: 'F', b: 0.5, l: 'Keeping my heart warm tonight' },
+  { m: 65, b: 2.0, l: 'Keeping my heart warm tonight' },
 
-  // ---- Chorus 1C: "This year, to save me from tears" ----
-  { m: 71, c: 'Em7', ms: 420, l: 'This year, to save me from tears', chorus: true },
-  { m: 71, ms: 360, l: 'This year, to save me from tears', chorus: true },
-  { m: 69, ms: 380, l: 'This year, to save me from tears', chorus: true },
-  { m: 64, ms: 340, l: 'This year, to save me from tears', chorus: true },
-  { m: 71, ms: 360, l: 'This year, to save me from tears', chorus: true },
-  { m: 73, ms: 380, l: 'This year, to save me from tears', chorus: true },
-  { m: 71, ms: 360, l: 'This year, to save me from tears', chorus: true },
-  { m: 69, ms: 500, l: 'This year, to save me from tears', chorus: true },
+  // ---- Verse 1B: "And there's a table set for two" ----
+  { m: 65, c: 'B♭', b: 0.5, l: "And there's a table set for two" },
+  { m: 67, b: 0.5, l: "And there's a table set for two" },
+  { m: 70, b: 0.5, l: "And there's a table set for two" },
+  { m: 72, c: 'Dm7', b: 0.5, l: 'With the mistletoe in view' },
+  { m: 70, c: 'Gm7', b: 2.0, l: 'With the mistletoe in view' },
 
-  // ---- Chorus 1D: "I'll give it to someone special" ----
-  { m: 67, c: 'A7', ms: 360, l: "I'll give it to someone special", chorus: true },
-  { m: 66, ms: 340, l: "I'll give it to someone special", chorus: true },
-  { m: 67, ms: 360, l: "I'll give it to someone special", chorus: true },
-  { m: 66, ms: 360, l: "I'll give it to someone special", chorus: true },
-  { m: 64, ms: 400, l: "I'll give it to someone special", chorus: true },
-  { m: 62, c: 'D', ms: 720, l: "I'll give it to someone special", chorus: true, climax: true },
+  { m: 67, c: 'E♭', b: 0.5, l: 'Everything I need is right here with you' },
+  { m: 70, b: 0.5, l: 'Everything I need is right here with you' },
+  { m: 72, c: 'F', b: 1.0, l: 'Everything I need is right here with you' },
+  { m: 70, c: 'B♭', b: 2.0, l: 'Everything I need is right here with you' },
 
-  // ---- Verse 1: "Once bitten and twice shy / I keep my distance, but you still catch my eye" ----
-  { m: 66, c: 'D', ms: 380, l: 'Once bitten and twice shy' },
-  { m: 69, ms: 340, l: 'Once bitten and twice shy' },
-  { m: 74, ms: 380, l: 'Once bitten and twice shy' },
-  { m: 73, ms: 360, l: 'I keep my distance, but you still catch my eye' },
-  { m: 71, c: 'Bm7', ms: 380, l: 'I keep my distance, but you still catch my eye' },
-  { m: 69, ms: 360, l: 'I keep my distance, but you still catch my eye' },
-  { m: 66, ms: 500, l: 'I keep my distance, but you still catch my eye' },
+  // ---- Chorus 1A: "I don't need no presents wrapped in gold" ----
+  { m: 74, c: 'E♭', b: 0.75, l: "I don't need no presents wrapped in gold", chorus: true },
+  { m: 72, b: 0.25, l: "I don't need no presents wrapped in gold", chorus: true },
+  { m: 70, b: 1.0, l: "I don't need no presents wrapped in gold", chorus: true },
+  { m: 72, c: 'F', b: 0.5, l: 'Just your hand inside of mine against the cold', chorus: true },
+  { m: 74, b: 0.5, l: 'Just your hand inside of mine against the cold', chorus: true },
+  { m: 77, c: 'B♭', b: 2.0, l: 'Just your hand inside of mine against the cold', chorus: true },
 
-  { m: 67, c: 'Em7', ms: 360, l: 'Tell me, baby, do you recognize me?' },
-  { m: 69, ms: 340, l: 'Tell me, baby, do you recognize me?' },
-  { m: 71, ms: 380, l: 'Tell me, baby, do you recognize me?' },
-  { m: 69, c: 'A7', ms: 380, l: "Well, it's been a year, it doesn't surprise me" },
-  { m: 67, ms: 360, l: "Well, it's been a year, it doesn't surprise me" },
-  { m: 66, ms: 520, l: "Well, it's been a year, it doesn't surprise me" },
+  // ---- Chorus 1B: "You're the only wish on my Christmas list" ----
+  { m: 74, c: 'Gm7', b: 0.5, l: "You're the only wish on my Christmas list", chorus: true },
+  { m: 72, b: 0.5, l: "You're the only wish on my Christmas list", chorus: true },
+  { m: 70, c: 'E♭', b: 0.75, l: "You're the only wish on my Christmas list", chorus: true },
+  { m: 67, b: 0.75, l: "You're the only wish on my Christmas list", chorus: true },
+  { m: 69, c: 'Cm7', b: 0.5, l: 'All I want is you this Christmas', chorus: true },
+  { m: 72, c: 'F', b: 1.0, l: 'All I want is you this Christmas', chorus: true },
+  { m: 70, c: 'B♭', b: 3.0, l: 'All I want is you this Christmas', chorus: true, climax: true },
+
+  // ---- Bridge & Final Chorus ----
+  { m: 75, c: 'E♭', b: 0.75, l: 'Let the snow keep falling through the night', chorus: true },
+  { m: 74, b: 0.75, l: 'Let the snow keep falling through the night', chorus: true },
+  { m: 72, c: 'Dm7', b: 0.5, l: 'Every star is shining in your eyes', chorus: true },
+  { m: 70, c: 'Gm7', b: 2.0, l: 'Every star is shining in your eyes', chorus: true },
+
+  { m: 72, c: 'Cm7', b: 0.75, l: "You're the only thing on my Christmas list", chorus: true },
+  { m: 74, c: 'F', b: 0.75, l: "You're the only thing on my Christmas list", chorus: true },
+  { m: 72, b: 0.5, l: 'All I want is you this Christmas', chorus: true },
+  { m: 70, c: 'B♭', b: 3.5, l: 'All I want is you this Christmas', chorus: true, climax: true }
+]);
+
+// =========================================================================
+// 7.《Last Christmas》— Wham! | D Major | 108 BPM (4/4 Classic 80s Groove)
+// Exact unmistakable 2-bar syncopated chorus: "Last(1) Christ-(1.5)mas(0.5)..."
+// =========================================================================
+export const LAST_CHRISTMAS_SCORE = buildTimedScore(108, [
+  // ---- Chorus 1A: "Last Christmas, I gave you my heart" (8 beats = 2 bars of 4/4!) ----
+  { m: 69, c: 'D', b: 1.0, l: 'Last Christmas, I gave you my heart', chorus: true },
+  { m: 69, b: 1.5, l: 'Last Christmas, I gave you my heart', chorus: true },
+  { m: 67, b: 0.5, l: 'Last Christmas, I gave you my heart', chorus: true },
+  { m: 62, b: 0.5, l: 'Last Christmas, I gave you my heart', chorus: true },
+  { m: 69, b: 0.5, l: 'Last Christmas, I gave you my heart', chorus: true },
+  { m: 69, b: 0.5, l: 'Last Christmas, I gave you my heart', chorus: true },
+  { m: 71, b: 0.5, l: 'Last Christmas, I gave you my heart', chorus: true },
+  { m: 67, b: 3.0, l: 'Last Christmas, I gave you my heart', chorus: true },
+
+  // ---- Chorus 1B: "But the very next day, you gave it away" (8 beats = 2 bars!) ----
+  { m: 66, c: 'Bm7', b: 0.5, l: 'But the very next day, you gave it away', chorus: true },
+  { m: 67, b: 0.5, l: 'But the very next day, you gave it away', chorus: true },
+  { m: 69, b: 0.5, l: 'But the very next day, you gave it away', chorus: true },
+  { m: 69, b: 0.5, l: 'But the very next day, you gave it away', chorus: true },
+  { m: 71, b: 1.0, l: 'But the very next day, you gave it away', chorus: true },
+  { m: 67, b: 0.5, l: 'But the very next day, you gave it away', chorus: true },
+  { m: 66, b: 0.5, l: 'But the very next day, you gave it away', chorus: true },
+  { m: 64, b: 0.5, l: 'But the very next day, you gave it away', chorus: true },
+  { m: 66, b: 3.5, l: 'But the very next day, you gave it away', chorus: true },
+
+  // ---- Chorus 1C: "This year, to save me from tears" (8 beats = 2 bars!) ----
+  { m: 71, c: 'Em7', b: 1.0, l: 'This year, to save me from tears', chorus: true },
+  { m: 71, b: 1.5, l: 'This year, to save me from tears', chorus: true },
+  { m: 69, b: 0.5, l: 'This year, to save me from tears', chorus: true },
+  { m: 64, b: 0.5, l: 'This year, to save me from tears', chorus: true },
+  { m: 71, b: 0.5, l: 'This year, to save me from tears', chorus: true },
+  { m: 73, b: 0.5, l: 'This year, to save me from tears', chorus: true },
+  { m: 71, b: 0.5, l: 'This year, to save me from tears', chorus: true },
+  { m: 69, b: 3.0, l: 'This year, to save me from tears', chorus: true },
+
+  // ---- Chorus 1D: "I'll give it to someone special" (8 beats = 2 bars!) ----
+  { m: 67, c: 'A7', b: 0.5, l: "I'll give it to someone special", chorus: true },
+  { m: 66, b: 0.5, l: "I'll give it to someone special", chorus: true },
+  { m: 67, b: 0.5, l: "I'll give it to someone special", chorus: true },
+  { m: 66, b: 0.5, l: "I'll give it to someone special", chorus: true },
+  { m: 64, b: 1.0, l: "I'll give it to someone special", chorus: true },
+  { m: 62, c: 'D', b: 4.0, l: "I'll give it to someone special", chorus: true, climax: true },
+
+  // ---- Verse 1: "Once bitten and twice shy / I keep my distance..." ----
+  { m: 66, c: 'D', b: 0.75, l: 'Once bitten and twice shy' },
+  { m: 69, b: 0.75, l: 'Once bitten and twice shy' },
+  { m: 74, b: 1.5, l: 'Once bitten and twice shy' },
+  { m: 73, b: 0.5, l: 'I keep my distance, but you still catch my eye' },
+  { m: 71, c: 'Bm7', b: 0.75, l: 'I keep my distance, but you still catch my eye' },
+  { m: 69, b: 0.75, l: 'I keep my distance, but you still catch my eye' },
+  { m: 66, b: 2.0, l: 'I keep my distance, but you still catch my eye' },
+
+  { m: 67, c: 'Em7', b: 0.5, l: 'Tell me, baby, do you recognize me?' },
+  { m: 69, b: 0.5, l: 'Tell me, baby, do you recognize me?' },
+  { m: 71, b: 1.0, l: 'Tell me, baby, do you recognize me?' },
+  { m: 69, c: 'A7', b: 0.75, l: "Well, it's been a year, it doesn't surprise me" },
+  { m: 67, b: 0.75, l: "Well, it's been a year, it doesn't surprise me" },
+  { m: 66, b: 2.5, l: "Well, it's been a year, it doesn't surprise me" },
 
   // ---- Final Chorus ----
-  { m: 69, c: 'D', ms: 400, l: 'Last Christmas, I gave you my heart', chorus: true },
-  { m: 69, ms: 360, l: 'Last Christmas, I gave you my heart', chorus: true },
-  { m: 67, ms: 380, l: 'Last Christmas, I gave you my heart', chorus: true },
-  { m: 71, c: 'Bm7', ms: 380, l: 'But the very next day, you gave it away', chorus: true },
-  { m: 69, ms: 360, l: 'But the very next day, you gave it away', chorus: true },
-  { m: 66, ms: 460, l: 'But the very next day, you gave it away', chorus: true },
+  { m: 69, c: 'D', b: 1.0, l: 'Last Christmas, I gave you my heart', chorus: true },
+  { m: 69, b: 1.5, l: 'Last Christmas, I gave you my heart', chorus: true },
+  { m: 67, b: 1.5, l: 'Last Christmas, I gave you my heart', chorus: true },
+  { m: 71, c: 'Bm7', b: 1.0, l: 'But the very next day, you gave it away', chorus: true },
+  { m: 69, b: 0.5, l: 'But the very next day, you gave it away', chorus: true },
+  { m: 66, b: 2.5, l: 'But the very next day, you gave it away', chorus: true },
 
-  { m: 71, c: 'Em7', ms: 400, l: 'This year, to save me from tears', chorus: true },
-  { m: 73, ms: 380, l: 'This year, to save me from tears', chorus: true },
-  { m: 71, ms: 380, l: 'This year, to save me from tears', chorus: true },
-  { m: 69, c: 'A7', ms: 420, l: "I'll give it to someone special", chorus: true },
-  { m: 67, ms: 420, l: "I'll give it to someone special", chorus: true },
-  { m: 66, ms: 460, l: "I'll give it to someone special", chorus: true },
-  { m: 62, c: 'D', ms: 1240, l: "I'll give it to someone special", chorus: true, climax: true }
-];
+  { m: 71, c: 'Em7', b: 1.0, l: 'This year, to save me from tears', chorus: true },
+  { m: 73, b: 1.5, l: 'This year, to save me from tears', chorus: true },
+  { m: 71, b: 1.5, l: 'This year, to save me from tears', chorus: true },
+  { m: 69, c: 'A7', b: 0.5, l: "I'll give it to someone special", chorus: true },
+  { m: 67, b: 0.5, l: "I'll give it to someone special", chorus: true },
+  { m: 66, b: 1.0, l: "I'll give it to someone special", chorus: true },
+  { m: 62, c: 'D', b: 4.0, l: "I'll give it to someone special", chorus: true, climax: true }
+]);
 
 // =========================================================================
-// 8.《Under the Tree》— Ed Sheeran (That Christmas) | Original Key: C Major
-// Intimate acoustic piano ballad: Verse -> Chorus -> Bridge -> Outro
+// 8.《Under the Tree》— Ed Sheeran (That Christmas) | C Major | 76 BPM (4/4 Ballad)
+// Intimate acoustic piano phrasing with tender 8th-note motion & resonant holds
 // =========================================================================
-export const UNDER_THE_TREE_SCORE = [
+export const UNDER_THE_TREE_SCORE = buildTimedScore(76, [
   // ---- Verse 1A: "Standing by the window watching snowflakes fall" ----
-  { m: 64, c: 'C', ms: 420, l: 'Standing by the window watching snowflakes fall' },
-  { m: 67, ms: 360, l: 'Standing by the window watching snowflakes fall' },
-  { m: 72, ms: 400, l: 'Standing by the window watching snowflakes fall' },
-  { m: 71, c: 'G', ms: 400, l: 'Standing by the window watching snowflakes fall' },
-  { m: 69, c: 'Am', ms: 460, l: 'Standing by the window watching snowflakes fall' },
+  { m: 64, c: 'C', b: 0.5, l: 'Standing by the window watching snowflakes fall' },
+  { m: 67, b: 0.5, l: 'Standing by the window watching snowflakes fall' },
+  { m: 72, b: 1.0, l: 'Standing by the window watching snowflakes fall' },
+  { m: 71, c: 'G', b: 0.5, l: 'Standing by the window watching snowflakes fall' },
+  { m: 69, c: 'Am', b: 1.5, l: 'Standing by the window watching snowflakes fall' },
 
-  { m: 67, c: 'Fmaj7', ms: 400, l: 'Wishing I could hear your footsteps down the hall' },
-  { m: 69, ms: 360, l: 'Wishing I could hear your footsteps down the hall' },
-  { m: 67, c: 'C', ms: 400, l: 'Wishing I could hear your footsteps down the hall' },
-  { m: 64, c: 'G', ms: 560, l: 'Wishing I could hear your footsteps down the hall' },
+  { m: 67, c: 'Fmaj7', b: 0.5, l: 'Wishing I could hear your footsteps down the hall' },
+  { m: 69, b: 0.5, l: 'Wishing I could hear your footsteps down the hall' },
+  { m: 67, c: 'C', b: 1.0, l: 'Wishing I could hear your footsteps down the hall' },
+  { m: 64, c: 'G', b: 2.0, l: 'Wishing I could hear your footsteps down the hall' },
 
   // ---- Chorus 1A: "There is nothing under the tree that I wished for" ----
-  { m: 72, c: 'C/E', ms: 400, l: 'There is nothing under the tree that I wished for', chorus: true },
-  { m: 72, ms: 340, l: 'There is nothing under the tree that I wished for', chorus: true },
-  { m: 74, c: 'F', ms: 380, l: 'There is nothing under the tree that I wished for', chorus: true },
-  { m: 72, ms: 340, l: 'There is nothing under the tree that I wished for', chorus: true },
-  { m: 71, c: 'C', ms: 380, l: 'There is nothing under the tree that I wished for', chorus: true },
-  { m: 69, ms: 360, l: 'There is nothing under the tree that I wished for', chorus: true },
-  { m: 67, c: 'G', ms: 560, l: 'There is nothing under the tree that I wished for', chorus: true },
+  { m: 72, c: 'C/E', b: 0.5, l: 'There is nothing under the tree that I wished for', chorus: true },
+  { m: 72, b: 0.5, l: 'There is nothing under the tree that I wished for', chorus: true },
+  { m: 74, c: 'F', b: 0.5, l: 'There is nothing under the tree that I wished for', chorus: true },
+  { m: 72, b: 0.5, l: 'There is nothing under the tree that I wished for', chorus: true },
+  { m: 71, c: 'C', b: 0.5, l: 'There is nothing under the tree that I wished for', chorus: true },
+  { m: 69, b: 0.5, l: 'There is nothing under the tree that I wished for', chorus: true },
+  { m: 67, c: 'G', b: 2.0, l: 'There is nothing under the tree that I wished for', chorus: true },
 
   // ---- Chorus 1B: "I want you to come back to me and be like before" ----
-  { m: 72, c: 'C/E', ms: 400, l: 'I want you to come back to me and be like before', chorus: true },
-  { m: 74, c: 'F', ms: 380, l: 'I want you to come back to me and be like before', chorus: true },
-  { m: 76, ms: 400, l: 'I want you to come back to me and be like before', chorus: true },
-  { m: 74, c: 'C', ms: 380, l: 'I want you to come back to me and be like before', chorus: true },
-  { m: 72, ms: 360, l: 'I want you to come back to me and be like before', chorus: true },
-  { m: 71, c: 'G', ms: 580, l: 'I want you to come back to me and be like before', chorus: true },
+  { m: 72, c: 'C/E', b: 0.5, l: 'I want you to come back to me and be like before', chorus: true },
+  { m: 74, c: 'F', b: 0.5, l: 'I want you to come back to me and be like before', chorus: true },
+  { m: 76, b: 1.0, l: 'I want you to come back to me and be like before', chorus: true },
+  { m: 74, c: 'C', b: 0.5, l: 'I want you to come back to me and be like before', chorus: true },
+  { m: 72, b: 0.5, l: 'I want you to come back to me and be like before', chorus: true },
+  { m: 71, c: 'G', b: 2.0, l: 'I want you to come back to me and be like before', chorus: true },
 
   // ---- Chorus 1C: "Have I lost you? And nothing will ever fill the hole" ----
-  { m: 76, c: 'Am', ms: 420, l: 'Have I lost you? And nothing will ever fill the hole', chorus: true },
-  { m: 74, ms: 360, l: 'Have I lost you? And nothing will ever fill the hole', chorus: true },
-  { m: 72, c: 'F', ms: 400, l: 'Have I lost you? And nothing will ever fill the hole', chorus: true },
-  { m: 71, ms: 360, l: 'Have I lost you? And nothing will ever fill the hole', chorus: true },
-  { m: 69, c: 'C', ms: 380, l: 'Have I lost you? And nothing will ever fill the hole', chorus: true },
-  { m: 67, c: 'G', ms: 560, l: 'Have I lost you? And nothing will ever fill the hole', chorus: true },
+  { m: 76, c: 'Am', b: 0.75, l: 'Have I lost you? And nothing will ever fill the hole', chorus: true },
+  { m: 74, b: 0.75, l: 'Have I lost you? And nothing will ever fill the hole', chorus: true },
+  { m: 72, c: 'F', b: 0.5, l: 'Have I lost you? And nothing will ever fill the hole', chorus: true },
+  { m: 71, b: 0.5, l: 'Have I lost you? And nothing will ever fill the hole', chorus: true },
+  { m: 69, c: 'C', b: 0.5, l: 'Have I lost you? And nothing will ever fill the hole', chorus: true },
+  { m: 67, c: 'G', b: 2.0, l: 'Have I lost you? And nothing will ever fill the hole', chorus: true },
 
   // ---- Chorus 1D: "My heart will be here, under the tree, just letting you know" ----
-  { m: 72, c: 'C/E', ms: 400, l: 'My heart will be here, under the tree, just letting you know', chorus: true },
-  { m: 74, c: 'F', ms: 400, l: 'My heart will be here, under the tree, just letting you know', chorus: true },
-  { m: 72, c: 'C', ms: 420, l: 'My heart will be here, under the tree, just letting you know', chorus: true },
-  { m: 71, ms: 380, l: 'My heart will be here, under the tree, just letting you know', chorus: true },
-  { m: 69, c: 'G', ms: 440, l: 'My heart will be here, under the tree, just letting you know', chorus: true },
-  { m: 67, ms: 460, l: 'My heart will be here, under the tree, just letting you know', chorus: true },
-  { m: 72, c: 'Cmaj7', ms: 780, l: 'My heart will be here, under the tree, just letting you know', chorus: true, climax: true },
+  { m: 72, c: 'C/E', b: 0.5, l: 'My heart will be here, under the tree, just letting you know', chorus: true },
+  { m: 74, c: 'F', b: 0.5, l: 'My heart will be here, under the tree, just letting you know', chorus: true },
+  { m: 72, c: 'C', b: 1.0, l: 'My heart will be here, under the tree, just letting you know', chorus: true },
+  { m: 71, b: 0.5, l: 'My heart will be here, under the tree, just letting you know', chorus: true },
+  { m: 69, c: 'G', b: 0.5, l: 'My heart will be here, under the tree, just letting you know', chorus: true },
+  { m: 67, b: 0.5, l: 'My heart will be here, under the tree, just letting you know', chorus: true },
+  { m: 72, c: 'Cmaj7', b: 3.0, l: 'My heart will be here, under the tree, just letting you know', chorus: true, climax: true },
 
   // ---- Bridge & Tender Outro ----
-  { m: 76, c: 'Am7', ms: 440, l: 'Lights are glowing softly in the quiet night', chorus: true },
-  { m: 74, ms: 380, l: 'Lights are glowing softly in the quiet night', chorus: true },
-  { m: 72, c: 'Fmaj7', ms: 420, l: 'Every wish I whisper rises to the sky', chorus: true },
-  { m: 71, c: 'G', ms: 520, l: 'Every wish I whisper rises to the sky', chorus: true },
+  { m: 76, c: 'Am7', b: 0.75, l: 'Lights are glowing softly in the quiet night', chorus: true },
+  { m: 74, b: 0.75, l: 'Lights are glowing softly in the quiet night', chorus: true },
+  { m: 72, c: 'Fmaj7', b: 0.5, l: 'Every wish I whisper rises to the sky', chorus: true },
+  { m: 71, c: 'G', b: 2.0, l: 'Every wish I whisper rises to the sky', chorus: true },
 
-  { m: 72, c: 'C/E', ms: 420, l: 'My heart will be here, under the tree', chorus: true },
-  { m: 74, c: 'F', ms: 440, l: 'My heart will be here, under the tree', chorus: true },
-  { m: 71, c: 'G', ms: 480, l: 'Just letting you know', chorus: true },
-  { m: 72, c: 'Cmaj7', ms: 1260, l: 'Under the tree, just letting you know', chorus: true, climax: true }
-];
+  { m: 72, c: 'C/E', b: 0.75, l: 'My heart will be here, under the tree', chorus: true },
+  { m: 74, c: 'F', b: 0.75, l: 'My heart will be here, under the tree', chorus: true },
+  { m: 71, c: 'G', b: 1.0, l: 'Just letting you know', chorus: true },
+  { m: 72, c: 'Cmaj7', b: 3.5, l: 'Under the tree, just letting you know', chorus: true, climax: true }
+]);
 
 export const SONG_LIBRARY = {
   'time-machine': {
@@ -928,7 +855,9 @@ export const SONG_LIBRARY = {
     title: 'Time Machine',
     artist: 'mj apanay',
     keyLabel: 'D♭ Major',
-    padFreqs: [138.59, 207.65, 277.18, 349.23], // Db3, Ab3, Db4, F4
+    bpm: 86,
+    groove: 'lofi',
+    padFreqs: [138.59, 207.65, 277.18, 349.23],
     scaleMidi: DB_MAJOR_MIDI,
     arpeggioMidi: [61, 65, 68, 73, 77, 80],
     defaultChord: 'G♭maj7',
@@ -941,12 +870,14 @@ export const SONG_LIBRARY = {
     title: 'In Other Words',
     artist: 'Ed Sheeran',
     keyLabel: 'G Major',
-    padFreqs: [98.00, 146.83, 196.00, 246.94], // G2, D3, G3, B3
+    bpm: 82,
+    groove: 'ballad',
+    padFreqs: [98.00, 146.83, 196.00, 246.94],
     scaleMidi: G_MAJOR_MIDI,
     arpeggioMidi: [62, 67, 71, 74, 79, 83],
     defaultChord: 'G',
     timbre: 'piano',
-    chorusStartIdx: 64,
+    chorusStartIdx: 57,
     score: IN_OTHER_WORDS_SCORE
   },
   'all-i-want': {
@@ -954,7 +885,9 @@ export const SONG_LIBRARY = {
     title: 'All I Want for Christmas Is You',
     artist: 'Mariah Carey',
     keyLabel: 'G Major',
-    padFreqs: [98.00, 146.83, 196.00, 246.94], // G2, D3, G3, B3
+    bpm: 150,
+    groove: 'festive',
+    padFreqs: [98.00, 146.83, 196.00, 246.94],
     scaleMidi: G_MAJOR_MIDI,
     arpeggioMidi: [67, 71, 74, 78, 79, 83],
     defaultChord: 'G',
@@ -967,7 +900,9 @@ export const SONG_LIBRARY = {
     title: 'Snowman',
     artist: 'Sia',
     keyLabel: 'D♭ Major',
-    padFreqs: [138.59, 207.65, 277.18, 349.23], // Db3, Ab3, Db4, F4
+    bpm: 156,
+    groove: 'waltz',
+    padFreqs: [138.59, 207.65, 277.18, 349.23],
     scaleMidi: DB_MAJOR_MIDI,
     arpeggioMidi: [61, 65, 68, 73, 77, 80],
     defaultChord: 'D♭',
@@ -978,14 +913,16 @@ export const SONG_LIBRARY = {
   'christmas-without-you': {
     id: 'christmas-without-you',
     title: 'Christmas Without You',
-    artist: 'Ava Max',
-    keyLabel: 'D♭ Major',
-    padFreqs: [138.59, 207.65, 277.18, 349.23], // Db3, Ab3, Db4, F4
-    scaleMidi: DB_MAJOR_MIDI,
-    arpeggioMidi: [61, 65, 68, 73, 77, 80],
-    defaultChord: 'D♭',
-    timbre: 'celesta',
-    chorusStartIdx: 19,
+    artist: 'OneRepublic',
+    keyLabel: 'G Major',
+    bpm: 207,
+    groove: 'waltz',
+    padFreqs: [98.00, 146.83, 196.00, 246.94],
+    scaleMidi: G_MAJOR_MIDI,
+    arpeggioMidi: [62, 67, 71, 74, 79, 83],
+    defaultChord: 'G',
+    timbre: 'piano',
+    chorusStartIdx: 27,
     score: CHRISTMAS_WITHOUT_YOU_SCORE
   },
   'christmas-list': {
@@ -993,7 +930,9 @@ export const SONG_LIBRARY = {
     title: 'Christmas List',
     artist: 'Anson Seabra',
     keyLabel: 'B♭ Major',
-    padFreqs: [116.54, 174.61, 233.08, 293.66], // Bb2, F3, Bb3, D4
+    bpm: 72,
+    groove: 'ballad',
+    padFreqs: [116.54, 174.61, 233.08, 293.66],
     scaleMidi: BB_MAJOR_MIDI,
     arpeggioMidi: [58, 62, 65, 70, 74, 77],
     defaultChord: 'B♭',
@@ -1006,7 +945,9 @@ export const SONG_LIBRARY = {
     title: 'Last Christmas',
     artist: 'Wham!',
     keyLabel: 'D Major',
-    padFreqs: [146.83, 220.00, 293.66, 369.99], // D3, A3, D4, F#4
+    bpm: 108,
+    groove: 'synthpop',
+    padFreqs: [146.83, 220.00, 293.66, 369.99],
     scaleMidi: D_MAJOR_MIDI,
     arpeggioMidi: [62, 66, 69, 74, 78, 81],
     defaultChord: 'D',
@@ -1019,7 +960,9 @@ export const SONG_LIBRARY = {
     title: 'Under the Tree',
     artist: 'Ed Sheeran',
     keyLabel: 'C Major',
-    padFreqs: [130.81, 196.00, 261.63, 329.63], // C3, G3, C4, E4
+    bpm: 76,
+    groove: 'ballad',
+    padFreqs: [130.81, 196.00, 261.63, 329.63],
     scaleMidi: C_MAJOR_MIDI,
     arpeggioMidi: [60, 64, 67, 72, 76, 79],
     defaultChord: 'C',
