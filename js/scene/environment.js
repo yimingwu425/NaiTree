@@ -565,6 +565,43 @@ export function createEnvironment({ scene, state, textures }) {
   sakuraPoints.visible = false;
   scene.add(sakuraPoints);
 
+  // Floating Summer Mirror Water-Lantern Blossoms (drift inside Winter's lake reflection & bloom in Summer!)
+  const WATER_LANTERN_COUNT = 14;
+  const waterLanternGroup = new THREE.Group();
+  waterLanternGroup.visible = false;
+  scene.add(waterLanternGroup);
+
+  const wlBaseGeo = new THREE.CylinderGeometry(0.16, 0.12, 0.05, 10);
+  const wlBaseMat = new THREE.MeshBasicMaterial({ color: 0x3a2018, transparent: true, opacity: 0 });
+  const wlCupGeo = new THREE.CylinderGeometry(0.13, 0.10, 0.22, 10, 1, false);
+  const wlCupMat = new THREE.MeshBasicMaterial({ color: 0xffd280, transparent: true, opacity: 0 });
+  const waterLanterns = [];
+  for (let i = 0; i < WATER_LANTERN_COUNT; i++) {
+    const ang = (i / WATER_LANTERN_COUNT) * Math.PI * 2 + 0.35;
+    const rad = 3.5 + (i % 4) * 1.45 + Math.random() * 0.6;
+    const holder = new THREE.Group();
+    holder.position.set(Math.cos(ang) * rad, 0.08, Math.sin(ang) * rad);
+    const sc = 0.8 + (i % 3) * 0.22;
+    holder.scale.setScalar(sc);
+    holder.add(new THREE.Mesh(wlBaseGeo, wlBaseMat));
+    const cup = new THREE.Mesh(wlCupGeo, wlCupMat);
+    cup.position.y = 0.12;
+    holder.add(cup);
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: warmGlowTex,
+      color: i % 2 === 0 ? 0xffcb74 : 0xffa6c4,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    }));
+    glow.scale.set(1.25, 1.25, 1);
+    glow.position.y = 0.14;
+    holder.add(glow);
+    waterLanternGroup.add(holder);
+    waterLanterns.push({ holder, glow, ang, rad, speed: 0.035 + (i % 3) * 0.015, phase: i * 1.3 });
+  }
+
   const weatherCols = [
     new THREE.Color(0xeef6ff),
     new THREE.Color(0xffe4a8),
@@ -578,7 +615,7 @@ export function createEnvironment({ scene, state, textures }) {
   function applySeasonVisuals(effectiveSeason) {
     skyUniforms.uSeasonBlend.value = effectiveSeason;
     iceUniforms.uSeasonBlend.value = effectiveSeason;
-    // Winter shows snow inside the globe; Summer shows sakura petals inside the globe!
+    // Winter shows snow inside the globe; Summer shows sakura petals + glowing lotus water lanterns!
     const snowVis = (1.0 - effectiveSeason * 0.88) * (1.0 - lastSpaceDarkness);
     snowMat.opacity = clamp(0.80 * snowVis, 0, 0.92);
     snowPoints.visible = snowMat.opacity > 0.015;
@@ -586,6 +623,14 @@ export function createEnvironment({ scene, state, textures }) {
     const sakVis = effectiveSeason * (1.0 - lastSpaceDarkness);
     sakuraUniforms.uOpacity.value = clamp(sakVis * 0.90, 0, 0.95);
     sakuraPoints.visible = sakVis > 0.02;
+
+    const wlVis = clamp(effectiveSeason * (1.0 - lastSpaceDarkness) * (1.0 - (state.outroBlend || 0)), 0, 1);
+    waterLanternGroup.visible = wlVis > 0.03;
+    wlBaseMat.opacity = wlVis * 0.85;
+    wlCupMat.opacity = wlVis * 0.92;
+    for (let i = 0; i < waterLanterns.length; i++) {
+      waterLanterns[i].glow.material.opacity = wlVis * 0.72;
+    }
   }
 
   function update(dt, elapsed, paletteTargets, cRate, spaceDarkness = 0, chordSkyCol = null) {
@@ -622,6 +667,19 @@ export function createEnvironment({ scene, state, textures }) {
 
     applySeasonVisuals(state.seasonBlend);
 
+    // Drift Summer Lotus Water-Lanterns gently across the mirror lake
+    const wlDir = lerp(1.0, -1.35, tw);
+    for (let i = 0; i < waterLanterns.length; i++) {
+      const wl = waterLanterns[i];
+      wl.ang += wl.speed * wlDir * dt;
+      wl.holder.position.set(
+        Math.cos(wl.ang) * wl.rad,
+        0.07 + Math.sin(elapsed * 1.6 + wl.phase) * 0.025,
+        Math.sin(wl.ang) * wl.rad
+      );
+      wl.holder.rotation.y = wl.ang + elapsed * 0.2;
+    }
+
     // Occasional wishing meteors
     if (elapsed >= state.nextMeteorAt) {
       if (spaceDarkness < 0.2) spawnShootingStar();
@@ -629,12 +687,14 @@ export function createEnvironment({ scene, state, textures }) {
       state.nextMeteorAt = elapsed + baseGap + Math.random() * 5.8;
     }
 
-    // Update Snow strictly inside the Snow Globe with Shake Vortex Physics!
+    // Update Snow strictly inside the Snow Globe with Shake Vortex + Cursor Magnetic Swirl!
     const posAttr = snowGeo.attributes.position;
     const pArr = posAttr.array;
     const baseFall = state.weatherMode === 3 ? 1.85 : (state.weatherMode === 2 ? -0.45 : 0.72);
     const speedMul = lerp(baseFall, -1.35, tw);
     const rMax2 = GLOBE_INNER_R * GLOBE_INNER_R;
+    const pw = state.pointerWorld3D;
+    const cursorSwirl = clamp(state.pointerSpeed * 0.045, 0, 1.35);
 
     for (let i = 0; i < SNOW_COUNT; i++) {
       const i3 = i * 3;
@@ -649,6 +709,20 @@ export function createEnvironment({ scene, state, textures }) {
         snowVel[i3]     += (-z * 0.65 + Math.sin(sd + elapsed * 7.0) * 1.6) * swirl * dt;
         snowVel[i3 + 1] += (1.35 + Math.cos(sd * 2.1 + elapsed * 5.0) * 0.9) * swirl * dt;
         snowVel[i3 + 2] += (x * 0.65 + Math.cos(sd + elapsed * 6.5) * 1.6) * swirl * dt;
+      }
+
+      // Interactive 3D cursor magnetic snow swirl inside the crystal sphere
+      if (cursorSwirl > 0.05) {
+        const cdx = x - pw.x;
+        const cdy = y - pw.y;
+        const cdz = z - pw.z;
+        const cd2 = cdx * cdx + cdy * cdy + cdz * cdz;
+        if (cd2 < 6.25 && cd2 > 0.04) {
+          const push = (1.0 - cd2 / 6.25) * cursorSwirl * 2.6 * dt;
+          snowVel[i3]     += (cdx - cdz * 0.65) * push;
+          snowVel[i3 + 1] += (cdy * 0.45 + 0.45) * push;
+          snowVel[i3 + 2] += (cdz + cdx * 0.65) * push;
+        }
       }
 
       // Gentle drag back toward calm falling snowfall

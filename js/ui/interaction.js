@@ -194,8 +194,10 @@ export function setupInteraction({
   }
 
   container.addEventListener('pointerdown', (e) => {
+    try { container.focus({ preventScroll: true }); } catch (_) {}
     controls.wakeUI();
     tryRequestMotionPermission();
+    if (state.cinemaTour) controls.setCinemaTour(false);
     const wasAudioSuspended = sound.isEnabled() && !sound.isAudioRunning();
     sound.unlockAndEnable();
     controls.setAtelierOpen(false);
@@ -431,11 +433,19 @@ export function setupInteraction({
         }
 
         if (raycaster.intersectObject(starHitMesh, false).length > 0) {
+          // Supernova Starlight Finale: domino wave + fireworks + cascading meteor shower + golden snow swirl!
           triggerMochiDominoWave();
-          effects.launchFireworkVolley(3);
+          effects.launchFireworkVolley(4);
+          controls.shakeSnowGlobe(1.0);
+          state.resonance = 1.0;
+          state.auroraBoost = 1.0;
+          for (let ms = 0; ms < 4; ms++) {
+            setTimeout(() => spawnShootingStar(), ms * 220);
+          }
           const wp = new THREE.Vector3();
           starGroup.getWorldPosition(wp);
-          effects.spawnStardustBurst(wp, 32, false);
+          effects.spawnStardustBurst(wp, 38, true);
+          controls.showWhisperToast('✦ 满星绽放 · 奶树星夜共振', 2800);
           return;
         }
 
@@ -483,6 +493,7 @@ export function setupInteraction({
         const lakePt = new THREE.Vector3();
         if (!isDoubleTap && raycaster.ray.intersectPlane(groundPlane, lakePt) && lakePt.length() < 16) {
           triggerIceRipple(lakePt.x, lakePt.z);
+          effects.spawnStardustBurst(new THREE.Vector3(lakePt.x, 0.2, lakePt.z), 8, false);
           sound.playFoley('celesta', 0.3, clamp(lakePt.x / 10, -0.8, 0.8));
         } else if (isDoubleTap) {
           const fwX = clamp(pointerNDC.x * 7.2, -7.5, 7.5);
@@ -515,6 +526,7 @@ export function setupInteraction({
     e.preventDefault();
     controls.wakeUI();
     if (cancelIntroIfActive) cancelIntroIfActive();
+    if (state.cinemaTour) controls.setCinemaTour(false);
     if (state.outroActive && e.deltaY < 0) {
       controls.setOutroReveal(false, true);
     }
@@ -546,6 +558,8 @@ export function setupInteraction({
     else if (e.key === '6') { if (cancelIntroIfActive) cancelIntroIfActive(); setSpatialMode('helix'); }
     else if (k === 'g') controls.setGuideMode(!state.guideMode);
     else if (k === 'o') controls.replayCinemaOpening();
+    else if (k === 'c') { if (cancelIntroIfActive) cancelIntroIfActive(); controls.setCinemaTour(!state.cinemaTour); }
+    else if (k === 'p') { if (cancelIntroIfActive) cancelIntroIfActive(); controls.capturePostcard(); }
     else if (k === 't') { if (cancelIntroIfActive) cancelIntroIfActive(); controls.setTimeWarp(!state.timeWarpActive); }
     else if (k === 'e') { if (cancelIntroIfActive) cancelIntroIfActive(); controls.setOutroReveal(!state.outroActive); }
     else if (k === 's') { if (cancelIntroIfActive) cancelIntroIfActive(); controls.shakeSnowGlobe(1.1); }

@@ -48,12 +48,14 @@
 }
 
 .brand-wordmark {
-  font-size: 18px;
-  font-weight: 700;
+  font-family: 'Noto Serif SC', var(--font-serif);
+  font-size: 19px;
+  font-weight: 600;
   line-height: 1;
-  letter-spacing: -0.035em;
+  letter-spacing: 0.14em;
   white-space: nowrap;
-  color: var(--text);
+  color: #fff9eb;
+  text-shadow: 0 1px 12px rgb(4 9 22 / 0.75);
 }
 
 .code-badge {

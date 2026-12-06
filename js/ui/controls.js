@@ -12,6 +12,7 @@ const TIP_DICTIONARY = {
 };
 
 export function setupControls({
+  renderer,
   state,
   sound,
   atlas,
@@ -97,7 +98,7 @@ export function setupControls({
     const song = sound.setSong(songId);
     if (!song) return;
     state.songId = song.id;
-    document.title = `MochiTree — ${song.title}`;
+    document.title = `奶树 — ${song.title}`;
     document.querySelectorAll('.song-pick-btn').forEach((btn) => {
       const act = btn.dataset.song === song.id;
       btn.classList.toggle('active', act);
@@ -558,6 +559,89 @@ export function setupControls({
     });
   }
 
+  // Cinema Tour (Automated IMAX Camera Showcase: Outside -> Inside Globe -> Mirror Lake -> Windowsill!)
+  const cinemaTourSwitch = document.getElementById('cinemaTourSwitch');
+  function setCinemaTour(on) {
+    const next = Boolean(on);
+    state.cinemaTour = next;
+    if (cinemaTourSwitch) cinemaTourSwitch.checked = next;
+    if (next) {
+      state.cinemaClock = 0;
+      state.sitPovActive = false;
+      setOutroReveal(false, true);
+      setAtelierOpen(false);
+      if (!state.autoConcert) setAutoConcert(true);
+      showWhisperToast('✦ 电影运镜开启 · 沉浸漫游奶树星夜', 3200);
+    } else {
+      showWhisperToast('✦ 已切回自由视角', 2000);
+    }
+  }
+  if (cinemaTourSwitch) {
+    cinemaTourSwitch.addEventListener('change', (e) => {
+      e.stopPropagation();
+      if (cancelIntroIfActive) cancelIntroIfActive();
+      sound.unlockAndEnable();
+      setCinemaTour(Boolean(cinemaTourSwitch.checked));
+    });
+  }
+
+  // Capture High-Res Editorial Postcard PNG ("奶 树 · TIME MACHINE")
+  function capturePostcard() {
+    if (!renderer || !renderer.domElement) return;
+    setAtelierOpen(false);
+    requestAnimationFrame(() => {
+      try {
+        const src = renderer.domElement;
+        const w = src.width;
+        const h = src.height;
+        const cvs = document.createElement('canvas');
+        cvs.width = w;
+        cvs.height = h;
+        const c = cvs.getContext('2d');
+        c.drawImage(src, 0, 0, w, h);
+
+        // Subtle dark editorial corner gradient & golden watermark signature
+        const pad = Math.round(Math.min(w, h) * 0.045);
+        const grad = c.createLinearGradient(0, h - pad * 4.5, 0, h);
+        grad.addColorStop(0, 'rgba(4, 9, 22, 0)');
+        grad.addColorStop(1, 'rgba(4, 9, 22, 0.52)');
+        c.fillStyle = grad;
+        c.fillRect(0, h - pad * 4.5, w, pad * 4.5);
+
+        c.fillStyle = 'rgba(255, 248, 232, 0.92)';
+        c.font = `600 ${Math.round(Math.max(22, h * 0.036))}px "Noto Serif SC", "Songti SC", Georgia, serif`;
+        c.textAlign = 'right';
+        c.textBaseline = 'bottom';
+        c.fillText('奶  树', w - pad, h - pad * 1.15);
+
+        c.fillStyle = 'rgba(243, 210, 132, 0.78)';
+        c.font = `500 ${Math.round(Math.max(11, h * 0.015))}px -apple-system, BlinkMacSystemFont, sans-serif`;
+        const seasonTag = state.mirrorWorldActive ? 'SUMMER MIRROR · 夏夜樱萤' : 'WINTER GLOBE · 蓝调雪夜';
+        c.fillText(`TIME MACHINE · ${seasonTag}`, w - pad, h - pad * 0.55);
+
+        const link = document.createElement('a');
+        link.download = `naishu-${Date.now()}.png`;
+        link.href = cvs.toDataURL('image/png');
+        link.click();
+        sound.playFoley('celesta', 0.85);
+        showWhisperToast('✦ 已保存「奶树」星夜明信片', 3000);
+      } catch (_) {
+        showWhisperToast('✦ 截图保存失败，请重试', 2400);
+      }
+    });
+  }
+
+  const capturePostcardBtn = document.getElementById('capturePostcardBtn');
+  if (capturePostcardBtn) {
+    capturePostcardBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      wakeUI();
+      if (cancelIntroIfActive) cancelIntroIfActive();
+      sound.unlockAndEnable();
+      capturePostcard();
+    });
+  }
+
   document.getElementById('soundToggle').addEventListener('click', (e) => {
     e.stopPropagation();
     wakeUI();
@@ -570,6 +654,8 @@ export function setupControls({
     showWhisperToast,
     setAtelierOpen,
     setAutoConcert,
+    setCinemaTour,
+    capturePostcard,
     setGuideMode,
     selectSong,
     replayCinemaOpening,

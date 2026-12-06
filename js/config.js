@@ -152,7 +152,7 @@ export const CARD_TEMPLATES = [
   { to: '致星夜里的你', body: 'Staring at stars, watching the moon — 愿所有温柔的心愿，终会乘着晚风回到你身边。', from: '远方旅人', paper: 'velvet', seal: 'moon' },
   { to: '致此刻', body: '水晶雪景球映着湖面灯火，愿你今夜好梦如宫崎骏的夏夜。', from: '镜湖守灯人', paper: 'custard', seal: 'star' },
   { to: '致好友', body: 'In other words, give me all of you — 愿你接下来的每一日都从容明亮。', from: '安好', paper: 'mint', seal: 'clover' },
-  { to: '致未来的我们', body: '如果夜晚有魔法，愿升空的每一盏天灯都化作照亮归途的星。', from: 'MochiTree', paper: 'blush', seal: 'heart' }
+  { to: '致未来的我们', body: '如果夜晚有魔法，愿升空的每一盏天灯都化作照亮归途的星。', from: '奶树', paper: 'blush', seal: 'heart' }
 ];
 
 export function getSpiralPoint(hNorm, phaseOffset = 0) {

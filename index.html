@@ -3,23 +3,29 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>MochiTree — Time Machine</title>
-  <meta name="description" content="MochiTree 蓝调星夜三维雪景球互动装置，穿梭冬夜与夏夜倒影，奏响《Time Machine》与《In Other Words》。" />
+  <title>奶树 — Time Machine</title>
+  <meta name="description" content="奶树 · 蓝调星夜三维雪景球互动装置，穿梭冬夜飘雪与夏夜樱萤倒影，奏响《Time Machine》与《In Other Words》。" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/tokens.css?v=10" />
-  <link rel="stylesheet" href="./css/base.css?v=10" />
-  <link rel="stylesheet" href="./css/chrome.css?v=10" />
-  <link rel="stylesheet" href="./css/overlays.css?v=10" />
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600&family=Noto+Serif+SC:wght@500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/tokens.css?v=12" />
+  <link rel="stylesheet" href="./css/base.css?v=12" />
+  <link rel="stylesheet" href="./css/chrome.css?v=12" />
+  <link rel="stylesheet" href="./css/overlays.css?v=12" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
 </head>
 <body class="intro-active">
   <div id="openingCurtain" aria-hidden="true"></div>
-  <div id="canvasContainer"></div>
+  <div id="canvasContainer" tabindex="-1"></div>
   <div id="vignetteOverlay"></div>
   <canvas id="overlayFxCanvas"></canvas>
+
+  <!-- Cinema Opening Title Card (Dissolves gracefully as clouds part onto 奶树) -->
+  <div id="cinemaTitleCard" aria-hidden="true">
+    <div class="cinema-title-mark">奶 树</div>
+    <div class="cinema-title-sub">TIME MACHINE · 雪景球星夜</div>
+  </div>
 
   <!-- Monochrome Feedback Thread & Micro-Tooltip -->
   <div id="spatialToast" aria-hidden="true"></div>
@@ -41,14 +47,14 @@
   <!-- Ultra-Minimal Auto-Hiding Top Bar (Formations tucked inside 星光匣) -->
   <header id="topNavbar" class="site-nav" aria-label="主导航">
     <div class="nav-brand">
-      <button type="button" id="islandOrbBtn" class="brand-home-btn" aria-label="MochiTree 重置视角">
+      <button type="button" id="islandOrbBtn" class="brand-home-btn" aria-label="奶树 重置视角">
         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M12 3.2c-2.5 0-4 1.8-4.7 4.4-.7 2.5-2.5 3.9-2.5 6.8 0 3.3 2.7 5.8 7.2 5.8s7.2-2.5 7.2-5.8c0-2.9-1.8-4.3-2.5-6.8C16 5 14.5 3.2 12 3.2z"/>
           <circle cx="9.6" cy="9.2" r="0.95" fill="currentColor" stroke="none"/>
           <circle cx="14.4" cy="9.2" r="0.95" fill="currentColor" stroke="none"/>
           <path d="M10.2 12.2c1.1.45 2.5.45 3.6 0"/>
         </svg>
-        <span class="brand-wordmark">MochiTree</span>
+        <span class="brand-wordmark">奶树</span>
       </button>
       <span class="code-badge" id="nailongCountBadge" role="status" aria-label="当前挂件数">
         <span id="nailongCountNum">64</span>
@@ -112,6 +118,7 @@
             <button type="button" id="shakeGlobeBtn" class="seg-pill">摇动雪景球</button>
             <button type="button" id="superBurstBtn" class="seg-pill">星落</button>
             <button type="button" id="nailongWaveBtn" class="seg-pill">音浪</button>
+            <button type="button" id="capturePostcardBtn" class="seg-pill">明信片留念</button>
           </div>
         </div>
 
@@ -136,6 +143,10 @@
       </section>
 
       <section class="drawer-section">
+        <label class="switch-row">
+          <span class="switch-label">电影运镜（沉浸漫游）</span>
+          <input type="checkbox" id="cinemaTourSwitch" class="switch-input" role="switch" />
+        </label>
         <label class="switch-row">
           <span class="switch-label">穿越倒影（换季时光倒流）</span>
           <input type="checkbox" id="timeWarpSwitch" class="switch-input" role="switch" />
@@ -281,6 +292,6 @@
     </div>
   </div>
 
-  <script type="module" src="./js/main.js?v=11"></script>
+  <script type="module" src="./js/main.js?v=12"></script>
 </body>
 </html>

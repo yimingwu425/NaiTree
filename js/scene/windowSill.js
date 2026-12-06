@@ -61,8 +61,46 @@ export function createWindowSill({ scene, textures }) {
   brassCollarBot.position.y = -1.48;
   sillGroup.add(brassCollarBot);
 
-  // Brass music-box plaque on the front of the base
-  const plaque = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.52, 0.08), brassMat);
+  // Engraved Antique Brass Nameplate ("奶 树 · TIME MACHINE") on front of the music-box base!
+  function makeEngravedPlaqueTex() {
+    const cvs = document.createElement('canvas');
+    cvs.width = 512;
+    cvs.height = 160;
+    const c = cvs.getContext('2d');
+    const grad = c.createLinearGradient(0, 0, 512, 160);
+    grad.addColorStop(0, '#c79b44');
+    grad.addColorStop(0.5, '#f2d382');
+    grad.addColorStop(1, '#b58432');
+    c.fillStyle = grad;
+    c.fillRect(0, 0, 512, 160);
+    // Double hairline vintage engraving border
+    c.strokeStyle = 'rgba(42, 24, 8, 0.65)';
+    c.lineWidth = 4;
+    c.strokeRect(12, 12, 488, 136);
+    c.lineWidth = 1.5;
+    c.strokeRect(20, 20, 472, 120);
+    c.fillStyle = '#261507';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.font = '600 58px "Noto Serif SC", "Songti SC", Georgia, serif';
+    c.fillText('奶  树', 256, 68);
+    c.font = '500 18px -apple-system, BlinkMacSystemFont, sans-serif';
+    c.fillStyle = 'rgba(38, 21, 7, 0.78)';
+    c.fillText('T I M E   M A C H I N E', 256, 118);
+    const tex = new THREE.CanvasTexture(cvs);
+    tex.encoding = THREE.sRGBEncoding;
+    return tex;
+  }
+
+  const plaqueFaceMat = new THREE.MeshBasicMaterial({
+    map: makeEngravedPlaqueTex(),
+    color: 0xd9b86c,
+    transparent: true,
+    opacity: 0
+  });
+  const plaque = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.62, 0.08), [
+    brassMat, brassMat, brassMat, brassMat, plaqueFaceMat, brassMat
+  ]);
   plaque.position.set(0, -0.82, 4.18);
   sillGroup.add(plaque);
 
@@ -153,6 +191,7 @@ export function createWindowSill({ scene, textures }) {
     walnutMat.opacity = b;
     frameMat.opacity = b * 0.96;
     brassMat.opacity = b;
+    plaqueFaceMat.opacity = b;
     sillLip.material.opacity = b * 0.35;
     cityMat.opacity = b * (0.48 + 0.10 * Math.sin(elapsed * 1.4));
 

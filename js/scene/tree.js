@@ -678,12 +678,36 @@ export function createTreeArchitecture({ scene, worldPivot, treeGroup, mirrorGro
     map: warmGlowTex,
     color: 0xfff8e6,
     transparent: true,
-    opacity: 0.48,
+    opacity: 0.56,
     blending: THREE.AdditiveBlending,
     depthWrite: false
   }));
-  starFlareStreak.scale.set(4.1, 0.28, 1);
+  starFlareStreak.scale.set(4.8, 0.16, 1);
   starGroup.add(starFlareStreak);
+
+  // Vertical & crossed optical diffraction spikes (cinema anamorphic 6-point starburst!)
+  const starFlareVert = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: warmGlowTex,
+    color: 0xffe9b0,
+    transparent: true,
+    opacity: 0.44,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false
+  }));
+  starFlareVert.scale.set(0.15, 3.6, 1);
+  starGroup.add(starFlareVert);
+
+  const starFlareDiag = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: warmGlowTex,
+    color: 0xfff2cc,
+    transparent: true,
+    opacity: 0.28,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    rotation: Math.PI * 0.25
+  }));
+  starFlareDiag.scale.set(2.8, 0.12, 1);
+  starGroup.add(starFlareDiag);
 
   const starHitMesh = new THREE.Mesh(
     new THREE.SphereGeometry(0.72, 10, 10),
@@ -693,7 +717,7 @@ export function createTreeArchitecture({ scene, worldPivot, treeGroup, mirrorGro
 
   // =========================================================================
   // 7. TRUE Blown Crystal Snow Globe (Dedicated Glass Overlay Scene with
-  //    Real Screen-Space Refraction + Chromatic Rim Dispersion + Fresnel!)
+  //    Real Screen-Space Refraction + Chromatic Rim Dispersion + Horology Glint!)
   // =========================================================================
   const glassScene = new THREE.Scene();
   const snowGlobeUniforms = {
@@ -751,13 +775,13 @@ export function createTreeArchitecture({ scene, worldPivot, treeGroup, mirrorGro
 
           // Physical crystal Fresnel edge & optical refraction curvature
           float fresnel = pow(1.0 - ndv, 2.85);
-          float thinRim = pow(1.0 - ndv, 5.2);
+          float thinRim = pow(1.0 - ndv, 5.4);
 
           // Screen-space refraction with subtle optical chromatic dispersion along the thick glass wall
           vec2 screenUv = gl_FragCoord.xy / max(uResolution, vec2(1.0));
-          float refractAmt = (0.008 + fresnel * 0.044) * effAlpha;
+          float refractAmt = (0.008 + fresnel * 0.046) * effAlpha;
           vec2 refractOffset = -N.xy * refractAmt;
-          vec2 caDisp = N.xy * (0.0038 * fresnel * effAlpha);
+          vec2 caDisp = N.xy * (0.0042 * fresnel * effAlpha);
 
           vec2 uvR = clamp(screenUv + refractOffset + caDisp, 0.002, 0.998);
           vec2 uvG = clamp(screenUv + refractOffset, 0.002, 0.998);
@@ -769,25 +793,32 @@ export function createTreeArchitecture({ scene, worldPivot, treeGroup, mirrorGro
             texture2D(tScene, uvB).b
           );
 
-          // Studio light window reflection + warm Bethlehem Star inner specular highlight on curved glass
-          vec3 lightDirA = normalize(vec3(0.45, 0.82, 0.58));
-          vec3 lightDirB = normalize(vec3(-0.62, 0.42, 0.45));
-          float specA = pow(max(0.0, dot(reflect(-lightDirA, N), V)), 72.0);
-          float specB = pow(max(0.0, dot(reflect(-lightDirB, N), V)), 28.0) * 0.24;
+          // Dual curved studio window specular reflections + drifting glass caustic gleam
+          vec3 lightDirA = normalize(vec3(0.42, 0.84, 0.56));
+          vec3 lightDirB = normalize(vec3(-0.64, 0.38, 0.44));
+          float specA = pow(max(0.0, dot(reflect(-lightDirA, N), V)), 88.0);
+          float specB = pow(max(0.0, dot(reflect(-lightDirB, N), V)), 34.0) * 0.28;
+
+          // Museum horology etched celestial degree ring whispering along the grazing equator
+          float latBand = exp(-pow(vLocalPos.y * 2.8, 2.0));
+          float lonAng = atan(vLocalPos.z, vLocalPos.x);
+          float fineTicks = smoothstep(0.92, 0.99, abs(cos(lonAng * 24.0 + uTime * 0.08)));
+          float etchedRing = latBand * (0.22 + 0.78 * fineTicks) * fresnel * 0.34;
 
           float irid = sin(vLocalPos.y * 1.15 + vLocalPos.x * 0.95 + uTime * 0.5) * 0.5 + 0.5;
           vec3 rimTint = mix(uRimB, uRimA, irid * 0.55);
 
-          // Subtle crystalline frost shimmer when shaking the globe
-          float shakeGlint = uShakeEnergy * fresnel * (0.20 + 0.16 * sin(vLocalPos.y * 9.0 + uTime * 12.0));
+          // Crystalline frost shimmer when shaking the snow globe
+          float shakeGlint = uShakeEnergy * fresnel * (0.24 + 0.18 * sin(vLocalPos.y * 9.0 + uTime * 12.0));
 
           // Composite refracted background + ultra-clear glass interior + crisp Fresnel crystal rim
           vec3 glassCol = refracted * mix(vec3(1.0), vec3(0.95, 0.98, 1.04), fresnel * 0.35)
-            + rimTint * (fresnel * 0.30 + thinRim * 0.56)
-            + vec3(1.0, 0.98, 0.92) * (specA * 0.88 + specB * 0.7 + shakeGlint);
+            + rimTint * (fresnel * 0.30 + thinRim * 0.58)
+            + vec3(1.0, 0.96, 0.84) * etchedRing
+            + vec3(1.0, 0.98, 0.92) * (specA * 0.96 + specB * 0.75 + shakeGlint);
 
           // Ultra-clear glass center (only refracted), crisp crystal Fresnel edge
-          float glassCoverage = clamp((0.04 + fresnel * 0.74 + thinRim * 0.24 + specA * 0.65) * effAlpha, 0.0, 0.88);
+          float glassCoverage = clamp((0.04 + fresnel * 0.74 + thinRim * 0.24 + etchedRing * 0.4 + specA * 0.68) * effAlpha, 0.0, 0.90);
           gl_FragColor = vec4(glassCol, glassCoverage);
         }
       `
@@ -934,10 +965,15 @@ export function createTreeArchitecture({ scene, worldPivot, treeGroup, mirrorGro
     starRingOuter.rotation.x = Math.sin(elapsed * 0.9) * 0.52;
     starRingOuter.rotation.y = elapsed * 1.25 * starDir;
     starRingInner.rotation.z = -elapsed * 1.55 * starDir;
-    const starBoost = 2.8 + Math.sin(elapsed * 3.0) * 0.18 + state.audioPulse * 0.50 + res * 0.42;
+    const starBoost = 2.8 + Math.sin(elapsed * 3.0) * 0.18 + state.audioPulse * 0.52 + res * 0.48;
     starHalo.scale.setScalar(starBoost);
-    starFlareStreak.scale.set(4.0 + state.audioPulse * 1.4 + tw * 2.0, 0.28 + state.audioPulse * 0.10, 1);
-    starFlareStreak.material.opacity = 0.44 + 0.16 * Math.sin(elapsed * 2.5) + state.audioPulse * 0.24;
+    const flarePulse = 1.0 + state.audioPulse * 0.38 + tw * 0.45 + res * 0.25;
+    starFlareStreak.scale.set(4.8 * flarePulse, 0.16 + state.audioPulse * 0.05, 1);
+    starFlareStreak.material.opacity = 0.50 + 0.16 * Math.sin(elapsed * 2.7) + state.audioPulse * 0.26;
+    starFlareVert.scale.set(0.15 + state.audioPulse * 0.04, 3.6 * flarePulse, 1);
+    starFlareVert.material.opacity = 0.38 + 0.14 * Math.cos(elapsed * 2.3) + state.audioPulse * 0.24;
+    starFlareDiag.scale.set(2.8 * flarePulse, 0.12 + state.audioPulse * 0.04, 1);
+    starFlareDiag.material.opacity = 0.24 + 0.12 * Math.sin(elapsed * 3.1) + res * 0.22;
   }
 
   function setPixelRatio(dpr) {

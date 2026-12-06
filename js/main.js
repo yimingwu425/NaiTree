@@ -9,22 +9,22 @@ import {
   SNOW_GLOBE_RADIUS,
   createInitialState,
   createPaletteTargets
-} from './config.js?v=11';
+} from './config.js?v=12';
 import { createSoundEngine } from './audio/soundEngine.js?v=10';
 import { createPostFX } from './scene/postfx.js?v=11';
 import { createMochiAtlas } from './scene/mochiAtlas.js';
-import { createEnvironment } from './scene/environment.js?v=10';
+import { createEnvironment } from './scene/environment.js?v=12';
 import { createDreamscape } from './scene/dreamscape.js?v=10';
 import { createEarthIntro } from './scene/earthIntro.js?v=10';
-import { createWindowSill } from './scene/windowSill.js?v=10';
-import { createTreeArchitecture } from './scene/tree.js?v=11';
+import { createWindowSill } from './scene/windowSill.js?v=12';
+import { createTreeArchitecture } from './scene/tree.js?v=12';
 import { createEffectsSystem } from './scene/effects.js';
 import { createMochiSystem } from './scene/mochiSystem.js?v=10';
 import { createConstellationSystem } from './scene/constellations.js?v=10';
 import { createLetterConstellation } from './scene/letterConstellation.js?v=10';
-import { setupControls } from './ui/controls.js?v=10';
+import { setupControls } from './ui/controls.js?v=12';
 import { setupModals } from './ui/modals.js?v=10';
-import { setupInteraction } from './ui/interaction.js?v=11';
+import { setupInteraction } from './ui/interaction.js?v=12';
 
 function bootstrap() {
   const container = document.getElementById('canvasContainer');
@@ -313,6 +313,7 @@ function bootstrap() {
   // UI & Interactions
   const clock = new THREE.Clock();
   controls = setupControls({
+    renderer,
     state,
     paletteTargets,
     sound,
@@ -496,19 +497,53 @@ function bootstrap() {
         revealSanctuaryObjects({ hideEarth: true });
       }
       if (!state.isDraggingScene && !state.draggedMochi && !state.sitPovActive) {
-        const autoSpeed = lerp(0.0014, -0.0052, state.timeWarpBlend);
+        const autoSpeed = state.cinemaTour ? 0.0026 : lerp(0.0014, -0.0052, state.timeWarpBlend);
         state.yawVel = lerp(state.yawVel, autoSpeed, dt * 2.0);
         state.yaw += state.yawVel;
       }
       state.pitchOffset = lerp(state.pitchOffset, state.targetPitchOffset, dt * 4.5);
 
-      const baseTargetDist = lerp(lensDist + portraitBoost, 22.8 + portraitBoost * 0.65, state.outroBlend);
-      const baseTargetCamY = lerp(lens.camY + state.pitchOffset * 2.2, 4.95, state.outroBlend);
-      const baseTargetLookY = lerp(lens.lookY, 3.75, state.outroBlend);
+      let baseTargetDist = lerp(lensDist + portraitBoost, 22.8 + portraitBoost * 0.65, state.outroBlend);
+      let baseTargetCamY = lerp(lens.camY + state.pitchOffset * 2.2, 4.95, state.outroBlend);
+      let baseTargetLookY = lerp(lens.lookY, 3.75, state.outroBlend);
 
-      state.camDistCur = lerp(state.camDistCur, baseTargetDist, Math.min(1, dt * 4.2));
-      state.camYCur = lerp(state.camYCur, baseTargetCamY, Math.min(1, dt * 4.2));
-      state.lookYCur = lerp(state.lookYCur, baseTargetLookY, Math.min(1, dt * 4.2));
+      // Automated IMAX Cinema Tour Choreography (44s continuous showcase loop)
+      if (state.cinemaTour) {
+        state.cinemaClock = (state.cinemaClock + dt) % 44.0;
+        const ct = state.cinemaClock;
+        const wantOutro = ct >= 32.0 && ct < 41.0;
+        if (state.outroActive !== wantOutro) {
+          state.outroActive = wantOutro;
+          const outSw = document.getElementById('outroRevealSwitch');
+          if (outSw) outSw.checked = wantOutro;
+        }
+        if (ct < 10.0) {
+          // Act 1: Heroic Snow Globe orbit showing opposite-season lake reflection
+          baseTargetDist = 15.6 + portraitBoost;
+          baseTargetCamY = 4.35;
+          baseTargetLookY = 3.55;
+        } else if (ct < 21.0) {
+          // Act 2: Glide straight THROUGH the glass sphere into the Snow Globe (audio opens up!)
+          baseTargetDist = 4.45;
+          baseTargetCamY = 3.95 + Math.sin(ct * 0.45) * 0.55;
+          baseTargetLookY = 3.95;
+        } else if (ct < 32.0) {
+          // Act 3: Skim low across the mirror lake watching opposite-season reflection & water lanterns
+          baseTargetDist = 11.4 + portraitBoost * 0.5;
+          baseTargetCamY = 1.65;
+          baseTargetLookY = 4.10;
+        } else {
+          // Act 4: Pull back to the Moonlit Windowsill revealing the engraved 奶树 base & Earth!
+          baseTargetDist = lerp(15.6 + portraitBoost, 23.0 + portraitBoost * 0.65, state.outroBlend);
+          baseTargetCamY = lerp(4.35, 5.05, state.outroBlend);
+          baseTargetLookY = 3.75;
+        }
+      }
+
+      const camLerpRate = state.cinemaTour ? 1.35 : 4.2;
+      state.camDistCur = lerp(state.camDistCur, baseTargetDist, Math.min(1, dt * camLerpRate));
+      state.camYCur = lerp(state.camYCur, baseTargetCamY, Math.min(1, dt * camLerpRate));
+      state.lookYCur = lerp(state.lookYCur, baseTargetLookY, Math.min(1, dt * camLerpRate));
     }
 
     // Palette + Chord Harmonic Drift
