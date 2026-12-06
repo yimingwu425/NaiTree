@@ -425,7 +425,5 @@ export function setupInteraction({
     else if (k === 'w') { if (cancelIntroIfActive) cancelIntroIfActive(); triggerMochiDominoWave(); }
     else if (k === 'f') { if (cancelIntroIfActive) cancelIntroIfActive(); effects.launchFireworkVolley(4); }
     else if (k === 'm') { spawnShootingStar(); sound.playFoley('meteor', 0.75); }
-    else if (k === 'c') { if (cancelIntroIfActive) cancelIntroIfActive(); controls.toggleCinemaTour(); }
-    else if (k === 'h') controls.setPureZen(!state.pureZen);
   });
 }

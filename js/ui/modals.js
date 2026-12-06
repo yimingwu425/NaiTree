@@ -1,13 +1,29 @@
 /* global THREE */
 import { pulseAura } from '../utils.js';
-import { HAUTE_PALETTES, CARD_TEMPLATES } from '../config.js';
+import { CARD_TEMPLATES } from '../config.js?v=6';
+import { createLettersService } from '../api/lettersService.js?v=6';
+
+const SEAL_SVG_PATHS = {
+  star: '<path d="M12 2.5l2.2 6.3 6.3 2.2-6.3 2.2-2.2 6.3-2.2-6.3-6.3-2.2 6.3-2.2z"/>',
+  moon: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/>',
+  clover: '<circle cx="12" cy="7.8" r="3"/><circle cx="12" cy="16.2" r="3"/><circle cx="7.8" cy="12" r="3"/><circle cx="16.2" cy="12" r="3"/>',
+  heart: '<path d="M12 20s-7-4.6-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.4-7 10-7 10z"/>'
+};
+
+function formatDateStamp(isoStr) {
+  try {
+    const d = new Date(isoStr);
+    if (Number.isNaN(d.getTime())) return '';
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}.${m}.${day}`;
+  } catch (_) {
+    return '';
+  }
+}
 
 export function setupModals({
-  scene,
-  camera,
-  renderer,
-  postFX,
-  clock,
   state,
   sound,
   effects,
@@ -16,127 +32,240 @@ export function setupModals({
   cancelIntroIfActive
 }) {
   const {
-    photoCards,
     greetingCards3D,
-    mochiItems,
     create3DHangingGreetingCard,
-    saveUserCards,
-    setSpatialMode
+    remove3DHangingGreetingCard
   } = mochiSystem;
 
-  // Photo Upload (disposes previous GPU CanvasTexture cleanly!)
-  const photoInput = document.getElementById('photoFileInput');
-  let nextUploadSlot = 0;
+  const lettersService = createLettersService();
 
-  document.getElementById('photoUploadBtn').addEventListener('click', (e) => {
-    e.stopPropagation();
-    wakeUI();
-    if (cancelIntroIfActive) cancelIntroIfActive();
-    sound.unlockAndEnable();
-    photoInput.click();
-  });
+  const letterModal = document.getElementById('letterModal');
+  const letterSheet = document.getElementById('letterSheet');
+  const letterSealMedallion = document.getElementById('letterSealMedallion');
+  const letterSealSvg = document.getElementById('letterSealSvg');
+  const letterTabWrite = document.getElementById('letterTabWrite');
+  const letterTabRead = document.getElementById('letterTabRead');
+  const letterWritePanel = document.getElementById('letterWritePanel');
+  const letterReadPanel = document.getElementById('letterReadPanel');
 
-  photoInput.addEventListener('change', (e) => {
-    const files = Array.from(e.target.files || []);
-    if (!files.length) return;
-    files.forEach((file, idx) => {
-      const reader = new FileReader();
-      reader.onload = (ev) => {
-        const img = new Image();
-        img.onload = () => {
-          const cvs = document.createElement('canvas');
-          cvs.width = 512;
-          cvs.height = 512;
-          const c = cvs.getContext('2d');
-          const side = Math.min(img.width, img.height);
-          c.drawImage(img, (img.width - side) * 0.5, (img.height - side) * 0.5, side, side, 0, 0, 512, 512);
-          const tex = new THREE.CanvasTexture(cvs);
-          tex.encoding = THREE.sRGBEncoding;
-          const card = photoCards[nextUploadSlot % photoCards.length];
-          nextUploadSlot += 1;
-          if (card.photoMat.map) card.photoMat.map.dispose();
-          card.photoMat.map = tex;
-          card.photoMat.needsUpdate = true;
-          card.hasUserPhoto = true;
-          card.root.visible = true;
-          if (idx === 0) {
-            setSpatialMode('nebula');
-            state.focusedPhotoCard = card;
-          }
-        };
-        img.src = ev.target.result;
-      };
-      reader.readAsDataURL(file);
-    });
-    photoInput.value = '';
-  });
-
-  // Stationery Note Modals (with inert keyboard protection & focus restoration)
-  const cardStudioModal = document.getElementById('cardStudioModal');
-  const cardStudioForm = document.getElementById('cardStudioForm');
   const cardToInput = document.getElementById('cardToInput');
   const cardBodyInput = document.getElementById('cardBodyInput');
   const cardFromInput = document.getElementById('cardFromInput');
-  const cardViewerModal = document.getElementById('cardViewerModal');
-  const cardViewerSheet = document.getElementById('cardViewerSheet');
-  const postcardModal = document.getElementById('postcardModal');
-  const postcardImg = document.getElementById('postcardPreviewImg');
+  const cardCharCount = document.getElementById('cardCharCount');
+  const cardSubmitBtn = document.getElementById('cardSubmitBtn');
+  const letterFormStatus = document.getElementById('letterFormStatus');
+  const letterStorageHint = document.getElementById('letterStorageHint');
 
-  cardStudioModal.inert = true;
-  cardViewerModal.inert = true;
-  postcardModal.inert = true;
+  const viewerToText = document.getElementById('viewerToText');
+  const viewerDateText = document.getElementById('viewerDateText');
+  const viewerBodyText = document.getElementById('viewerBodyText');
+  const viewerFromText = document.getElementById('viewerFromText');
+  const viewerIndexText = document.getElementById('viewerIndexText');
+  const viewerLikeBtn = document.getElementById('viewerLikeBtn');
+  const viewerLikeCount = document.getElementById('viewerLikeCount');
+  const viewerDeleteBtn = document.getElementById('viewerDeleteBtn');
+
+  letterModal.inert = true;
+
+  if (letterStorageHint) {
+    letterStorageHint.textContent = lettersService.isRemoteEnabled()
+      ? '已连接云端星匣'
+      : '本地保存 · 已预留云端接口';
+  }
 
   let draftPaper = 'custard';
+  let draftSeal = 'star';
+  let activeMode = 'write';
   let inspireIdx = 0;
   let lastFocusedEl = null;
+  let isSubmitting = false;
+  const likedIds = new Set();
 
-  function setModalOpen(modalEl, open) {
-    modalEl.classList.toggle('open', open);
-    modalEl.inert = !open;
-  }
-
-  function restoreFocus() {
-    if (lastFocusedEl && typeof lastFocusedEl.focus === 'function') {
-      try { lastFocusedEl.focus(); } catch (_) {}
+  function setSealEmblem(sealName, animate = false) {
+    const safeSeal = SEAL_SVG_PATHS[sealName] ? sealName : 'star';
+    if (letterSealSvg) letterSealSvg.innerHTML = SEAL_SVG_PATHS[safeSeal];
+    if (letterSealMedallion) {
+      letterSealMedallion.setAttribute('data-seal', safeSeal);
+      if (animate) {
+        letterSealMedallion.classList.remove('stamp-pop');
+        void letterSealMedallion.offsetWidth;
+        letterSealMedallion.classList.add('stamp-pop');
+        setTimeout(() => letterSealMedallion.classList.remove('stamp-pop'), 260);
+      }
     }
-    lastFocusedEl = null;
   }
+
+  function setModalOpen(open) {
+    letterModal.classList.toggle('open', open);
+    letterModal.inert = !open;
+    if (!open && lastFocusedEl && typeof lastFocusedEl.focus === 'function') {
+      try { lastFocusedEl.focus(); } catch (_) {}
+      lastFocusedEl = null;
+    }
+  }
+
+  function setLetterMode(mode) {
+    activeMode = mode === 'read' ? 'read' : 'write';
+    const isWrite = activeMode === 'write';
+    letterTabWrite.classList.toggle('active', isWrite);
+    letterTabWrite.setAttribute('aria-selected', String(isWrite));
+    letterTabRead.classList.toggle('active', !isWrite);
+    letterTabRead.setAttribute('aria-selected', String(!isWrite));
+    letterWritePanel.classList.toggle('active', isWrite);
+    letterReadPanel.classList.toggle('active', !isWrite);
+
+    if (isWrite) {
+      letterSheet.setAttribute('data-paper', draftPaper);
+      setSealEmblem(draftSeal, false);
+    } else {
+      renderCurrentLetter();
+    }
+  }
+
+  function renderCurrentLetter() {
+    if (!greetingCards3D.length) {
+      viewerToText.textContent = '枝头暂空';
+      viewerDateText.textContent = '';
+      viewerBodyText.textContent = '写下第一封火漆信，把它挂上今夜的奶龙树吧。';
+      viewerFromText.textContent = '';
+      viewerIndexText.textContent = '0/0';
+      viewerLikeCount.textContent = '0';
+      viewerLikeBtn.classList.remove('liked');
+      viewerDeleteBtn.hidden = true;
+      return;
+    }
+
+    const safe = ((state.activeReadingCardIdx % greetingCards3D.length) + greetingCards3D.length) % greetingCards3D.length;
+    state.activeReadingCardIdx = safe;
+    const d = greetingCards3D[safe].data;
+
+    letterSheet.setAttribute('data-paper', d.paper || 'custard');
+    setSealEmblem(d.seal || 'star', false);
+
+    viewerToText.textContent = d.to || '致你';
+    viewerDateText.textContent = formatDateStamp(d.createdAt);
+    viewerBodyText.textContent = d.body || '';
+    viewerFromText.textContent = `— ${d.from || '远方'}`;
+    viewerIndexText.textContent = `${safe + 1}/${greetingCards3D.length}`;
+    viewerLikeCount.textContent = String(d.likes || 0);
+    viewerLikeBtn.classList.toggle('liked', likedIds.has(d.id));
+    viewerDeleteBtn.hidden = !d.isLocalOwned;
+  }
+
+  function openCardViewer(idx) {
+    if (!greetingCards3D.length) {
+      openLetterComposer();
+      return;
+    }
+    const safe = ((idx % greetingCards3D.length) + greetingCards3D.length) % greetingCards3D.length;
+    state.activeReadingCardIdx = safe;
+    if (!letterModal.classList.contains('open')) {
+      lastFocusedEl = document.activeElement;
+    }
+    setModalOpen(true);
+    setLetterMode('read');
+    sound.playFoley('celesta', 0.65);
+  }
+
+  function openLetterComposer() {
+    if (!letterModal.classList.contains('open')) {
+      lastFocusedEl = document.activeElement;
+    }
+    if (letterFormStatus) letterFormStatus.textContent = '';
+    setModalOpen(true);
+    setLetterMode('write');
+    setTimeout(() => cardBodyInput.focus(), 70);
+  }
+
+  // Hydrate all 3D hanging letters from backend-ready service on startup
+  lettersService.listLetters().then((letters) => {
+    letters.forEach((letter) => create3DHangingGreetingCard(letter));
+    // Also check URL hash shared letter (#card=...)
+    try {
+      if (window.location.hash.startsWith('#card=')) {
+        const parsed = JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(window.location.hash.slice(6))))));
+        if (parsed && parsed.body) {
+          const added = create3DHangingGreetingCard({
+            id: parsed.id || `shared-${Date.now()}`,
+            to: parsed.to || '致你',
+            body: parsed.body,
+            from: parsed.from || '远方',
+            paper: parsed.paper || 'custard',
+            seal: parsed.seal || 'star',
+            likes: parsed.likes || 0,
+            createdAt: parsed.createdAt || new Date().toISOString()
+          });
+          setTimeout(() => openCardViewer(added.index), 600);
+        }
+      }
+    } catch (_) {}
+  });
 
   document.getElementById('topAddCardBtn').addEventListener('click', (e) => {
     e.stopPropagation();
     wakeUI();
     sound.unlockAndEnable();
-    lastFocusedEl = document.activeElement;
-    setModalOpen(cardViewerModal, false);
-    setModalOpen(cardStudioModal, true);
-    setTimeout(() => cardBodyInput.focus(), 70);
+    openLetterComposer();
   });
 
-  document.getElementById('cardStudioCloseBtn').addEventListener('click', (e) => {
+  document.getElementById('letterCloseBtn').addEventListener('click', (e) => {
     e.stopPropagation();
-    setModalOpen(cardStudioModal, false);
-    restoreFocus();
+    setModalOpen(false);
   });
 
-  cardStudioModal.addEventListener('click', (e) => {
-    if (e.target === cardStudioModal) {
-      setModalOpen(cardStudioModal, false);
-      restoreFocus();
+  letterModal.addEventListener('click', (e) => {
+    if (e.target === letterModal) setModalOpen(false);
+  });
+
+  letterTabWrite.addEventListener('click', (e) => {
+    e.stopPropagation();
+    sound.playFoley('click');
+    setLetterMode('write');
+  });
+
+  letterTabRead.addEventListener('click', (e) => {
+    e.stopPropagation();
+    sound.playFoley('click');
+    if (greetingCards3D.length && state.activeReadingCardIdx >= greetingCards3D.length) {
+      state.activeReadingCardIdx = greetingCards3D.length - 1;
     }
+    setLetterMode('read');
   });
 
   document.querySelectorAll('.paper-dot').forEach((dot) => {
     dot.addEventListener('click', (e) => {
       e.stopPropagation();
       draftPaper = dot.dataset.paperPick || 'custard';
-      cardStudioForm.setAttribute('data-paper', draftPaper);
+      letterSheet.setAttribute('data-paper', draftPaper);
       document.querySelectorAll('.paper-dot').forEach((d) => {
         const act = d === dot;
         d.classList.toggle('active', act);
         d.setAttribute('aria-pressed', String(act));
       });
+      sound.playFoley('click');
     });
   });
+
+  document.querySelectorAll('.seal-pick-btn').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      draftSeal = btn.dataset.sealPick || 'star';
+      setSealEmblem(draftSeal, true);
+      document.querySelectorAll('.seal-pick-btn').forEach((b) => {
+        const act = b === btn;
+        b.classList.toggle('active', act);
+        b.setAttribute('aria-pressed', String(act));
+      });
+      sound.playFoley('click');
+    });
+  });
+
+  function updateCharCount() {
+    if (cardCharCount) {
+      cardCharCount.textContent = `${cardBodyInput.value.length} / 160`;
+    }
+  }
+  cardBodyInput.addEventListener('input', updateCharCount);
 
   document.getElementById('cardInspireBtn').addEventListener('click', (e) => {
     e.stopPropagation();
@@ -145,75 +274,128 @@ export function setupModals({
     cardToInput.value = tpl.to;
     cardBodyInput.value = tpl.body;
     cardFromInput.value = tpl.from;
+    if (tpl.seal) {
+      draftSeal = tpl.seal;
+      setSealEmblem(draftSeal, true);
+      document.querySelectorAll('.seal-pick-btn').forEach((b) => {
+        const act = b.dataset.sealPick === draftSeal;
+        b.classList.toggle('active', act);
+        b.setAttribute('aria-pressed', String(act));
+      });
+    }
+    updateCharCount();
     sound.playFoley('click');
   });
 
-  cardStudioForm.addEventListener('submit', (e) => {
+  letterWritePanel.addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (isSubmitting) return;
     if (cancelIntroIfActive) cancelIntroIfActive();
-    const entry = create3DHangingGreetingCard({
-      to: cardToInput.value.trim() || '致你',
-      body: cardBodyInput.value.trim() || '愿今夜星光温柔相伴。',
-      from: cardFromInput.value.trim() || '远方',
-      paper: draftPaper,
-      userCreated: true
-    });
-    saveUserCards();
-    cardToInput.value = '';
-    cardBodyInput.value = '';
-    cardFromInput.value = '';
-    setModalOpen(cardStudioModal, false);
-    restoreFocus();
 
-    const wp = new THREE.Vector3();
-    entry.anchor.getWorldPosition(wp);
-    effects.spawnStardustBurst(wp, 22, true);
-    sound.playFoley('reveal');
-    pulseAura();
+    const bodyText = cardBodyInput.value.trim();
+    if (!bodyText) {
+      if (letterFormStatus) letterFormStatus.textContent = '先写下一句想说的话吧';
+      cardBodyInput.focus();
+      return;
+    }
+
+    isSubmitting = true;
+    cardSubmitBtn.disabled = true;
+    cardSubmitBtn.textContent = '正在钤印...';
+    if (letterFormStatus) letterFormStatus.textContent = '';
+
+    try {
+      const created = await lettersService.createLetter({
+        to: cardToInput.value.trim() || '致你',
+        body: bodyText,
+        from: cardFromInput.value.trim() || '远方',
+        paper: draftPaper,
+        seal: draftSeal
+      });
+
+      const entry = create3DHangingGreetingCard(created);
+      cardToInput.value = '';
+      cardBodyInput.value = '';
+      cardFromInput.value = '';
+      updateCharCount();
+      setSealEmblem(draftSeal, true);
+
+      const wp = new THREE.Vector3();
+      entry.anchor.getWorldPosition(wp);
+      effects.spawnStardustBurst(wp, 24, true);
+      sound.playFoley('reveal');
+      pulseAura();
+
+      // Switch directly to the newly sealed letter in Read view
+      state.activeReadingCardIdx = entry.index;
+      setLetterMode('read');
+    } catch (err) {
+      if (letterFormStatus) {
+        letterFormStatus.textContent = '封存失败，请稍后重试';
+      }
+      console.error('[Letters] Create failed:', err);
+    } finally {
+      isSubmitting = false;
+      cardSubmitBtn.disabled = false;
+      cardSubmitBtn.textContent = '钤印挂上枝头';
+    }
   });
 
-  function openCardViewer(idx) {
+  document.getElementById('viewerPrevBtn').addEventListener('click', () => {
     if (!greetingCards3D.length) return;
-    const safe = ((idx % greetingCards3D.length) + greetingCards3D.length) % greetingCards3D.length;
-    state.activeReadingCardIdx = safe;
-    const d = greetingCards3D[safe].data;
-    cardViewerSheet.setAttribute('data-paper', d.paper || 'custard');
-    document.getElementById('viewerToText').textContent = d.to;
-    document.getElementById('viewerBodyText').textContent = d.body;
-    document.getElementById('viewerFromText').textContent = `— ${d.from}`;
-    document.getElementById('viewerIndexText').textContent = `${safe + 1}/${greetingCards3D.length}`;
-    if (!cardViewerModal.classList.contains('open')) {
-      lastFocusedEl = document.activeElement;
-    }
-    setModalOpen(cardStudioModal, false);
-    setModalOpen(cardViewerModal, true);
-    sound.playFoley('celesta', 0.65);
-  }
-
-  document.getElementById('topReadCardsBtn').addEventListener('click', (e) => {
-    e.stopPropagation();
-    wakeUI();
-    sound.unlockAndEnable();
-    openCardViewer(greetingCards3D.length - 1);
+    state.activeReadingCardIdx = (state.activeReadingCardIdx - 1 + greetingCards3D.length) % greetingCards3D.length;
+    renderCurrentLetter();
+    sound.playFoley('click');
   });
 
-  document.getElementById('viewerPrevBtn').addEventListener('click', () => openCardViewer(state.activeReadingCardIdx - 1));
-  document.getElementById('viewerNextBtn').addEventListener('click', () => openCardViewer(state.activeReadingCardIdx + 1));
-  document.getElementById('viewerCloseBtn').addEventListener('click', () => {
-    setModalOpen(cardViewerModal, false);
-    restoreFocus();
+  document.getElementById('viewerNextBtn').addEventListener('click', () => {
+    if (!greetingCards3D.length) return;
+    state.activeReadingCardIdx = (state.activeReadingCardIdx + 1) % greetingCards3D.length;
+    renderCurrentLetter();
+    sound.playFoley('click');
   });
-  cardViewerModal.addEventListener('click', (e) => {
-    if (e.target === cardViewerModal) {
-      setModalOpen(cardViewerModal, false);
-      restoreFocus();
-    }
+
+  viewerLikeBtn.addEventListener('click', async () => {
+    const entry = greetingCards3D[state.activeReadingCardIdx];
+    if (!entry || likedIds.has(entry.data.id)) return;
+    likedIds.add(entry.data.id);
+    entry.data.likes = (entry.data.likes || 0) + 1;
+    renderCurrentLetter();
+    sound.playFoley('celesta', 0.78);
+    pulseAura();
+    try {
+      const updated = await lettersService.likeLetter(entry.data.id);
+      if (updated !== null) {
+        entry.data.likes = updated;
+        renderCurrentLetter();
+      }
+    } catch (_) {}
+  });
+
+  viewerDeleteBtn.addEventListener('click', async () => {
+    const entry = greetingCards3D[state.activeReadingCardIdx];
+    if (!entry || !entry.data.isLocalOwned) return;
+    try {
+      await lettersService.deleteLetter(entry.data.id);
+      remove3DHangingGreetingCard(entry.data.id);
+      state.activeReadingCardIdx = Math.max(0, state.activeReadingCardIdx - 1);
+      renderCurrentLetter();
+      sound.playFoley('click');
+    } catch (_) {}
   });
 
   document.getElementById('viewerShareBtn').addEventListener('click', async () => {
     const entry = greetingCards3D[state.activeReadingCardIdx];
     if (!entry) return;
-    const encoded = encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify(entry.data)))));
+    const payload = {
+      to: entry.data.to,
+      body: entry.data.body,
+      from: entry.data.from,
+      paper: entry.data.paper,
+      seal: entry.data.seal,
+      createdAt: entry.data.createdAt
+    };
+    const encoded = encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify(payload)))));
     const shareUrl = `${window.location.href.split('#')[0]}#card=${encoded}`;
     let copied = false;
     try {
@@ -232,132 +414,15 @@ export function setupModals({
       try { document.execCommand('copy'); } catch (_) {}
       document.body.removeChild(ta);
     }
+    sound.playFoley('celesta', 0.85);
     pulseAura();
-  });
-
-  try {
-    if (window.location.hash.startsWith('#card=')) {
-      const parsed = JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(window.location.hash.slice(6))))));
-      if (parsed && parsed.body) {
-        const added = create3DHangingGreetingCard(parsed);
-        setTimeout(() => openCardViewer(added.index), 500);
-      }
-    }
-  } catch (_) {}
-
-  // Collector Artwork Poster Modal
-  let latestPosterDataUrl = '';
-
-  document.getElementById('postcardBtn').addEventListener('click', (e) => {
-    e.stopPropagation();
-    wakeUI();
-    if (cancelIntroIfActive) cancelIntroIfActive();
-    sound.unlockAndEnable();
-    sound.playFoley('reveal');
-    pulseAura();
-
-    postFX.render(
-      scene,
-      camera,
-      clock.elapsedTime,
-      0.18 + state.shimmerIntensity * 0.18,
-      state.bloomEnabled,
-      state.lightModeBlend,
-      state.timeWarpBlend,
-      0.0
-    );
-    const srcCanvas = renderer.domElement;
-    const W = 960;
-    const H = 1200;
-    const out = document.createElement('canvas');
-    out.width = W;
-    out.height = H;
-    const ctx = out.getContext('2d');
-
-    const bg = ctx.createLinearGradient(0, 0, W * 0.35, H);
-    bg.addColorStop(0, '#f7f9fe');
-    bg.addColorStop(0.55, '#f1f5fc');
-    bg.addColorStop(1, '#f5f7fb');
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, W, H);
-
-    ctx.save();
-    const ix = 48, iy = 48, iw = W - 96, ih = H - 208, ir = 22;
-    ctx.beginPath();
-    ctx.moveTo(ix + ir, iy);
-    ctx.arcTo(ix + iw, iy, ix + iw, iy + ih, ir);
-    ctx.arcTo(ix + iw, iy + ih, ix, iy + ih, ir);
-    ctx.arcTo(ix, iy + ih, ix, iy, ir);
-    ctx.arcTo(ix, iy, ix + iw, iy, ir);
-    ctx.closePath();
-    ctx.clip();
-
-    const scale = Math.max(iw / srcCanvas.width, ih / srcCanvas.height);
-    const dw = srcCanvas.width * scale;
-    const dh = srcCanvas.height * scale;
-    ctx.drawImage(srcCanvas, ix + (iw - dw) * 0.5, iy + (ih - dh) * 0.5, dw, dh);
-    ctx.restore();
-
-    const activePal = HAUTE_PALETTES[state.auroraIdx] || HAUTE_PALETTES[0];
-    ctx.fillStyle = '#0f172a';
-    ctx.font = '700 20px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif';
-    ctx.textAlign = 'left';
-    ctx.fillText('MochiTree · Time Machine', ix + 4, H - 94);
-
-    ctx.fillStyle = '#525f73';
-    ctx.font = '500 13px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif';
-    ctx.fillText(`${activePal.name}  ·  #${String(mochiItems.length).padStart(3, '0')}`, ix + 4, H - 68);
-
-    const swatches = activePal.swatches || ['#0B5D42', '#18A873', '#FFDF7D', '#E63958', '#FFF6EA'];
-    const swatchStartX = W - ix - 8 - (swatches.length - 1) * 30;
-    swatches.forEach((hex, idx) => {
-      ctx.fillStyle = hex;
-      ctx.beginPath();
-      ctx.arc(swatchStartX + idx * 30, H - 84, 9, 0, Math.PI * 2);
-      ctx.fill();
-    });
-
-    latestPosterDataUrl = out.toDataURL('image/png');
-    postcardImg.src = latestPosterDataUrl;
-    lastFocusedEl = document.activeElement;
-    setModalOpen(postcardModal, true);
-    if (typeof window.confetti === 'function') {
-      window.confetti({ particleCount: 42, spread: 58, origin: { y: 0.65 } });
-    }
-  });
-
-  document.getElementById('postcardDownloadBtn').addEventListener('click', () => {
-    if (!latestPosterDataUrl) return;
-    const a = document.createElement('a');
-    a.href = latestPosterDataUrl;
-    a.download = `mochitree-${state.glazeEdition}.png`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    pulseAura();
-  });
-
-  document.getElementById('postcardCloseBtn').addEventListener('click', () => {
-    setModalOpen(postcardModal, false);
-    restoreFocus();
-  });
-
-  postcardModal.addEventListener('click', (e) => {
-    if (e.target === postcardModal) {
-      setModalOpen(postcardModal, false);
-      restoreFocus();
-    }
   });
 
   function closeAllModals() {
-    const anyOpen = cardStudioModal.classList.contains('open') ||
-      cardViewerModal.classList.contains('open') ||
-      postcardModal.classList.contains('open');
-    setModalOpen(cardStudioModal, false);
-    setModalOpen(cardViewerModal, false);
-    setModalOpen(postcardModal, false);
-    if (anyOpen) restoreFocus();
+    if (letterModal.classList.contains('open')) {
+      setModalOpen(false);
+    }
   }
 
-  return { openCardViewer, closeAllModals };
+  return { openCardViewer, openLetterComposer, closeAllModals };
 }

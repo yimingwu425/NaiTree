@@ -702,6 +702,162 @@ export function createDreamscape({ scene, state, textures }) {
     });
   }
 
+  // =========================================================================
+  // 5. Studio Ghibli Painterly Crescent Moon & Moonlit Watercolor Night-Clouds
+  // =========================================================================
+  const ghibliSkyGroup = new THREE.Group();
+  dreamscapeGroup.add(ghibliSkyGroup);
+
+  const moonUniforms = {
+    uTime: { value: 0 },
+    uVisibility: { value: 1.0 },
+    uTint: { value: new THREE.Color('#fff1c4') }
+  };
+
+  const moonDisc = new THREE.Mesh(
+    new THREE.PlaneGeometry(4.2, 4.2),
+    new THREE.ShaderMaterial({
+      uniforms: moonUniforms,
+      vertexShader: `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        uniform float uVisibility;
+        uniform vec3 uTint;
+        varying vec2 vUv;
+
+        void main() {
+          vec2 p = (vUv - 0.5) * 2.0;
+          float r = length(p);
+          if (r > 1.0) discard;
+
+          // Painterly luminous waxing crescent moon (Miyazaki storybook sky!)
+          float mainDisc = 1.0 - smoothstep(0.32, 0.36, r);
+          float shadowDisc = 1.0 - smoothstep(0.28, 0.34, length(p - vec2(0.14, 0.08)));
+          float crescent = clamp(mainDisc - shadowDisc * 0.90, 0.0, 1.0);
+          float earthshine = mainDisc * 0.10;
+
+          // Soft golden-pearl atmospheric moon halo
+          float haloInner = exp(-r * r * 5.2) * 0.44;
+          float haloOuter = pow(max(0.0, 1.0 - r), 2.4) * 0.22;
+
+          vec3 moonCol = mix(uTint, vec3(1.0, 0.99, 0.94), crescent * 0.65);
+          vec3 haloCol = mix(vec3(0.76, 0.86, 1.0), uTint, 0.58);
+
+          vec3 col = moonCol * (crescent * 1.35 + earthshine) + haloCol * (haloInner + haloOuter);
+          float alpha = clamp((crescent + earthshine + haloInner + haloOuter) * uVisibility, 0.0, 1.0);
+          gl_FragColor = vec4(col, alpha);
+        }
+      `,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    })
+  );
+  moonDisc.position.set(-7.6, 8.6, -21.0);
+  moonDisc.renderOrder = 1;
+  ghibliSkyGroup.add(moonDisc);
+
+  // Soft moon-path reflection shimmering on the mirror lake beneath the crescent moon
+  const moonWaterRefl = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: textures.warmGlowTex,
+    color: 0xffeec0,
+    transparent: true,
+    opacity: 0.28,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false
+  }));
+  moonWaterRefl.position.set(-6.4, -0.15, -15.0);
+  moonWaterRefl.scale.set(3.2, 6.4, 1);
+  ghibliSkyGroup.add(moonWaterRefl);
+
+  // Painterly Miyazaki Twilight Cloud Band drifting softly along the horizon
+  const cloudBandUniforms = {
+    uTime: { value: 0 },
+    uColA: { value: new THREE.Color('#ffe599') },
+    uColB: { value: new THREE.Color('#5de2c4') },
+    uVisibility: { value: 1.0 }
+  };
+
+  const cloudBandGeo = new THREE.CylinderGeometry(24.5, 24.5, 9.5, 72, 1, true, Math.PI * 0.62, Math.PI * 0.76);
+  const cloudBandMat = new THREE.ShaderMaterial({
+    uniforms: cloudBandUniforms,
+    vertexShader: `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform float uTime;
+      uniform vec3 uColA;
+      uniform vec3 uColB;
+      uniform float uVisibility;
+      varying vec2 vUv;
+
+      float hash21(vec2 p) {
+        p = fract(p * vec2(123.34, 456.21));
+        p += dot(p, p + 45.32);
+        return fract(p.x * p.y);
+      }
+
+      float noise2(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        float a = hash21(i);
+        float b = hash21(i + vec2(1.0, 0.0));
+        float c = hash21(i + vec2(0.0, 1.0));
+        float d = hash21(i + vec2(1.0, 1.0));
+        return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+      }
+
+      float fbmC(vec2 p) {
+        float v = 0.0;
+        float a = 0.54;
+        for (int i = 0; i < 4; i++) {
+          v += a * noise2(p);
+          p = p * 2.04 + vec2(7.1, 3.3);
+          a *= 0.48;
+        }
+        return v;
+      }
+
+      void main() {
+        float edgeX = smoothstep(0.0, 0.16, vUv.x) * (1.0 - smoothstep(0.84, 1.0, vUv.x));
+        float edgeY = smoothstep(0.0, 0.28, vUv.y) * (1.0 - smoothstep(0.58, 1.0, vUv.y));
+
+        vec2 p = vec2(vUv.x * 6.5 - uTime * 0.014, vUv.y * 3.2);
+        float puffs = fbmC(p);
+        float puffMask = smoothstep(0.42, 0.78, puffs);
+
+        // Soft silver-gold moonlit top rim on Ghibli cumulus puffs
+        float topRim = smoothstep(0.36, 0.72, fbmC(p + vec2(0.0, -0.18))) * puffMask;
+        vec3 shadowCloud = vec3(0.09, 0.14, 0.28);
+        vec3 litRim = mix(vec3(0.74, 0.84, 0.98), mix(uColA, uColB, 0.35), 0.45);
+        vec3 col = mix(shadowCloud, litRim, clamp(topRim * 0.95 + vUv.y * 0.35, 0.0, 1.0));
+
+        float alpha = clamp(puffMask * edgeX * edgeY * 0.36 * uVisibility, 0.0, 0.42);
+        if (alpha < 0.004) discard;
+        gl_FragColor = vec4(col, alpha);
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.BackSide
+  });
+
+  const cloudBandMesh = new THREE.Mesh(cloudBandGeo, cloudBandMat);
+  cloudBandMesh.position.y = 4.6;
+  cloudBandMesh.renderOrder = 1;
+  ghibliSkyGroup.add(cloudBandMesh);
+
   function setPixelRatio(dpr) {
     fireflyUniforms.uPixelRatio.value = dpr;
   }
@@ -787,6 +943,16 @@ export function createDreamscape({ scene, state, textures }) {
       l.refl.position.set(sx, -Math.min(1.4, l.y * 0.22), sz);
       l.refl.material.opacity = 0.38 * nearLake * lifeEnv * flicker * (1.0 - lm * 0.78) * vis;
     }
+
+    // 5. Update Studio Ghibli crescent moon & drifting moonlit clouds
+    moonUniforms.uTime.value = elapsed;
+    moonUniforms.uVisibility.value = vis;
+    moonWaterRefl.material.opacity = (0.24 + 0.05 * Math.sin(elapsed * 1.6)) * vis;
+
+    cloudBandUniforms.uTime.value = elapsed;
+    cloudBandUniforms.uColA.value.copy(auroraUniforms.uColA.value);
+    cloudBandUniforms.uColB.value.copy(auroraUniforms.uColB.value);
+    cloudBandUniforms.uVisibility.value = vis;
   }
 
   return {

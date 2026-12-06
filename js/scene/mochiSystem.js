@@ -536,26 +536,16 @@ export function createMochiSystem({
     photoCards.push(cardObj);
   }
 
-  // 3D Wax-Sealed Greeting Envelopes
+  // 3D Wax-Sealed Greeting Envelopes (hydrated dynamically via lettersService!)
   const greetingCards3D = [];
   const greetingCardHits = [];
 
-  function loadUserCards() {
-    try {
-      const raw = localStorage.getItem('mochi_tree_cards_v2');
-      if (!raw) return [];
-      const arr = JSON.parse(raw);
-      return Array.isArray(arr) ? arr.slice(0, 10) : [];
-    } catch (_) {
-      return [];
-    }
-  }
-
-  function saveUserCards() {
-    try {
-      const custom = greetingCards3D.map((g) => g.data).filter((d) => d.userCreated);
-      localStorage.setItem('mochi_tree_cards_v2', JSON.stringify(custom));
-    } catch (_) {}
+  function syncCardCountBadges() {
+    const count = String(greetingCards3D.length);
+    const badge = document.getElementById('cardCountBadge');
+    if (badge) badge.textContent = count;
+    const tabCount = document.getElementById('letterTabCount');
+    if (tabCount) tabCount.textContent = count;
   }
 
   function create3DHangingGreetingCard(data) {
@@ -567,7 +557,8 @@ export function createMochiSystem({
     anchor.position.copy(slot);
     treeGroup.add(anchor);
 
-    const envColor = data.paper === 'blush' ? 0xffd6e4 : (data.paper === 'mint' ? 0xd2f5e0 : (data.paper === 'velvet' ? 0x352952 : 0xfff0b3));
+    const envColor = data.paper === 'blush' ? 0xffd6e4 : (data.paper === 'mint' ? 0xd2f5e0 : (data.paper === 'velvet' ? 0x262f52 : 0xfff0c2));
+    const sealColor = data.paper === 'velvet' ? 0xe8c374 : 0xa62e32;
     const envMesh = new THREE.Mesh(
       new THREE.BoxGeometry(0.32, 0.22, 0.022),
       new THREE.MeshStandardMaterial({ color: envColor, roughness: 0.35, metalness: 0.12 })
@@ -576,8 +567,8 @@ export function createMochiSystem({
     anchor.add(envMesh);
 
     const waxDot = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.038, 0.038, 0.028, 12),
-      new THREE.MeshStandardMaterial({ color: 0xec9e38, roughness: 0.28 })
+      new THREE.CylinderGeometry(0.040, 0.040, 0.028, 14),
+      new THREE.MeshStandardMaterial({ color: sealColor, roughness: 0.28, metalness: 0.22 })
     );
     waxDot.rotation.x = Math.PI * 0.5;
     waxDot.position.set(0, -0.14, 0.013);
@@ -587,18 +578,29 @@ export function createMochiSystem({
     hit.position.y = -0.14;
     anchor.add(hit);
 
-    const entry = { index: idx, data, anchor, treeSlot: slot };
+    const entry = { index: idx, id: data.id, data, anchor, hit, treeSlot: slot };
     hit.userData.greetingCardIdx = idx;
     greetingCardHits.push(hit);
     greetingCards3D.push(entry);
 
-    const badge = document.getElementById('cardCountBadge');
-    if (badge) badge.textContent = String(greetingCards3D.length);
+    syncCardCountBadges();
     return entry;
   }
 
-  CARD_TEMPLATES.forEach((tpl) => create3DHangingGreetingCard({ ...tpl }));
-  loadUserCards().forEach((sc) => create3DHangingGreetingCard({ ...sc, userCreated: true }));
+  function remove3DHangingGreetingCard(id) {
+    const pos = greetingCards3D.findIndex((g) => g.id === id || (g.data && g.data.id === id));
+    if (pos < 0) return false;
+    const [removed] = greetingCards3D.splice(pos, 1);
+    treeGroup.remove(removed.anchor);
+    const hitPos = greetingCardHits.indexOf(removed.hit);
+    if (hitPos >= 0) greetingCardHits.splice(hitPos, 1);
+    greetingCards3D.forEach((g, i) => {
+      g.index = i;
+      g.hit.userData.greetingCardIdx = i;
+    });
+    syncCardCountBadges();
+    return true;
+  }
 
   // Gameplay Choreography
   function syncNavigationUI() {
@@ -1001,7 +1003,7 @@ export function createMochiSystem({
     nozzleGroup,
     tetherLine,
     create3DHangingGreetingCard,
-    saveUserCards,
+    remove3DHangingGreetingCard,
     syncNavigationUI,
     setSpatialMode,
     setGatherParty,

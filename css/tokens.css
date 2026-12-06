@@ -1,10 +1,11 @@
 /* ==========================================================================
-   1Product Design Language v3.1 · Dual-Track Cool Sky Light & Obsidian Dark
-   Single Source of Truth Tokens + Accessibility & Reduced-Transparency Fallbacks
+   MochiTree · Studio Ghibli Nocturnal Starlight Design Tokens
+   Pure Single-Polarity Twilight Palette (No Light Mode)
    ========================================================================== */
 :root {
-  color-scheme: light;
-  --font-sans: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Segoe UI', system-ui, sans-serif;
+  color-scheme: dark;
+  --font-sans: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Segoe UI', system-ui, sans-serif;
+  --font-serif: 'Songti SC', 'Noto Serif SC', 'STSong', Georgia, serif;
   --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 
   /* Z-Index Single Source */
@@ -26,55 +27,56 @@
   --ease-silk: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
 
-  /* Cold Light Daylight Porcelain Surfaces */
-  --canvas: #f4f7fc;
-  --nav-bg: rgb(238 244 252 / 0.72);
-  --surface-strong: rgb(248 251 255 / 0.92);
-  --surface-solid: #f8fbff;
-  --surface-glass-btn: rgb(255 255 255 / 0.78);
-  --surface-glass-pill: rgb(255 255 255 / 0.72);
-  --surface-glass-lens: rgb(255 255 255 / 0.76);
-  --surface-hover-ghost: rgb(255 255 255 / 0.88);
-  --subtle: rgb(30 64 175 / 0.065);
+  /* Studio Ghibli Velvet Indigo & Warm Moonlight Glass */
+  --canvas: #090e1c;
+  --nav-bg: rgb(12 18 34 / 0.62);
+  --surface-strong: rgb(15 21 38 / 0.90);
+  --surface-solid: #11182c;
+  --surface-glass-btn: rgb(255 246 226 / 0.08);
+  --surface-glass-pill: rgb(16 23 42 / 0.68);
+  --surface-glass-lens: rgb(255 246 226 / 0.09);
+  --surface-hover-ghost: rgb(255 246 226 / 0.13);
+  --subtle: rgb(255 244 220 / 0.08);
 
-  --edge-specular: rgb(255 255 255 / 0.90);
-  --edge-glass: rgb(255 255 255 / 0.85);
-  --control-border: rgb(15 23 42 / 0.18);
+  --edge-specular: rgb(255 242 214 / 0.16);
+  --edge-glass: rgb(255 242 214 / 0.13);
+  --control-border: rgb(246 236 218 / 0.24);
 
-  --text: #0f172a;
-  --muted: #4b586c;
-  --muted-quiet: #5e6c80;
+  --text: #fbf7ee;
+  --muted: rgb(240 232 216 / 0.78);
+  --muted-quiet: rgb(232 224 208 / 0.60);
 
-  --accent: #2563eb;
-  --accent-focus: #2563eb;
-  --focus-ring: rgb(37 99 235 / 0.18);
-  --selection-bg: rgb(37 99 235 / 0.13);
-  --selection-bg-hover: rgb(37 99 235 / 0.20);
-  --selection-fg: #1e3a8a;
-  --code-badge-bg: rgb(37 99 235 / 0.10);
-  --control-active: #3b63b8;
-  --control-active-hover: #3154a0;
-  --badge-dot-bg: #3b63b8;
+  /* Warm Miyazaki Lantern-Gold Accent */
+  --accent: #f3d284;
+  --accent-focus: #fae0a2;
+  --focus-ring: rgb(243 210 132 / 0.28);
+  --selection-bg: rgb(243 210 132 / 0.19);
+  --selection-bg-hover: rgb(243 210 132 / 0.28);
+  --selection-fg: #fff4d6;
+  --code-badge-bg: rgb(243 210 132 / 0.16);
+  --control-active: #e6bf6b;
+  --control-active-hover: #f2cf80;
+  --badge-dot-bg: #d99b43;
 
-  --primary-bg: #0f172a;
-  --primary-fg: #ffffff;
-  --primary-hover: #1e293b;
-  --primary-shadow: 0 8px 22px rgb(15 23 42 / 0.16);
+  --primary-bg: rgb(252 246 232 / 0.94);
+  --primary-fg: #121726;
+  --primary-hover: #ffffff;
+  --primary-shadow: 0 8px 26px rgb(4 8 20 / 0.44);
 
-  --shadow-btn: 0 4px 14px rgb(37 99 235 / 0.08);
-  --shadow-lens: 0 14px 36px rgb(37 99 235 / 0.12), inset 0 1px 0 rgb(255 255 255 / 0.96);
-  --shadow-modal: 0 24px 64px rgb(15 23 42 / 0.16);
-  --scrim: rgb(15 23 42 / 0.34);
+  --shadow-btn: 0 6px 20px rgb(4 8 20 / 0.30);
+  --shadow-lens: 0 16px 40px rgb(4 8 20 / 0.38), inset 0 1px 0 rgb(255 246 226 / 0.14);
+  --shadow-modal: 0 28px 72px rgb(3 6 16 / 0.62);
+  --scrim: rgb(6 10 20 / 0.72);
 
   --vignette-bg:
-    radial-gradient(ellipse 66% 52% at 86% 6%, rgb(59 112 254 / 0.085), transparent 64%),
-    radial-gradient(ellipse 56% 46% at 14% 90%, rgb(99 102 241 / 0.045), transparent 60%),
-    radial-gradient(ellipse 96% 92% at 50% 50%, transparent 72%, rgb(15 23 42 / 0.05) 100%);
-  --time-warp-glow: rgb(37 99 235 / 0.11);
-  --lyric-shadow: 0 2px 14px rgb(244 247 252 / 0.90);
+    radial-gradient(ellipse 74% 58% at 18% 12%, rgb(118 164 255 / 0.08), transparent 62%),
+    radial-gradient(ellipse 68% 54% at 82% 84%, rgb(243 196 112 / 0.06), transparent 60%),
+    radial-gradient(ellipse 92% 88% at 50% 50%, transparent 56%, rgb(5 8 18 / 0.50) 100%);
+  --time-warp-glow: rgb(243 210 132 / 0.16);
+  --lyric-shadow: 0 2px 18px rgb(5 9 22 / 0.58);
 
-  --switch-track-off: rgb(30 64 175 / 0.12);
-  --switch-knob: #ffffff;
+  --switch-track-off: rgb(255 244 220 / 0.15);
+  --switch-knob: #fbf5e6;
   --disabled-opacity: 0.4;
 
   --r-nav: 12px;
@@ -84,112 +86,8 @@
   --r-pill: 999px;
 }
 
-:root[data-theme='dark'] {
-  color-scheme: dark;
-  --canvas: #08090c;
-  --nav-bg: rgb(10 14 23 / 0.64);
-  --surface-strong: rgb(14 19 30 / 0.92);
-  --surface-solid: #0f1522;
-  --surface-glass-btn: rgb(255 255 255 / 0.08);
-  --surface-glass-pill: rgb(14 20 34 / 0.68);
-  --surface-glass-lens: rgb(255 255 255 / 0.09);
-  --surface-hover-ghost: rgb(255 255 255 / 0.12);
-  --subtle: rgb(255 255 255 / 0.08);
-
-  --edge-specular: rgb(255 255 255 / 0.14);
-  --edge-glass: rgb(255 255 255 / 0.12);
-  --control-border: rgb(226 234 248 / 0.24);
-
-  --text: #f5f7fb;
-  --muted: rgb(226 234 248 / 0.78);
-  --muted-quiet: rgb(226 234 248 / 0.62);
-
-  --accent: #7a96ff;
-  --accent-focus: #8ca5ff;
-  --focus-ring: rgb(77 107 254 / 0.28);
-  --selection-bg: rgb(96 132 255 / 0.22);
-  --selection-bg-hover: rgb(96 132 255 / 0.30);
-  --selection-fg: #e8eeff;
-  --code-badge-bg: rgb(96 132 255 / 0.20);
-  --control-active: #4d6bfe;
-  --control-active-hover: #627eff;
-  --badge-dot-bg: #3b5be0;
-
-  --primary-bg: rgb(245 248 255 / 0.92);
-  --primary-fg: #08090c;
-  --primary-hover: #ffffff;
-  --primary-shadow: 0 8px 26px rgb(0 0 0 / 0.42);
-
-  --shadow-btn: 0 6px 20px rgb(0 0 0 / 0.28);
-  --shadow-lens: 0 16px 40px rgb(0 0 0 / 0.36), inset 0 1px 0 rgb(255 255 255 / 0.12);
-  --shadow-modal: 0 28px 72px rgb(0 0 0 / 0.56);
-  --scrim: rgb(4 6 10 / 0.72);
-
-  --vignette-bg: radial-gradient(ellipse 92% 88% at 50% 50%, transparent 56%, rgb(4 6 14 / 0.48) 100%);
-  --time-warp-glow: rgb(122 150 255 / 0.14);
-  --lyric-shadow: 0 2px 16px rgb(4 8 18 / 0.48);
-
-  --switch-track-off: rgb(255 255 255 / 0.14);
-  --switch-knob: #e2eaf8;
-}
-
-/* System Dark Mirror when data-theme is unset ("system" mode) */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) {
-    color-scheme: dark;
-    --canvas: #08090c;
-    --nav-bg: rgb(10 14 23 / 0.64);
-    --surface-strong: rgb(14 19 30 / 0.92);
-    --surface-solid: #0f1522;
-    --surface-glass-btn: rgb(255 255 255 / 0.08);
-    --surface-glass-pill: rgb(14 20 34 / 0.68);
-    --surface-glass-lens: rgb(255 255 255 / 0.09);
-    --surface-hover-ghost: rgb(255 255 255 / 0.12);
-    --subtle: rgb(255 255 255 / 0.08);
-
-    --edge-specular: rgb(255 255 255 / 0.14);
-    --edge-glass: rgb(255 255 255 / 0.12);
-    --control-border: rgb(226 234 248 / 0.24);
-
-    --text: #f5f7fb;
-    --muted: rgb(226 234 248 / 0.78);
-    --muted-quiet: rgb(226 234 248 / 0.62);
-
-    --accent: #7a96ff;
-    --accent-focus: #8ca5ff;
-    --focus-ring: rgb(77 107 254 / 0.28);
-    --selection-bg: rgb(96 132 255 / 0.22);
-    --selection-bg-hover: rgb(96 132 255 / 0.30);
-    --selection-fg: #e8eeff;
-    --code-badge-bg: rgb(96 132 255 / 0.20);
-    --control-active: #4d6bfe;
-    --control-active-hover: #627eff;
-    --badge-dot-bg: #3b5be0;
-
-    --primary-bg: rgb(245 248 255 / 0.92);
-    --primary-fg: #08090c;
-    --primary-hover: #ffffff;
-    --primary-shadow: 0 8px 26px rgb(0 0 0 / 0.42);
-
-    --shadow-btn: 0 6px 20px rgb(0 0 0 / 0.28);
-    --shadow-lens: 0 16px 40px rgb(0 0 0 / 0.36), inset 0 1px 0 rgb(255 255 255 / 0.12);
-    --shadow-modal: 0 28px 72px rgb(0 0 0 / 0.56);
-    --scrim: rgb(4 6 10 / 0.72);
-
-    --vignette-bg: radial-gradient(ellipse 92% 88% at 50% 50%, transparent 56%, rgb(4 6 14 / 0.48) 100%);
-    --time-warp-glow: rgb(122 150 255 / 0.14);
-    --lyric-shadow: 0 2px 16px rgb(4 8 18 / 0.48);
-
-    --switch-track-off: rgb(255 255 255 / 0.14);
-    --switch-knob: #e2eaf8;
-  }
-}
-
-/* Solid Surface Fallbacks (Full Dual-Track Specificity including System Dark) */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  :root,
-  :root[data-theme='dark'],
-  :root:not([data-theme='light']) {
+  :root {
     --surface-strong: var(--surface-solid);
     --nav-bg: var(--surface-solid);
     --surface-glass-btn: var(--surface-solid);
@@ -199,9 +97,7 @@
 }
 
 @media (prefers-reduced-transparency: reduce) {
-  :root,
-  :root[data-theme='dark'],
-  :root:not([data-theme='light']) {
+  :root {
     --surface-strong: var(--surface-solid);
     --nav-bg: var(--surface-solid);
     --surface-glass-btn: var(--surface-solid);

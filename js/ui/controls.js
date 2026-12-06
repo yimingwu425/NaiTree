@@ -1,30 +1,28 @@
 /* global THREE */
 import { clamp, pulseAura } from '../utils.js';
-import { CAMERA_LENSES, HAUTE_PALETTES } from '../config.js';
+import { CAMERA_LENSES } from '../config.js?v=6';
 
 const TIP_DICTIONARY = {
-  '写火漆信': '写火漆信',
+  '火漆信': '火漆信',
   '空间音效': '空间音效',
-  '显示界面': '显示界面',
   '随机灵感': '随机灵感',
   '复制链接': '复制链接',
-  '下载海报': '下载海报'
+  '星光共鸣': '星光共鸣',
+  '撤回此信': '撤回此信'
 };
 
 export function setupControls({
   state,
-  paletteTargets,
   sound,
   atlas,
   tree,
   environment,
-  effects,
   mochiSystem,
   constellations,
   startCinemaOpening,
   cancelIntroIfActive
 }) {
-  const { foliageUniforms, snowGlobeMesh, triggerEnergyWave } = tree;
+  const { triggerEnergyWave } = tree;
   const { snowMat, triggerIceRipple } = environment;
   const {
     mochiItems,
@@ -52,17 +50,17 @@ export function setupControls({
     document.body.classList.remove('zen-idle');
     if (zenTimer) clearTimeout(zenTimer);
     zenTimer = setTimeout(() => {
-      if (!document.getElementById('atelierDrawer').classList.contains('open') &&
-          !document.getElementById('cardStudioModal').classList.contains('open') &&
-          !document.getElementById('cardViewerModal').classList.contains('open') &&
-          !document.getElementById('postcardModal').classList.contains('open')) {
+      const drawer = document.getElementById('atelierDrawer');
+      const letterModal = document.getElementById('letterModal');
+      if ((!drawer || !drawer.classList.contains('open')) &&
+          (!letterModal || !letterModal.classList.contains('open'))) {
         document.body.classList.add('zen-idle');
       }
     }, 6500);
   }
   wakeUI();
 
-  // Starlight Guide Mode Toggle (G key or Atelier switch)
+  // Starlight Guide Mode Toggle (G key or Drawer switch)
   const guideModeSwitch = document.getElementById('guideModeSwitch');
   function setGuideMode(on) {
     state.guideMode = Boolean(on);
@@ -129,19 +127,12 @@ export function setupControls({
     });
   });
 
-  // Replay 3-Act Earth -> MochiTree Cinematic Opening (O key or Drawer button)
+  // Replay Cosmic Opening via keyboard 'O'
   function replayCinemaOpening() {
     wakeUI();
     sound.unlockAndEnable();
     setAtelierOpen(false);
     if (startCinemaOpening) startCinemaOpening();
-  }
-  const cinemaIntroBtn = document.getElementById('cinemaIntroBtn');
-  if (cinemaIntroBtn) {
-    cinemaIntroBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      replayCinemaOpening();
-    });
   }
 
   // Time Warp / Time Rewind Toggle (T key or Drawer switch)
@@ -185,68 +176,12 @@ export function setupControls({
     pulseAura();
   });
 
-  document.querySelectorAll('.nailong-pose-btn').forEach((btn) => {
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      wakeUI();
-      if (cancelIntroIfActive) cancelIntroIfActive();
-      sound.unlockAndEnable();
-      if (state.spatialMode !== 'tree') setSpatialMode('tree', true);
-      state.nailongPose = btn.dataset.pose || 'hang';
-      if (state.nailongPose === 'stack') state.gatherActive = false;
-      syncPressedGroup('.nailong-pose-btn', btn);
-      triggerMochiDominoWave();
-      syncNavigationUI();
-    });
-  });
-
   document.getElementById('nailongWaveBtn').addEventListener('click', (e) => {
     e.stopPropagation();
     wakeUI();
     if (cancelIntroIfActive) cancelIntroIfActive();
     triggerMochiDominoWave();
   });
-
-  const fireworksBtn = document.getElementById('fireworksBtn');
-  if (fireworksBtn) {
-    fireworksBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      wakeUI();
-      if (cancelIntroIfActive) cancelIntroIfActive();
-      setAtelierOpen(false);
-      effects.launchFireworkVolley(4);
-      triggerEnergyWave();
-    });
-  }
-
-  const zenRestoreBtn = document.getElementById('zenRestoreBtn');
-  if (zenRestoreBtn) zenRestoreBtn.inert = true;
-
-  function setPureZen(on) {
-    state.pureZen = Boolean(on);
-    document.body.classList.toggle('pure-zen', state.pureZen);
-    if (zenRestoreBtn) zenRestoreBtn.inert = !state.pureZen;
-    if (state.pureZen) setAtelierOpen(false);
-  }
-
-  if (zenRestoreBtn) {
-    zenRestoreBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      setPureZen(false);
-      wakeUI();
-      sound.playFoley('click');
-    });
-  }
-
-  const pureZenBtn = document.getElementById('pureZenBtn');
-  if (pureZenBtn) {
-    pureZenBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      sound.unlockAndEnable();
-      sound.playFoley('click');
-      setPureZen(true);
-    });
-  }
 
   document.getElementById('partyGatherBtn').addEventListener('click', (e) => {
     e.stopPropagation();
@@ -264,7 +199,7 @@ export function setupControls({
     });
   });
 
-  // Sync both footer mood pills & mobile-drawer mood pills
+  // Sync footer mood pills & mobile-drawer mood pills
   function selectMood(moodVal) {
     state.mood = moodVal || 'smirk';
     document.querySelectorAll('.mood-btn, .drawer-mood-btn').forEach((b) => {
@@ -288,25 +223,6 @@ export function setupControls({
     });
   });
 
-  document.querySelectorAll('.glaze-pebble').forEach((btn) => {
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      wakeUI();
-      if (cancelIntroIfActive) cancelIntroIfActive();
-      sound.unlockAndEnable();
-      state.glazeEdition = btn.dataset.glaze || 'classic';
-      document.querySelectorAll('.glaze-pebble').forEach((b) => {
-        const sel = b === btn;
-        b.classList.toggle('selected', sel);
-        b.setAttribute('aria-pressed', String(sel));
-      });
-      atlas.update(state.smoothLookX, state.smoothLookY, state.blinkAmount, state.mood, state.glazeEdition, true);
-      mochiItems.forEach((m) => { m.squishVel -= 2.2; });
-      sound.playFoley('reveal');
-      pulseAura();
-    });
-  });
-
   document.querySelectorAll('.cam-lens-btn').forEach((btn) => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -321,7 +237,7 @@ export function setupControls({
     });
   });
 
-  // Frame-rate-independent dispenser animation (~180ms) with re-entrancy & lever guard
+  // Frame-rate-independent dispenser animation (~180ms)
   let isDispensingAnim = false;
   function runAnimatedLeverDispense() {
     if (isDispensingAnim) return;
@@ -398,29 +314,10 @@ export function setupControls({
     setGatherParty(false);
   });
 
-  // Atelier Drawer & Rheology Curve (with inert keyboard protection when closed)
+  // Starlight Drawer (with inert keyboard protection when closed)
   const atelierDrawer = document.getElementById('atelierDrawer');
   const atelierToggle = document.getElementById('atelierToggle');
   atelierDrawer.inert = true;
-
-  function updateRheologyWaveSVG() {
-    const pathEl = document.getElementById('rheologyWavePath');
-    const fillEl = document.getElementById('rheologyWaveFill');
-    if (!pathEl) return;
-    const amp = 4 + state.bounciness * 15;
-    const cycles = 1.8 + state.wiggleTempo * 3.2;
-    const pts = [];
-    for (let x = 4; x <= 236; x += 4) {
-      const u = (x - 4) / 232;
-      const env = Math.exp(-u * (3.2 - state.bounciness * 2.0));
-      const y = 22 - Math.cos(u * cycles * Math.PI * 2) * amp * env;
-      pts.push(`${x},${y.toFixed(1)}`);
-    }
-    const dLine = 'M ' + pts.join(' L ');
-    pathEl.setAttribute('d', dLine);
-    if (fillEl) fillEl.setAttribute('d', `${dLine} L 236,22 L 4,22 Z`);
-  }
-  updateRheologyWaveSVG();
 
   function setAtelierOpen(open) {
     atelierDrawer.classList.toggle('open', open);
@@ -448,171 +345,7 @@ export function setupControls({
     });
   }
 
-  // Dual-Entry Theme Persistence & Sync (§12.1: system | light | dark)
-  const themeToggleBtn = document.getElementById('themeToggleBtn');
-  const themeMoonSvg = document.getElementById('themeMoonSvg');
-  const themeSunSvg = document.getElementById('themeSunSvg');
-  const sysDarkQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
-
-  function getStoredThemeMode() {
-    try {
-      const t = localStorage.getItem('app-theme');
-      if (t === 'light' || t === 'dark' || t === 'system') return t;
-    } catch (_) {}
-    return 'dark';
-  }
-
-  function isEffectiveDark(mode) {
-    if (mode === 'dark') return true;
-    if (mode === 'light') return false;
-    return sysDarkQuery ? sysDarkQuery.matches : true;
-  }
-
-  function applyThemeMode(mode, persist = true) {
-    if (mode === 'light' || mode === 'dark') {
-      document.documentElement.dataset.theme = mode;
-    } else {
-      document.documentElement.removeAttribute('data-theme');
-    }
-    if (persist) {
-      try { localStorage.setItem('app-theme', mode); } catch (_) {}
-    }
-
-    const dark = isEffectiveDark(mode);
-    state.lightModeTarget = dark ? 0 : 1;
-
-    if (themeMoonSvg) {
-      if (dark) themeMoonSvg.setAttribute('hidden', '');
-      else themeMoonSvg.removeAttribute('hidden');
-    }
-    if (themeSunSvg) {
-      if (dark) themeSunSvg.removeAttribute('hidden');
-      else themeSunSvg.setAttribute('hidden', '');
-    }
-    if (themeToggleBtn) {
-      const tip = dark ? '切换浅色' : '切换深色';
-      themeToggleBtn.setAttribute('aria-label', tip);
-      themeToggleBtn.setAttribute('data-tip', tip);
-      themeToggleBtn.setAttribute('aria-pressed', String(dark));
-    }
-    document.querySelectorAll('.theme-mode-btn').forEach((btn) => {
-      const act = btn.dataset.themePick === mode;
-      btn.classList.toggle('active', act);
-      btn.setAttribute('aria-pressed', String(act));
-    });
-    window.dispatchEvent(new CustomEvent('app-theme-change', { detail: mode }));
-  }
-
-  applyThemeMode(getStoredThemeMode(), false);
-
-  if (sysDarkQuery && typeof sysDarkQuery.addEventListener === 'function') {
-    sysDarkQuery.addEventListener('change', () => {
-      if (getStoredThemeMode() === 'system') {
-        applyThemeMode('system', false);
-      }
-    });
-  }
-
-  if (themeToggleBtn) {
-    themeToggleBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      wakeUI();
-      sound.unlockAndEnable();
-      sound.playFoley('click');
-      const curDark = isEffectiveDark(getStoredThemeMode());
-      applyThemeMode(curDark ? 'light' : 'dark', true);
-      pulseAura();
-    });
-  }
-
-  document.querySelectorAll('.theme-mode-btn').forEach((btn) => {
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      wakeUI();
-      sound.unlockAndEnable();
-      sound.playFoley('click');
-      applyThemeMode(btn.dataset.themePick || 'dark', true);
-      pulseAura();
-    });
-  });
-
-  const bouncinessVal = document.getElementById('bouncinessVal');
-  const wiggleVal = document.getElementById('wiggleVal');
-  const shimmerVal = document.getElementById('shimmerVal');
-
-  document.getElementById('bouncinessSlider').addEventListener('input', (e) => {
-    const v = parseInt(e.target.value, 10);
-    state.bounciness = clamp(v / 100, 0.15, 1.0);
-    if (bouncinessVal) bouncinessVal.textContent = String(v);
-    updateRheologyWaveSVG();
-    mochiItems.forEach((m, i) => {
-      if (i % 3 === 0) m.squishVel -= 1.5 * state.bounciness;
-    });
-  });
-
-  document.getElementById('wiggleSlider').addEventListener('input', (e) => {
-    const v = parseInt(e.target.value, 10);
-    state.wiggleTempo = clamp(v / 100, 0.10, 1.0);
-    if (wiggleVal) wiggleVal.textContent = String(v);
-    updateRheologyWaveSVG();
-  });
-
-  const shimmerSlider = document.getElementById('shimmerSlider');
-  if (shimmerSlider) {
-    shimmerSlider.addEventListener('input', (e) => {
-      const v = parseInt(e.target.value, 10);
-      state.shimmerIntensity = clamp(v / 100, 0.2, 1.0);
-      if (shimmerVal) shimmerVal.textContent = String(v);
-      foliageUniforms.uShimmer.value = state.shimmerIntensity;
-    });
-  }
-
-  function syncPaletteOrbUI(activeIdx) {
-    const safeIdx = ((activeIdx % HAUTE_PALETTES.length) + HAUTE_PALETTES.length) % HAUTE_PALETTES.length;
-    if (state.auroraIdx === safeIdx) return;
-    state.auroraIdx = safeIdx;
-    document.querySelectorAll('.couture-orb-btn').forEach((b) => {
-      const act = parseInt(b.dataset.palette || '0', 10) === safeIdx;
-      b.classList.toggle('active', act);
-      b.setAttribute('aria-pressed', String(act));
-    });
-  }
-
-  function applyHautePalette(idx, fromAuto = false) {
-    const n = HAUTE_PALETTES.length;
-    const safeIdx = ((idx % n) + n) % n;
-    const curMod = ((state.paletteFlowTarget % n) + n) % n;
-    let delta = safeIdx - curMod;
-    if (delta > n * 0.5) delta -= n;
-    if (delta < -n * 0.5) delta += n;
-    state.paletteFlowTarget += delta;
-
-    state.auroraIdx = safeIdx;
-    state.auroraBoost = fromAuto ? 0.45 : 0.72;
-    triggerEnergyWave();
-
-    document.querySelectorAll('.couture-orb-btn').forEach((b) => {
-      const act = parseInt(b.dataset.palette || '0', 10) === safeIdx;
-      b.classList.toggle('active', act);
-      b.setAttribute('aria-pressed', String(act));
-    });
-  }
-
-  document.querySelectorAll('.couture-orb-btn').forEach((btn) => {
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      wakeUI();
-      if (cancelIntroIfActive) cancelIntroIfActive();
-      sound.unlockAndEnable();
-      const idx = clamp(parseInt(btn.dataset.palette || '0', 10), 0, HAUTE_PALETTES.length - 1);
-      sound.playFoley('celesta', 0.35 + idx * 0.1);
-      pulseAura();
-      applyHautePalette(idx, false);
-      triggerIceRipple(0, 0);
-    });
-  });
-
-  // Accessible Frosted Micro-Tooltip (§7.18)
+  // Accessible Frosted Micro-Tooltip
   const hudTipEl = document.getElementById('appleHudTooltip');
   let activeTipOwner = null;
   function showHudTip(el) {
@@ -666,20 +399,7 @@ export function setupControls({
     });
   });
 
-  const snowGlobeBtn = document.getElementById('snowGlobeBtn');
-  if (snowGlobeBtn) {
-    snowGlobeBtn.addEventListener('change', (e) => {
-      e.stopPropagation();
-      if (cancelIntroIfActive) cancelIntroIfActive();
-      sound.unlockAndEnable();
-      state.snowGlobeEnabled = Boolean(snowGlobeBtn.checked);
-      snowGlobeMesh.visible = true;
-      sound.playFoley('reveal');
-      pulseAura();
-    });
-  }
-
-  // Time Machine Auto Concert (unhurried dreamy 3/4 waltz rhythm + synced 3D constellation strings)
+  // Auto Concert (unhurried dreamy rhythm + synced 3D constellation strings)
   const autoConcertBtn = document.getElementById('autoConcertBtn');
   let autoMochiCursor = 0;
 
@@ -735,41 +455,6 @@ export function setupControls({
     });
   }
 
-  const cinemaTourBtn = document.getElementById('cinemaTourBtn');
-  function setCinemaTour(on) {
-    if (cancelIntroIfActive) cancelIntroIfActive();
-    sound.unlockAndEnable();
-    state.cinemaTour = Boolean(on);
-    if (cinemaTourBtn) cinemaTourBtn.checked = state.cinemaTour;
-    if (state.cinemaTour) {
-      state.cinemaClock = 0;
-      if (!state.autoConcert) setAutoConcert(true);
-      effects.launchFireworkVolley(2);
-    }
-    sound.playFoley('reveal');
-    pulseAura();
-  }
-  function toggleCinemaTour() {
-    setCinemaTour(!state.cinemaTour);
-  }
-  if (cinemaTourBtn) {
-    cinemaTourBtn.addEventListener('change', (e) => {
-      e.stopPropagation();
-      setCinemaTour(Boolean(cinemaTourBtn.checked));
-    });
-  }
-
-  const bloomToggleBtn = document.getElementById('bloomToggleBtn');
-  if (bloomToggleBtn) {
-    bloomToggleBtn.addEventListener('change', (e) => {
-      e.stopPropagation();
-      sound.unlockAndEnable();
-      state.bloomEnabled = Boolean(bloomToggleBtn.checked);
-      sound.playFoley('click');
-      pulseAura();
-    });
-  }
-
   document.getElementById('soundToggle').addEventListener('click', (e) => {
     e.stopPropagation();
     wakeUI();
@@ -777,113 +462,14 @@ export function setupControls({
     pulseAura();
   });
 
-  // Breath / Wind Gust Sensor (clean AudioContext lifecycle & async double-click guard)
-  let breathStream = null;
-  let breathCtx = null;
-  let breathAnalyser = null;
-  let breathRaf = 0;
-  let isRequestingBreath = false;
-  const breathBtn = document.getElementById('breathToggle');
-
-  function stopBreathSensor() {
-    state.breathEnabled = false;
-    breathBtn.classList.remove('active');
-    breathBtn.setAttribute('aria-pressed', 'false');
-    if (breathRaf) {
-      cancelAnimationFrame(breathRaf);
-      breathRaf = 0;
-    }
-    if (breathStream) {
-      breathStream.getTracks().forEach((t) => t.stop());
-      breathStream = null;
-    }
-    if (breathCtx) {
-      try { breathCtx.close(); } catch (_) {}
-      breathCtx = null;
-    }
-    breathAnalyser = null;
-  }
-
-  function triggerBreezeSway() {
-    mochiItems.forEach((m) => {
-      m.velZ += (Math.random() - 0.3) * 4.2;
-      m.squishVel -= 2.2;
-    });
-    sound.playFoley('reveal');
-    triggerIceRipple(0.5, -0.3);
-    pulseAura();
-  }
-
-  breathBtn.addEventListener('click', async (e) => {
-    e.stopPropagation();
-    wakeUI();
-    if (cancelIntroIfActive) cancelIntroIfActive();
-    sound.unlockAndEnable();
-
-    if (state.breathEnabled) {
-      stopBreathSensor();
-      return;
-    }
-    if (isRequestingBreath) return;
-
-    triggerBreezeSway();
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
-
-    isRequestingBreath = true;
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      if (!isRequestingBreath) {
-        stream.getTracks().forEach((t) => t.stop());
-        return;
-      }
-      breathStream = stream;
-      const AC = window.AudioContext || window.webkitAudioContext;
-      breathCtx = new AC();
-      const src = breathCtx.createMediaStreamSource(breathStream);
-      breathAnalyser = breathCtx.createAnalyser();
-      breathAnalyser.fftSize = 256;
-      src.connect(breathAnalyser);
-      const buf = new Uint8Array(breathAnalyser.frequencyBinCount);
-      state.breathEnabled = true;
-      breathBtn.classList.add('active');
-      breathBtn.setAttribute('aria-pressed', 'true');
-
-      const pollBreath = () => {
-        if (!state.breathEnabled || !breathAnalyser) return;
-        breathAnalyser.getByteFrequencyData(buf);
-        let sum = 0;
-        for (let i = 0; i < 32; i++) sum += buf[i];
-        const level = sum / 32;
-        if (level > 45) {
-          const norm = clamp((level - 45) / 110, 0, 1);
-          state.audioPulse = Math.max(state.audioPulse, norm * 0.9);
-          state.auroraBoost = Math.max(state.auroraBoost, norm * 0.55);
-        }
-        if (level > 75) {
-          mochiItems.forEach((m) => { m.velZ += 0.28; });
-        }
-        breathRaf = requestAnimationFrame(pollBreath);
-      };
-      breathRaf = requestAnimationFrame(pollBreath);
-    } catch (_) {
-      stopBreathSensor();
-    } finally {
-      isRequestingBreath = false;
-    }
-  });
-
   return {
     wakeUI,
     setAtelierOpen,
     setAutoConcert,
-    setPureZen,
     setGuideMode,
     selectSong,
     replayCinemaOpening,
     setTimeWarp,
-    toggleCinemaTour,
-    applyHautePalette,
-    syncPaletteOrbUI,
     runAnimatedLeverDispense,
     hideHudTip
   };

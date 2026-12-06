@@ -368,53 +368,8 @@ body.audio-blocked #soundToggle {
   min-width: 0;
 }
 
-.footer-swatches {
-  display: inline-flex;
-  align-items: center;
-  gap: 18px;
+.footer-spacer {
   justify-self: start;
-}
-
-.swatch-cluster {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-}
-
-.couture-orb-btn,
-.glaze-pebble {
-  position: relative;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  border: 1.5px solid var(--edge-specular);
-  cursor: pointer;
-  box-shadow: 0 2px 6px rgb(15 23 42 / 0.14);
-  transition: transform 130ms var(--ease-hover), box-shadow 150ms ease;
-  flex-shrink: 0;
-}
-
-.couture-orb-btn[data-palette="0"] { background: radial-gradient(circle at 32% 28%, #fff4d2 0%, #ffdf7d 34%, #149968 72%, #e63b60 100%); }
-.couture-orb-btn[data-palette="1"] { background: radial-gradient(circle at 32% 28%, #ffffff 0%, #6ee2ff 32%, #a366ff 68%, #ff63a5 100%); }
-.couture-orb-btn[data-palette="2"] { background: radial-gradient(circle at 32% 28%, #fff3df 0%, #fbd271 35%, #e63958 72%, #611126 100%); }
-.couture-orb-btn[data-palette="3"] { background: radial-gradient(circle at 32% 28%, #ffffff 0%, #ffa8cb 38%, #b598ff 74%, #c7527e 100%); }
-.couture-orb-btn[data-palette="4"] { background: radial-gradient(circle at 32% 28%, #f2fbff 0%, #52e5c7 38%, #168aad 74%, #0c3b66 100%); }
-.couture-orb-btn[data-palette="5"] { background: radial-gradient(circle at 32% 28%, #fff5e0 0%, #ffe57f 35%, #e65c35 72%, #4eb86b 100%); }
-
-.glaze-pebble[data-glaze="classic"] { background: linear-gradient(135deg, #fff07c, #ec9e38); }
-.glaze-pebble[data-glaze="matcha"]  { background: linear-gradient(135deg, #8ee098, #4d8f59); }
-.glaze-pebble[data-glaze="cocoa"]   { background: linear-gradient(135deg, #d99b66, #7a4928); }
-.glaze-pebble[data-glaze="berry"]   { background: linear-gradient(135deg, #f5a6b8, #b04b63); }
-
-.couture-orb-btn:hover,
-.glaze-pebble:hover {
-  transform: scale(1.18);
-}
-
-.couture-orb-btn.active,
-.glaze-pebble.selected {
-  transform: scale(1.18);
-  box-shadow: 0 0 0 2px var(--canvas), 0 0 0 3.5px var(--accent);
 }
 
 .footer-primary {

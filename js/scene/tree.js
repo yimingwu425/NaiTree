@@ -769,7 +769,7 @@ export function createTreeArchitecture({ scene, worldPivot, treeGroup, mirrorGro
   // Blown Venetian Crystal Snow Globe
   const snowGlobeUniforms = {
     uTime: { value: 0 },
-    uAlpha: { value: 0.0 },
+    uAlpha: { value: 1.0 },
     uRimA: { value: new THREE.Color(initPal.auroraA) },
     uRimB: { value: new THREE.Color(initPal.auroraB) },
     uLightMode: { value: state.lightModeBlend }
@@ -805,20 +805,19 @@ export function createTreeArchitecture({ scene, worldPivot, treeGroup, mirrorGro
         varying vec3 vLocalPos;
         void main() {
           float ndv = clamp(dot(normalize(vNormal), normalize(vViewDir)), 0.0, 1.0);
-          float fresnel = pow(1.0 - ndv, 3.1);
-          float spec = pow(max(0.0, dot(reflect(-normalize(vec3(0.4, 0.85, 0.6)), normalize(vNormal)), normalize(vViewDir))), 42.0);
-          float irid = sin(vLocalPos.y * 1.4 + vLocalPos.x * 1.1 + uTime * 0.8) * 0.5 + 0.5;
+          float fresnel = pow(1.0 - ndv, 3.45);
+          float spec = pow(max(0.0, dot(reflect(-normalize(vec3(0.42, 0.86, 0.56)), normalize(vNormal)), normalize(vViewDir))), 52.0);
+          float irid = sin(vLocalPos.y * 1.35 + vLocalPos.x * 1.05 + uTime * 0.65) * 0.5 + 0.5;
           vec3 rimCol = mix(uRimA, uRimB, irid);
-          vec3 darkCol = mix(vec3(0.92, 0.96, 1.0), rimCol, 0.55) * fresnel + vec3(1.0) * spec * 0.95;
-          vec3 lightCol = mix(vec3(0.32, 0.52, 0.86), rimCol * 0.72, 0.35) * fresnel + vec3(1.0) * spec * 0.9;
-          float alpha = (fresnel * mix(0.85, 0.58, uLightMode) + spec * 0.68 + 0.03) * uAlpha;
-          gl_FragColor = vec4(mix(darkCol, lightCol, uLightMode), clamp(alpha, 0.0, 0.88));
+          vec3 glassCol = mix(vec3(0.95, 0.97, 1.0), rimCol, 0.52) * fresnel + vec3(1.0, 0.98, 0.92) * spec * 0.88;
+          float alpha = (fresnel * 0.72 + spec * 0.55 + 0.014) * uAlpha;
+          gl_FragColor = vec4(glassCol, clamp(alpha, 0.0, 0.78));
         }
       `
     })
   );
   snowGlobeMesh.position.set(0, 3.85, 0);
-  snowGlobeMesh.visible = false;
+  snowGlobeMesh.visible = true;
   worldPivot.add(snowGlobeMesh);
 
   const tmpDarkPlinthCol = new THREE.Color(0x121521);

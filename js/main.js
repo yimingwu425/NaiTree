@@ -5,20 +5,20 @@ import {
   HAUTE_PALETTES,
   createInitialState,
   createPaletteTargets
-} from './config.js?v=4';
+} from './config.js?v=6';
 import { createSoundEngine } from './audio/soundEngine.js?v=5';
 import { createPostFX } from './scene/postfx.js?v=3';
 import { createMochiAtlas } from './scene/mochiAtlas.js';
 import { createEnvironment } from './scene/environment.js';
-import { createDreamscape } from './scene/dreamscape.js?v=5';
-import { createEarthIntro } from './scene/earthIntro.js?v=3';
-import { createTreeArchitecture } from './scene/tree.js';
+import { createDreamscape } from './scene/dreamscape.js?v=6';
+import { createEarthIntro } from './scene/earthIntro.js?v=6';
+import { createTreeArchitecture } from './scene/tree.js?v=6';
 import { createEffectsSystem } from './scene/effects.js';
-import { createMochiSystem } from './scene/mochiSystem.js?v=4';
+import { createMochiSystem } from './scene/mochiSystem.js?v=6';
 import { createConstellationSystem } from './scene/constellations.js?v=4';
-import { setupControls } from './ui/controls.js?v=4';
-import { setupModals } from './ui/modals.js';
-import { setupInteraction } from './ui/interaction.js?v=4';
+import { setupControls } from './ui/controls.js?v=6';
+import { setupModals } from './ui/modals.js?v=6';
+import { setupInteraction } from './ui/interaction.js?v=6';
 
 function bootstrap() {
   const container = document.getElementById('canvasContainer');
@@ -213,10 +213,11 @@ function bootstrap() {
     });
   });
 
-  function revealSanctuaryObjects() {
+  function revealSanctuaryObjects({ hideEarth = true } = {}) {
     sanctuaryRevealed = true;
-    earthIntro.setVisible(false);
+    if (hideEarth) earthIntro.setVisible(false);
     worldPivot.visible = true;
+    worldPivot.scale.setScalar(1.0);
     environment.iceMirror.visible = true;
   }
 
@@ -226,7 +227,7 @@ function bootstrap() {
     state.introProgress = 1.0;
     document.body.classList.remove('intro-active');
     introChromeShown = true;
-    revealSanctuaryObjects();
+    revealSanctuaryObjects({ hideEarth: true });
     if (state.guideMode) {
       constellations.pickNextGuideTarget(mochiSystem.mochiItems, null);
     }
@@ -263,8 +264,8 @@ function bootstrap() {
     state.introActive = true;
     state.introElapsed = 0;
     state.introProgress = 0;
-    state.introDuration = 7.0;
-    state.yaw = -0.92;
+    state.introDuration = 6.8;
+    state.yaw = -0.62;
     state.auroraBoost = 0.0;
 
     introNextNoteIdx = 0;
@@ -277,6 +278,7 @@ function bootstrap() {
 
     earthIntro.setVisible(true);
     worldPivot.visible = false;
+    worldPivot.scale.setScalar(0.01);
     environment.iceMirror.visible = false;
     constellations.resetChain();
     sound.resetTimeMachine();
@@ -383,7 +385,7 @@ function bootstrap() {
     state.resonance = Math.max(0, state.resonance - dt * (state.autoConcert ? 0.04 : 0.065));
     state.pointerSpeed *= Math.exp(-8.0 * dt);
 
-    // 3-Act NASA Earth -> Starlight Cloud Dive -> MochiTree Sanctuary Opening
+    // 3-Act Cosmic Pullback: Planet Earth -> Shrinks into the Universe -> MochiTree Blooms Right There!
     const lens = CAMERA_LENSES[state.lensIdx] || CAMERA_LENSES[0];
     const lensDist = state.lensDists[state.lensIdx] ?? lens.dist;
     const portraitBoost = camera.aspect < 0.85 ? 2.4 : 0.0;
@@ -400,39 +402,41 @@ function bootstrap() {
       diveVeil = earthRes.diveVeil;
       spaceDarkness = earthRes.spaceDarkness;
 
-      if (!introDiveSwellPlayed && state.introElapsed >= INTRO_DIVE_SWELL_AT) {
+      if (!introDiveSwellPlayed && state.introElapsed >= 2.25) {
         introDiveSwellPlayed = true;
         sound.playOrbitalDiveSwell();
       }
 
-      if (rawT < 0.585) {
-        // Act 1 & 2: Sweeping orbital dolly-arc around NASA Earth -> Smooth curved descent (never clips!)
-        const orbitT = smoothstep(0.0, 0.42, rawT);
-        const diveT = smoothstep(0.38, 0.585, rawT);
-        const diveCurve = diveT * diveT * (3 - 2 * diveT);
+      // Act 1 (0..0.34): Intimate orbital gaze at Planet Earth
+      // Act 2 (0.34..0.72): Pull back into vast starry cosmos as Earth shrinks & recedes upward-right
+      // Act 3 (0.44..1.00): MochiTree + Crystal Dome + Mirror Lake bloom right in the center of the cosmos!
+      const pullOutT = smoothstep(0.28, 0.70, rawT);
+      const settleT = smoothstep(0.66, 1.0, rawT);
+      const pullOutCurve = pullOutT * pullOutT * (3 - 2 * pullOutT);
+      const settleCurve = 1 - Math.pow(1 - settleT, 3);
 
-        orbitOffsetX = lerp(-1.10, 0.0, smoothstep(0.0, 0.52, rawT));
-        const orbitalDist = lerp(12.2 + portraitBoost * 0.6, 10.4 + portraitBoost * 0.5, orbitT);
-        state.camDistCur = lerp(orbitalDist, 5.15, diveCurve);
-        state.camYCur = lerp(4.45, 4.65, diveCurve) + Math.sin(elapsed * 0.42) * 0.06 * (1 - diveCurve);
-        state.lookYCur = lerp(3.92, 4.25, diveCurve);
-      } else {
-        // Breakthrough inside 100%-opaque starlight cloud plateau -> Descend smoothly from aurora sky!
+      const wideCosmosDist = 18.2 + portraitBoost;
+      const startEarthDist = 9.4 + portraitBoost * 0.55;
+      const distOut = lerp(startEarthDist, wideCosmosDist, pullOutCurve);
+      state.camDistCur = lerp(distOut, lensDist + portraitBoost, settleCurve);
+
+      orbitOffsetX = lerp(-0.65, 0.0, smoothstep(0.0, 0.55, rawT));
+      state.camYCur = lerp(4.15, lens.camY + 0.85, pullOutCurve);
+      state.camYCur = lerp(state.camYCur, lens.camY, settleCurve);
+      state.lookYCur = lerp(4.05, lens.lookY, smoothstep(0.35, 0.90, rawT));
+
+      if (rawT >= 0.44) {
         if (!sanctuaryRevealed) {
-          revealSanctuaryObjects();
+          revealSanctuaryObjects({ hideEarth: false });
           state.auroraBoost = 1.05;
           tree.triggerEnergyWave();
           environment.triggerIceRipple(0, 0);
           environment.spawnShootingStar();
         }
-        const arriveT = clamp((rawT - 0.585) / 0.415, 0, 1);
-        const arriveEase = 1 - Math.pow(1 - arriveT, 3);
-        const arriveLift = smoothstep(0, 1, arriveT);
-
-        state.yaw = lerp(-0.92, -0.30, arriveEase);
-        state.camDistCur = lerp(16.6 + portraitBoost, lensDist + portraitBoost, arriveEase);
-        state.camYCur = lerp(6.35, lens.camY, arriveLift);
-        state.lookYCur = lerp(4.55, lens.lookY, arriveLift);
+        const bloomT = smoothstep(0.44, 0.78, rawT);
+        const treeScale = 1.0 - Math.pow(1.0 - bloomT, 3) * 0.96;
+        worldPivot.scale.setScalar(Math.max(0.04, treeScale));
+        state.yaw = lerp(-0.62, -0.24, smoothstep(0.44, 1.0, rawT));
       }
 
       if (!introChromeShown && rawT >= 0.86) {
@@ -442,8 +446,8 @@ function bootstrap() {
 
       if (rawT >= 1.0) {
         state.introActive = false;
-        state.yawVel = 0.0018;
-        revealSanctuaryObjects();
+        state.yawVel = 0.0016;
+        revealSanctuaryObjects({ hideEarth: true });
         document.body.classList.remove('intro-active');
         if (state.guideMode) {
           constellations.pickNextGuideTarget(mochiSystem.mochiItems, null);
@@ -451,31 +455,27 @@ function bootstrap() {
       }
     } else {
       if (earthIntro.earthGroup.visible || !worldPivot.visible) {
-        revealSanctuaryObjects();
+        revealSanctuaryObjects({ hideEarth: true });
       }
       if (!state.isDraggingScene && !state.draggedMochi && !state.sitPovActive) {
-        const baseAuto = state.cinemaTour ? 0.0046 : 0.0018;
-        const autoSpeed = lerp(baseAuto, -0.0068, state.timeWarpBlend);
+        const autoSpeed = lerp(0.0016, -0.0068, state.timeWarpBlend);
         state.yawVel = lerp(state.yawVel, autoSpeed, dt * 2.0);
         state.yaw += state.yawVel;
       }
-      const cinemaPitch = state.cinemaTour ? Math.sin(elapsed * 0.32) * 0.26 : 0;
-      const cinemaZoom = state.cinemaTour ? Math.sin(elapsed * 0.24) * 1.45 : 0;
-      state.pitchOffset = lerp(state.pitchOffset, state.targetPitchOffset + cinemaPitch, dt * 4.5);
+      state.pitchOffset = lerp(state.pitchOffset, state.targetPitchOffset, dt * 4.5);
 
       const warpZoom = state.timeWarpBlend * -0.85;
-      state.camDistCur = lerp(state.camDistCur, lensDist + portraitBoost + cinemaZoom + warpZoom, Math.min(1, dt * 4.5));
+      state.camDistCur = lerp(state.camDistCur, lensDist + portraitBoost + warpZoom, Math.min(1, dt * 4.5));
       state.camYCur = lerp(state.camYCur, lens.camY + state.pitchOffset * 2.2, Math.min(1, dt * 4.5));
       state.lookYCur = lerp(state.lookYCur, lens.lookY, Math.min(1, dt * 4.5));
     }
 
-    // Keep deep cosmos velvety dark during Earth orbit even in Light Gallery mode
-    const effectiveLm = lm * (1.0 - spaceDarkness);
-
-    hemiLight.groundColor.copy(tmpDarkGroundCol).lerp(tmpLightGroundCol, effectiveLm);
-    hemiLight.intensity = lerp(0.85, 1.15, effectiveLm);
-    keyLight.intensity = lerp(1.12, 1.24, effectiveLm);
-    renderer.toneMappingExposure = lerp(1.08, 1.00, effectiveLm);
+    // Pure Studio Ghibli Nocturnal Lighting (No Light Mode)
+    const effectiveLm = 0;
+    hemiLight.groundColor.copy(tmpDarkGroundCol);
+    hemiLight.intensity = 0.90;
+    keyLight.intensity = 1.15;
+    renderer.toneMappingExposure = 1.10;
 
     // Always-ON Gentle Music-Reactive Color Drift:
     // Glides glacially at rest and flows smoothly with every chord, chorus & pulse
@@ -485,22 +485,13 @@ function bootstrap() {
     }
     state.paletteFlow = lerp(state.paletteFlow, state.paletteFlowTarget, Math.min(1, dt * 0.85));
     blendPaletteTargets(state.paletteFlow);
-    const nearestPalIdx = Math.round(state.paletteFlow);
-    if (controls && controls.syncPaletteOrbUI) controls.syncPaletteOrbUI(nearestPalIdx);
+    state.auroraIdx = ((Math.round(state.paletteFlow) % HAUTE_PALETTES.length) + HAUTE_PALETTES.length) % HAUTE_PALETTES.length;
 
     const cRate = Math.min(1, dt * 2.8);
     coreTreeLight.color.lerp(paletteTargets.foliage[3], cRate);
     coreTreeLight.intensity = 0.72 + state.audioPulse * 0.35 + state.resonance * 0.35;
     rimLightLeft.color.lerp(paletteTargets.foliage[2], cRate);
     rimLightRight.color.lerp(paletteTargets.foliage[4], cRate);
-
-    if (state.cinemaTour) {
-      state.cinemaClock += dt;
-      if (state.cinemaClock >= 7.5) {
-        state.cinemaClock = 0;
-        effects.launchFirework();
-      }
-    }
 
     state.smoothLookX = lerp(state.smoothLookX, state.pointerNormX, Math.min(1, dt * 8.5));
     state.smoothLookY = lerp(state.smoothLookY, -state.pointerNormY, Math.min(1, dt * 8.5));

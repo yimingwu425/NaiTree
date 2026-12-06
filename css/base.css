@@ -154,8 +154,8 @@ body.intro-active .tm-meta-row {
   transform: translateY(4px);
 }
 
-body.zen-idle:not(.intro-active):not(.pure-zen) #topNavbar,
-body.zen-idle:not(.intro-active):not(.pure-zen) #stageFooter {
+body.zen-idle:not(.intro-active) #topNavbar,
+body.zen-idle:not(.intro-active) #stageFooter {
   opacity: 0.52;
   transition: opacity 1100ms var(--ease-silk), transform 420ms var(--ease-apple);
 }
@@ -168,70 +168,7 @@ body.zen-idle #stageFooter:focus-within {
   transition: opacity 240ms ease;
 }
 
-body.pure-zen #topNavbar,
-body.pure-zen #stageFooter,
-body.pure-zen #atelierDrawer {
-  opacity: 0 !important;
-  pointer-events: none !important;
-  visibility: hidden;
-  transform: translateY(-6px);
-  transition: opacity 320ms ease, transform 320ms var(--ease-apple), visibility 0s linear 320ms;
-}
-
-body.pure-zen #stageFooter {
-  transform: translateY(8px);
-}
-
-#zenRestoreBtn {
-  position: fixed;
-  bottom: calc(22px + env(safe-area-inset-bottom));
-  right: 24px;
-  z-index: var(--z-chrome);
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  border: 1px solid var(--edge-specular);
-  background: var(--nav-bg);
-  backdrop-filter: blur(24px) saturate(150%);
-  -webkit-backdrop-filter: blur(24px) saturate(150%);
-  color: var(--muted);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  transform: scale(0.92);
-  transition: opacity 260ms ease, transform 220ms var(--ease-hover), color 130ms ease, visibility 0s linear 260ms;
-}
-
-body.pure-zen #zenRestoreBtn {
-  opacity: 0.78;
-  visibility: visible;
-  pointer-events: auto;
-  transform: scale(1);
-  transition: opacity 260ms ease, transform 220ms var(--ease-hover), color 130ms ease, visibility 0s;
-}
-
-body.pure-zen #zenRestoreBtn:hover,
-body.pure-zen #zenRestoreBtn:focus-visible {
-  opacity: 1;
-  color: var(--text);
-  transform: translateY(-1px);
-}
-
-#zenRestoreBtn svg {
-  width: 16px;
-  height: 16px;
-  stroke: currentColor;
-  stroke-width: 1.65;
-  fill: none;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-/* Soft 550ms Opening Curtain Lift (Theme-Safe) */
+/* Soft 550ms Opening Curtain Lift */
 #openingCurtain {
   position: fixed;
   inset: 0;
@@ -284,8 +221,7 @@ body.pure-zen #zenRestoreBtn:focus-visible {
   button,
   .switch-input,
   #atelierDrawer,
-  .couture-stationery,
-  .postcard-dialog {
+  .couture-stationery {
     border: 1px solid CanvasText !important;
   }
 }
