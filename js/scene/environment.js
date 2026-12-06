@@ -45,10 +45,54 @@ export function createEnvironment({ scene, state, textures }) {
         uniform float uTimeWarp;
         uniform float uSpaceDarkness;
         varying vec3 vWorldPos;
+
+        float hashS(vec2 p) {
+          vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+          p3 += dot(p3, p3.yzx + 33.33);
+          return fract((p3.x + p3.y) * p3.z);
+        }
+
+        float sNoise(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          return mix(
+            mix(hashS(i), hashS(i + vec2(1.0, 0.0)), f.x),
+            mix(hashS(i + vec2(0.0, 1.0)), hashS(i + vec2(1.0, 1.0)), f.x),
+            f.y
+          );
+        }
+
+        float gouacheWash(vec2 p) {
+          float v = 0.0;
+          float a = 0.55;
+          for (int i = 0; i < 3; i++) {
+            v += a * sNoise(p);
+            p = p * vec2(2.05, 1.92) + vec2(7.3, 4.1);
+            a *= 0.48;
+          }
+          return v;
+        }
+
         void main() {
           vec3 dir = normalize(vWorldPos);
           float h = clamp(dir.y * 0.5 + 0.5, 0.0, 1.0);
-          vec3 darkSky = mix(uMidColor, uTopColor, smoothstep(0.42, 0.95, h));
+          float az = atan(dir.z, dir.x);
+
+          // Kazuo Oga wide horizontal gouache sky-wash brushstrokes & pigment granulation
+          vec2 brushUv = vec2(az * 2.4, dir.y * 9.5);
+          float broadWash = gouacheWash(brushUv + vec2(uTime * 0.012, 0.0));
+          float fineStroke = sNoise(vec2(az * 9.0 + broadWash * 1.4, dir.y * 28.0));
+          float pigmentGran = (fineStroke - 0.5) * 0.095 + (broadWash - 0.5) * 0.14;
+
+          float terrestrial = 1.0 - uSpaceDarkness * 0.94;
+          float skyGrad = smoothstep(0.40, 0.96, clamp(h + pigmentGran * 0.55 * terrestrial, 0.0, 1.0));
+          vec3 darkSky = mix(uMidColor, uTopColor, skyGrad);
+
+          // Subtle hand-painted ultramarine & warm twilight watercolor blooms across the sky canvas
+          vec3 gouacheBloom = mix(vec3(0.08, 0.12, 0.28), mix(uAuroraA, uAuroraB, 0.5) * 0.45, smoothstep(0.38, 0.78, broadWash));
+          darkSky = mix(darkSky, darkSky + gouacheBloom * 0.24, terrestrial * (0.45 + 0.55 * fineStroke));
+          darkSky *= 1.0 + (fineStroke - 0.5) * 0.11 * terrestrial;
 
           float tDir = mix(1.0, -1.65, uTimeWarp);
           float w1 = sin(dir.x * 3.8 + uTime * 0.28 * tDir + sin(dir.z * 2.9 + uTime * 0.14 * tDir)) * 0.5 + 0.5;
@@ -58,33 +102,24 @@ export function createEnvironment({ scene, state, textures }) {
           float band1 = smoothstep(0.03, 0.32, dir.y) * (1.0 - smoothstep(0.38, 0.80, dir.y));
           float band2 = smoothstep(0.14, 0.48, dir.y) * (1.0 - smoothstep(0.52, 0.90, dir.y));
 
-          float terrestrial = 1.0 - uSpaceDarkness * 0.94;
           float warpBoost = uBoost + uTimeWarp * 0.48;
-          float curtain1 = pow(w1 * w2, 1.50) * band1 * (0.48 + warpBoost * 0.58) * terrestrial;
-          float curtain2 = pow(w2 * w3, 1.80) * band2 * (0.34 + warpBoost * 0.45) * terrestrial;
+          float dryBrush = 0.78 + 0.44 * fineStroke;
+          float curtain1 = pow(w1 * w2, 1.50) * band1 * (0.48 + warpBoost * 0.58) * terrestrial * dryBrush;
+          float curtain2 = pow(w2 * w3, 1.80) * band2 * (0.34 + warpBoost * 0.45) * terrestrial * dryBrush;
 
           vec3 aurCol1 = mix(uAuroraA, uAuroraB, w2);
           vec3 aurCol2 = mix(uAuroraB, uAuroraC, w3);
           darkSky += aurCol1 * curtain1 + aurCol2 * curtain2;
 
-          // Subtle celestial crescent / horizon glow (suppressed in deep orbital space)
-          float horizonGlow = exp(-pow(abs(dir.y - 0.04) * 6.5, 2.0)) * (0.14 + uTimeWarp * 0.10) * terrestrial;
-          darkSky += mix(uAuroraA, uAuroraC, 0.5) * horizonGlow;
+          // Warm painterly twilight horizon mist glow
+          float horizonGlow = exp(-pow(abs(dir.y - 0.04) * 6.2, 2.0)) * (0.17 + uTimeWarp * 0.10) * terrestrial;
+          darkSky += mix(uAuroraA, vec3(0.95, 0.82, 0.62), 0.38) * horizonGlow * (0.85 + 0.30 * broadWash);
 
           // Deep velvety obsidian cosmos while orbiting Planet Earth
           vec3 cosmicVoid = mix(vec3(0.010, 0.016, 0.038), vec3(0.004, 0.007, 0.018), smoothstep(0.0, 1.0, abs(dir.y)));
           darkSky = mix(darkSky, cosmicVoid, uSpaceDarkness * 0.92);
 
-          vec3 porcelainLow  = vec3(0.955, 0.968, 0.990);
-          vec3 porcelainHigh = vec3(0.916, 0.946, 0.988);
-          vec3 lightSky = mix(porcelainLow, porcelainHigh, smoothstep(0.42, 0.94, h));
-          float azureArc = smoothstep(0.04, 0.58, dir.y) * (0.55 + 0.45 * sin(dir.x * 1.6 + uTime * 0.08));
-          lightSky = mix(lightSky, vec3(0.835, 0.902, 0.992), azureArc * 0.30);
-          vec3 pastelHint = mix(vec3(0.95, 0.97, 1.0), mix(uAuroraA, uAuroraB, w2), 0.22 + uTimeWarp * 0.14);
-          lightSky = mix(lightSky, pastelHint, band1 * (0.14 + warpBoost * 0.08));
-
-          vec3 col = mix(darkSky, lightSky, uLightMode);
-          gl_FragColor = vec4(col, 1.0);
+          gl_FragColor = vec4(darkSky, 1.0);
         }
       `
     })
@@ -293,52 +328,65 @@ export function createEnvironment({ scene, state, textures }) {
           return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
         }
 
+        float wNoise(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          return mix(
+            mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+            mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x),
+            f.y
+          );
+        }
+
         void main() {
           float r = length(vWorldXZ);
           float edgeFade = 1.0 - smoothstep(10.5, 26.5, r);
-          vec3 baseCol = vec3(0.028, 0.042, 0.088);
+          vec3 baseCol = vec3(0.032, 0.048, 0.105);
+
+          // Studio Ghibli Spirited-Away / Howl horizontal oil-pastel & gouache water brushstrokes
+          vec2 strokeUv = vec2(vWorldXZ.x * 0.55 + sin(vWorldXZ.y * 0.9 + uTime * 0.35) * 0.35, vWorldXZ.y * 2.85 - uTime * 0.14);
+          float brushWaveA = wNoise(strokeUv);
+          float brushWaveB = wNoise(strokeUv * vec2(2.4, 1.8) + vec2(4.2, uTime * 0.18));
+          float waterStroke = smoothstep(0.32, 0.78, brushWaveA * 0.62 + brushWaveB * 0.38);
+          float paintGlint = smoothstep(0.68, 0.92, brushWaveB) * exp(-r * 0.085) * 0.28;
 
           float angle = atan(vWorldXZ.y, vWorldXZ.x);
-          float caustic = sin(angle * 8.0 + uTime * 0.45) * sin(r * 2.2 - uTime * 0.6) * 0.5 + 0.5;
-          float frostVein = pow(abs(sin(angle * 12.0 + sin(r * 1.4) * 1.6)), 14.0) * smoothstep(2.2, 11.5, r) * 0.14;
+          float caustic = (sin(angle * 8.0 + uTime * 0.45) * sin(r * 2.2 - uTime * 0.6) * 0.5 + 0.5) * (0.65 + 0.55 * waterStroke);
+          float frostVein = pow(abs(sin(angle * 12.0 + sin(r * 1.4) * 1.6)), 14.0) * smoothstep(2.2, 11.5, r) * 0.12;
           vec2 spCell = floor(vWorldXZ * 9.0);
           vec2 spLocal = fract(vWorldXZ * 9.0) - 0.5;
           float spDot = 1.0 - smoothstep(0.0, 0.32, length(spLocal));
-          float microSparkle = pow(hash(spCell), 18.0) * spDot * (0.35 + 0.65 * sin(uTime * 3.0 + r * 4.0)) * 0.42;
+          float microSparkle = pow(hash(spCell), 18.0) * spDot * (0.35 + 0.65 * sin(uTime * 3.0 + r * 4.0)) * 0.38;
 
-          float centerPool = exp(-r * r * 0.058) * (0.30 + uAudioPulse * 0.14);
-          float outerPool = exp(-r * r * 0.016) * (0.12 + uAudioPulse * 0.06) * caustic;
+          float centerPool = exp(-r * r * 0.058) * (0.30 + uAudioPulse * 0.14) * (0.82 + 0.32 * brushWaveA);
+          float outerPool = exp(-r * r * 0.016) * (0.14 + uAudioPulse * 0.06) * caustic;
 
           vec3 ringSum = vec3(0.0);
-          float ringMask = 0.0;
           for (int i = 0; i < 10; i++) {
             float age = uTime - uRippleTimes[i];
             if (age > 0.0 && age < 4.8) {
-              float d = length(vWorldXZ - uRippleCenters[i]);
+              float d = length(vWorldXZ - uRippleCenters[i]) + (brushWaveB - 0.5) * 0.14;
               float radius = age * 2.65;
               float fade = 1.0 - age / 4.8;
-              float bandMain = exp(-pow((d - radius) * 3.6, 2.0)) * fade;
-              float bandHarmonic = exp(-pow((d - radius * 0.72) * 5.0, 2.0)) * fade * 0.45;
+              float bandMain = exp(-pow((d - radius) * 3.4, 2.0)) * fade;
+              float bandHarmonic = exp(-pow((d - radius * 0.72) * 4.8, 2.0)) * fade * 0.45;
               vec3 rCol = mix(uLakeGlowA, uLakeGlowB, clamp(age * 0.32, 0.0, 1.0));
-              ringSum += rCol * bandMain * 0.74 + mix(uLakeGlowB, vec3(1.0), 0.35) * bandHarmonic * 0.46;
-              ringMask += bandMain * 0.75 + bandHarmonic * 0.40;
+              ringSum += rCol * bandMain * 0.76 + mix(uLakeGlowB, vec3(1.0, 0.97, 0.88), 0.38) * bandHarmonic * 0.46;
             }
           }
 
-          vec3 darkCol = baseCol + uLakeGlowA * centerPool + uLakeGlowB * (outerPool + frostVein) + vec3(0.85, 0.94, 1.0) * microSparkle + ringSum;
+          vec3 strokeTint = mix(uLakeGlowA, uLakeGlowB, brushWaveA);
+          vec3 darkCol = baseCol
+            + strokeTint * (waterStroke * 0.085 * exp(-r * 0.055))
+            + mix(vec3(1.0, 0.94, 0.78), uLakeGlowA, 0.45) * paintGlint
+            + uLakeGlowA * centerPool
+            + uLakeGlowB * (outerPool + frostVein)
+            + vec3(0.95, 0.94, 0.88) * microSparkle
+            + ringSum;
 
-          vec3 lightBase = vec3(0.922, 0.948, 0.986);
-          float contactShade = exp(-r * r * 0.095) * 0.36;
-          vec3 lightCol = mix(lightBase, vec3(0.79, 0.85, 0.94), contactShade);
-          lightCol = mix(lightCol, mix(uLakeGlowB, vec3(0.74, 0.84, 0.96), 0.55), outerPool * 0.55 + frostVein * 0.65);
-          vec3 lightRingTint = mix(uLakeGlowB * 0.58, vec3(0.18, 0.38, 0.78), 0.48);
-          lightCol = mix(lightCol, lightRingTint, clamp(ringMask * 0.52, 0.0, 0.72));
-          lightCol += vec3(1.0) * microSparkle * 0.45;
-
-          vec3 col = mix(darkCol, lightCol, uLightMode);
-          float darkAlpha = (0.76 + length(ringSum) * 0.34 + frostVein * 0.35) * edgeFade;
-          float lightAlpha = (0.64 + contactShade * 0.24 + clamp(ringMask, 0.0, 1.0) * 0.28) * edgeFade;
-          gl_FragColor = vec4(col, clamp(mix(darkAlpha, lightAlpha, uLightMode), 0.0, 0.94));
+          float darkAlpha = (0.78 + length(ringSum) * 0.34 + frostVein * 0.35 + waterStroke * 0.08) * edgeFade;
+          gl_FragColor = vec4(darkCol, clamp(darkAlpha, 0.0, 0.94));
         }
       `
     })

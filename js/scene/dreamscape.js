@@ -172,25 +172,29 @@ export function createDreamscape({ scene, state, textures }) {
           float edgeTop = 1.0 - smoothstep(0.30, 1.0, vUv.y);
           float verticalRibbon = edgeBottom * pow(max(0.0, edgeTop), 1.15);
 
-          // Crisp shimmering vertical aurora silk folds
+          // Crisp shimmering vertical aurora silk folds with hand-painted gouache dry-brush texture
           float xWarp = vUv.x * 8.5 + sin(vUv.y * 2.6 - t * 0.30 + uLayerSeed) * 0.52;
           float curtainA = fbm(vec2(xWarp + t * 0.10, vUv.y * 0.95 - t * 0.05 + uLayerSeed));
           float curtainB = fbm(vec2(xWarp * 2.3 - t * 0.13, vUv.y * 1.65 + uLayerSeed * 2.1));
-          float fineRays = pow(clamp(curtainA * 0.62 + curtainB * 0.58, 0.0, 1.0), 1.28);
+          float dryBrushGrain = vnoise(vec2(vUv.x * 64.0, vUv.y * 6.5 - t * 0.12 + uLayerSeed));
+          float fineRays = pow(clamp(curtainA * 0.62 + curtainB * 0.58, 0.0, 1.0), 1.24) * (0.76 + 0.44 * dryBrushGrain);
 
-          // Vivid glowing silk ribbon base edge (iconic northern lights curtain!)
+          // Vivid glowing watercolor-wash silk ribbon base edge (iconic Studio Ghibli sky aurora!)
           float skirt = exp(-pow((vUv.y - 0.15) / 0.13, 2.0)) * 1.25;
           float intensity = (fineRays * 1.38 + skirt * (0.45 + curtainA * 0.9)) * edgeX * verticalRibbon;
 
-          vec3 col = mix(uColB, uColA, smoothstep(0.05, 0.38, vUv.y));
-          col = mix(col, uColC, smoothstep(0.34, 0.86, vUv.y) * 0.82 + smoothstep(-0.9, 0.9, vWave) * 0.25);
-          col += vec3(0.95, 0.99, 1.0) * (skirt * fineRays * 0.38);
+          // Subtle stepped painterly pigment banding inside the aurora wash
+          float washBand = smoothstep(0.18, 0.82, curtainA);
+          vec3 col = mix(uColB, uColA, smoothstep(0.05, 0.40, vUv.y + (dryBrushGrain - 0.5) * 0.08));
+          col = mix(col, uColC, smoothstep(0.32, 0.86, vUv.y) * 0.82 + smoothstep(-0.9, 0.9, vWave) * 0.25);
+          col = mix(col, col * vec3(1.08, 1.04, 0.94), washBand * 0.25);
+          col += vec3(0.98, 0.97, 0.90) * (skirt * fineRays * 0.36);
 
           float musicGlow = 1.0 + uPulse * 0.45;
           float lightFade = mix(1.0, 0.22, uLightMode);
           float alpha = clamp(intensity * uOpacityScale * musicGlow * lightFade * uVisibility, 0.0, 0.74);
           if (alpha < 0.004) discard;
-          gl_FragColor = vec4(col * (1.28 + uPulse * 0.26), alpha);
+          gl_FragColor = vec4(col * (1.24 + uPulse * 0.26), alpha);
         }
       `,
       transparent: true,
@@ -620,21 +624,26 @@ export function createDreamscape({ scene, state, textures }) {
       varying vec3 vViewDir;
 
       void main() {
-        // Warm paper lantern: bright inner candle near lower core, glowing golden-apricot silk above
+        // Hand-painted washi-paper sky lantern with warm ink bamboo ribs & glowing candle core
         float flame = exp(-pow((vUv.y - 0.26) / 0.28, 2.0));
         float rim = pow(clamp(1.0 - abs(dot(normalize(vNormalDir), normalize(vViewDir))), 0.0, 1.0), 1.5);
-        float ribs = 0.92 + 0.08 * sin(vUv.x * 37.699);
+        float ribWave = abs(sin(vUv.x * 18.8495));
+        float bambooInk = 1.0 - smoothstep(0.0, 0.14, ribWave);
+        float topBotTrim = (1.0 - smoothstep(0.0, 0.08, vUv.y)) + smoothstep(0.92, 1.0, vUv.y);
+        float washiFiber = 0.90 + 0.14 * sin(vUv.y * 46.0 + sin(vUv.x * 24.0) * 1.8) * cos(vUv.x * 34.0);
 
         vec3 warmAmber = vec3(0.98, 0.46, 0.14);
-        vec3 honeySilk = vec3(1.0, 0.80, 0.36);
-        vec3 candleCore = vec3(1.0, 0.98, 0.86);
+        vec3 honeySilk = vec3(1.0, 0.80, 0.38);
+        vec3 candleCore = vec3(1.0, 0.97, 0.84);
 
-        vec3 col = mix(warmAmber, honeySilk, clamp(vUv.y * 0.55 + flame * 0.78, 0.0, 1.0)) * ribs;
+        vec3 col = mix(warmAmber, honeySilk, clamp(vUv.y * 0.55 + flame * 0.78, 0.0, 1.0)) * washiFiber;
         col = mix(col, candleCore, flame * 0.78);
-        col += honeySilk * rim * 0.32;
+        col += honeySilk * rim * 0.30;
+        // Delicate hand-inked dark umber bamboo frame lines
+        col = mix(col, vec3(0.32, 0.16, 0.07), clamp(bambooInk * 0.42 + topBotTrim * 0.55, 0.0, 0.72));
         col *= 1.12 + uPulse * 0.28;
 
-        float alpha = clamp((0.86 + flame * 0.14) * mix(1.0, 0.65, uLightMode) * uVisibility, 0.0, 1.0);
+        float alpha = clamp((0.88 + flame * 0.12) * mix(1.0, 0.65, uLightMode) * uVisibility, 0.0, 1.0);
         gl_FragColor = vec4(col, alpha);
       }
     `,
@@ -703,7 +712,7 @@ export function createDreamscape({ scene, state, textures }) {
   }
 
   // =========================================================================
-  // 5. Studio Ghibli Painterly Crescent Moon & Moonlit Watercolor Night-Clouds
+  // 5. Studio Ghibli Painterly Crescent Moon & Kazuo Oga Impasto Night-Clouds
   // =========================================================================
   const ghibliSkyGroup = new THREE.Group();
   dreamscapeGroup.add(ghibliSkyGroup);
@@ -736,20 +745,25 @@ export function createDreamscape({ scene, state, textures }) {
           float r = length(p);
           if (r > 1.0) discard;
 
-          // Painterly luminous waxing crescent moon (Miyazaki storybook sky!)
-          float mainDisc = 1.0 - smoothstep(0.32, 0.36, r);
-          float shadowDisc = 1.0 - smoothstep(0.28, 0.34, length(p - vec2(0.14, 0.08)));
+          // Subtle hand-painted watercolor brush edge wobble & pigment wash on crescent moon
+          float ang = atan(p.y, p.x);
+          float brushEdge = 0.012 * sin(ang * 7.0 + 1.2) + 0.008 * cos(ang * 13.0);
+          float mainDisc = 1.0 - smoothstep(0.31 + brushEdge, 0.365 + brushEdge, r);
+          float shadowDisc = 1.0 - smoothstep(0.28, 0.345, length(p - vec2(0.14, 0.08)));
           float crescent = clamp(mainDisc - shadowDisc * 0.90, 0.0, 1.0);
-          float earthshine = mainDisc * 0.10;
+          float earthshine = mainDisc * 0.11;
 
-          // Soft golden-pearl atmospheric moon halo
-          float haloInner = exp(-r * r * 5.2) * 0.44;
-          float haloOuter = pow(max(0.0, 1.0 - r), 2.4) * 0.22;
+          // Delicate hand-painted watercolor crater mottling inside the moon
+          float washMottle = 0.90 + 0.14 * sin(p.x * 16.0 + sin(p.y * 12.0)) * cos(p.y * 14.0 - p.x * 6.0);
 
-          vec3 moonCol = mix(uTint, vec3(1.0, 0.99, 0.94), crescent * 0.65);
-          vec3 haloCol = mix(vec3(0.76, 0.86, 1.0), uTint, 0.58);
+          // Soft golden-pearl watercolor bleed moon halo
+          float haloInner = exp(-r * r * 4.8) * 0.44 * (0.94 + 0.06 * sin(ang * 5.0));
+          float haloOuter = pow(max(0.0, 1.0 - r), 2.3) * 0.24;
 
-          vec3 col = moonCol * (crescent * 1.35 + earthshine) + haloCol * (haloInner + haloOuter);
+          vec3 moonCol = mix(uTint, vec3(1.0, 0.98, 0.91), crescent * 0.65) * washMottle;
+          vec3 haloCol = mix(vec3(0.76, 0.85, 1.0), uTint, 0.62);
+
+          vec3 col = moonCol * (crescent * 1.32 + earthshine) + haloCol * (haloInner + haloOuter);
           float alpha = clamp((crescent + earthshine + haloInner + haloOuter) * uVisibility, 0.0, 1.0);
           gl_FragColor = vec4(col, alpha);
         }
@@ -776,7 +790,7 @@ export function createDreamscape({ scene, state, textures }) {
   moonWaterRefl.scale.set(3.2, 6.4, 1);
   ghibliSkyGroup.add(moonWaterRefl);
 
-  // Painterly Miyazaki Twilight Cloud Band drifting softly along the horizon
+  // Kazuo Oga 3-Tier Hand-Painted Impasto Twilight Cumulus Clouds along the horizon
   const cloudBandUniforms = {
     uTime: { value: 0 },
     uColA: { value: new THREE.Color('#ffe599') },
@@ -831,19 +845,30 @@ export function createDreamscape({ scene, state, textures }) {
 
       void main() {
         float edgeX = smoothstep(0.0, 0.16, vUv.x) * (1.0 - smoothstep(0.84, 1.0, vUv.x));
-        float edgeY = smoothstep(0.0, 0.28, vUv.y) * (1.0 - smoothstep(0.58, 1.0, vUv.y));
+        float edgeY = smoothstep(0.0, 0.24, vUv.y) * (1.0 - smoothstep(0.62, 1.0, vUv.y));
 
-        vec2 p = vec2(vUv.x * 6.5 - uTime * 0.014, vUv.y * 3.2);
-        float puffs = fbmC(p);
-        float puffMask = smoothstep(0.42, 0.78, puffs);
+        vec2 p = vec2(vUv.x * 6.2 - uTime * 0.014, vUv.y * 3.1);
+        float brushDab = noise2(p * vec2(5.5, 3.8));
+        float puffs = fbmC(p) + (brushDab - 0.5) * 0.09;
 
-        // Soft silver-gold moonlit top rim on Ghibli cumulus puffs
-        float topRim = smoothstep(0.36, 0.72, fbmC(p + vec2(0.0, -0.18))) * puffMask;
-        vec3 shadowCloud = vec3(0.09, 0.14, 0.28);
-        vec3 litRim = mix(vec3(0.74, 0.84, 0.98), mix(uColA, uColB, 0.35), 0.45);
-        vec3 col = mix(shadowCloud, litRim, clamp(topRim * 0.95 + vUv.y * 0.35, 0.0, 1.0));
+        // Crisp sculpted Miyazaki cel-cloud silhouette (not blurry digital fog!)
+        float puffMask = smoothstep(0.45, 0.58, puffs);
 
-        float alpha = clamp(puffMask * edgeX * edgeY * 0.36 * uVisibility, 0.0, 0.42);
+        // 3-tier Kazuo Oga impasto gouache cloud shelves: deep indigo belly -> periwinkle mid -> creamy moonlit crest
+        float upperPuff = fbmC(p + vec2(0.06, -0.22));
+        float midShelf = smoothstep(0.46, 0.62, upperPuff) * puffMask;
+        float crestRim = smoothstep(0.56, 0.72, upperPuff + vUv.y * 0.16) * puffMask;
+
+        vec3 bellyIndigo = vec3(0.08, 0.12, 0.26);
+        vec3 midPeriwinkle = mix(vec3(0.24, 0.34, 0.56), uColB * 0.62, 0.26);
+        vec3 moonlitCream = mix(vec3(0.95, 0.91, 0.80), uColA, 0.38);
+
+        vec3 col = mix(bellyIndigo, midPeriwinkle, midShelf);
+        col = mix(col, moonlitCream, crestRim * 0.88);
+        // Subtle gouache dry-brush pigment texture inside the clouds
+        col *= 0.93 + 0.14 * brushDab;
+
+        float alpha = clamp(puffMask * edgeX * edgeY * 0.48 * uVisibility, 0.0, 0.56);
         if (alpha < 0.004) discard;
         gl_FragColor = vec4(col, alpha);
       }

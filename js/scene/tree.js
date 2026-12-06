@@ -401,6 +401,7 @@ export function createTreeArchitecture({ scene, worldPivot, treeGroup, mirrorGro
         varying vec3 vCol;
         varying float vTwinkle;
         varying float vStarMask;
+        varying float vSeed;
 
         vec3 getPaletteColor(float r) {
           if (r < 0.5) return uPal0;
@@ -446,13 +447,13 @@ export function createTreeArchitecture({ scene, worldPivot, treeGroup, mirrorGro
 
           float twSpeed = aRole > 2.5 ? 3.8 : 2.2;
           float tw = 0.56 + 0.44 * sin(uTime * twSpeed + aSeed * 3.7);
-          vTwinkle = tw * ${isReflection ? '0.22' : '0.68'} * (0.72 + 0.28 * uShimmer + waveBand * 0.32 + uAudioPulse * 0.14);
+          vTwinkle = tw * ${isReflection ? '0.22' : '0.72'} * (0.72 + 0.28 * uShimmer + waveBand * 0.32 + uAudioPulse * 0.14);
           vCol = max(baseC, vec3(0.0));
           vStarMask = (aRole > 4.5 || waveBand > 0.50 || (aRole > 2.5 && mod(aSeed, 4.0) < 1.0)) ? 1.0 : 0.0;
+          vSeed = aSeed;
 
-          float pulseSize = 0.78 + 0.28 * tw + spiralWave * 0.10 * uShimmer + waveBand * 0.26 + uAudioPulse * 0.10;
-          float modeSizeBoost = mix(1.0, 2.35, uLightMode);
-          gl_PointSize = aSize * uPixelRatio * (1.0 / max(1.2, -mv.z)) * pulseSize * modeSizeBoost;
+          float pulseSize = 0.84 + 0.28 * tw + spiralWave * 0.10 * uShimmer + waveBand * 0.26 + uAudioPulse * 0.10;
+          gl_PointSize = aSize * uPixelRatio * (1.0 / max(1.2, -mv.z)) * pulseSize;
         }
       `,
       fragmentShader: `
@@ -460,27 +461,33 @@ export function createTreeArchitecture({ scene, worldPivot, treeGroup, mirrorGro
         varying vec3 vCol;
         varying float vTwinkle;
         varying float vStarMask;
+        varying float vSeed;
         void main() {
           vec2 uv = gl_PointCoord - 0.5;
           float d = length(uv) * 2.0;
           if (d > 1.0) discard;
 
+          // Seed-rotated organic hand-painted gouache brush-dab silhouette for foliage tufts
+          float ang = vSeed * 2.39996;
+          float ca = cos(ang);
+          float sa = sin(ang);
+          vec2 rotUv = vec2(uv.x * ca - uv.y * sa, uv.x * sa + uv.y * ca);
+          float dabEll = length(rotUv * vec2(1.75, 2.45));
+          float dabEdge = 1.0 - smoothstep(0.62, 1.02, dabEll + 0.08 * sin(atan(rotUv.y, rotUv.x) * 3.0 + vSeed));
+          // Subtle watercolor wet-edge pigment ring on foliage dabs
+          float pigmentPool = smoothstep(0.42, 0.78, dabEll) * (1.0 - smoothstep(0.78, 1.0, dabEll)) * 0.24;
+
           float core = exp(-d * d * 4.2);
-          float bokehRim = smoothstep(0.55, 0.82, d) * (1.0 - smoothstep(0.82, 1.0, d)) * 0.22;
           float crossX = exp(-abs(uv.y) * 26.0) * exp(-abs(uv.x) * 4.5);
           float crossY = exp(-abs(uv.x) * 26.0) * exp(-abs(uv.y) * 4.5);
-          float starShape = (crossX + crossY) * 0.68 * vStarMask;
+          float starShape = (crossX + crossY) * 0.70 * vStarMask;
 
-          float intensity = core + bokehRim + starShape;
-          vec3 darkCol = vCol * (1.08 + core * 0.45 + starShape * 0.60);
-          float darkAlpha = clamp(intensity * vTwinkle, 0.0, 0.94);
+          float dabShape = mix(dabEdge * 0.84 + pigmentPool + core * 0.32, core + starShape, vStarMask);
+          vec3 dabTint = vCol * (1.02 + core * 0.34 - pigmentPool * 0.22 + starShape * 0.64);
+          float alpha = clamp(dabShape * vTwinkle, 0.0, 0.94);
+          if (alpha < 0.01) discard;
 
-          float softTuft = 1.0 - smoothstep(0.18, 1.0, d);
-          vec3 richCol = pow(max(vCol, vec3(0.01)), vec3(1.38)) * (0.86 + softTuft * 0.18);
-          vec3 lightCol = mix(richCol, vCol * 0.94, vStarMask * 0.50);
-          float lightAlpha = clamp((softTuft * 0.78 + starShape * 0.55) * ${isReflection ? '0.20' : '0.92'}, 0.0, 0.95);
-
-          gl_FragColor = vec4(mix(darkCol, lightCol, uLightMode), mix(darkAlpha, lightAlpha, uLightMode));
+          gl_FragColor = vec4(dabTint, alpha);
         }
       `
     });

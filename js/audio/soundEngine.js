@@ -43,6 +43,58 @@ export function createSoundEngine({ onAudioPulse, onHarmonicShift } = {}) {
     return impulse;
   }
 
+  let iosSilentAudio = null;
+  let iosChannelUnlocked = false;
+  const isTouchDevice = typeof window !== 'undefined' && (
+    ('ontouchstart' in window) ||
+    (window.matchMedia && window.matchMedia('(pointer: coarse)').matches)
+  );
+
+  // Tiny valid 0.1s silent PCM WAV data URI to wake iOS CoreAudio Media Playback channel
+  // (lets Web Audio sound play on iPhone even when the physical Ring/Silent switch is ON!)
+  const SILENT_WAV_DATA_URI =
+    'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+
+  function enableMobilePlaybackChannel() {
+    try {
+      if (typeof navigator !== 'undefined' && navigator.audioSession && navigator.audioSession.type !== 'playback') {
+        navigator.audioSession.type = 'playback';
+      }
+    } catch (_) {}
+
+    if (iosChannelUnlocked) return;
+    try {
+      if (!iosSilentAudio) {
+        iosSilentAudio = document.createElement('audio');
+        iosSilentAudio.setAttribute('playsinline', '');
+        iosSilentAudio.setAttribute('webkit-playsinline', '');
+        iosSilentAudio.setAttribute('x-webkit-airplay', 'deny');
+        iosSilentAudio.preload = 'auto';
+        iosSilentAudio.loop = false;
+        iosSilentAudio.volume = 0.01;
+        iosSilentAudio.src = SILENT_WAV_DATA_URI;
+      }
+      const p = iosSilentAudio.play();
+      if (p && typeof p.then === 'function') {
+        p.then(() => {
+          iosChannelUnlocked = true;
+        }).catch(() => {});
+      } else {
+        iosChannelUnlocked = true;
+      }
+    } catch (_) {}
+  }
+
+  function kickWebAudioHardware(ac) {
+    try {
+      const buf = ac.createBuffer(1, 1, ac.sampleRate || 22050);
+      const src = ac.createBufferSource();
+      src.buffer = buf;
+      src.connect(ac.destination);
+      if (typeof src.start === 'function') src.start(0);
+    } catch (_) {}
+  }
+
   function syncAudioBlockedClass() {
     const blocked = enabled && (!ctx || ctx.state !== 'running');
     document.body.classList.toggle('audio-blocked', blocked);
@@ -50,13 +102,14 @@ export function createSoundEngine({ onAudioPulse, onHarmonicShift } = {}) {
 
   function notifyUnlocked() {
     syncAudioBlockedClass();
-    if (hasNotifiedUnlocked) return;
     if (ctx && ctx.state === 'running' && enabled) {
-      hasNotifiedUnlocked = true;
       setPadTarget(true);
-      unlockCallbacks.forEach((cb) => {
-        try { cb(); } catch (_) {}
-      });
+      if (!hasNotifiedUnlocked) {
+        hasNotifiedUnlocked = true;
+        unlockCallbacks.forEach((cb) => {
+          try { cb(); } catch (_) {}
+        });
+      }
     }
   }
 
@@ -68,10 +121,11 @@ export function createSoundEngine({ onAudioPulse, onHarmonicShift } = {}) {
 
       ctx.addEventListener('statechange', () => {
         if (ctx.state === 'running') {
-          removeResumeListeners();
+          if (!isTouchDevice || iosChannelUnlocked) removeResumeListeners();
           notifyUnlocked();
         } else {
           syncAudioBlockedClass();
+          if (enabled) attachResumeListeners();
         }
       });
 
@@ -84,7 +138,7 @@ export function createSoundEngine({ onAudioPulse, onHarmonicShift } = {}) {
       comp.connect(ctx.destination);
 
       masterBus = ctx.createGain();
-      masterBus.gain.value = 1.0;
+      masterBus.gain.value = isTouchDevice ? 1.32 : 1.05;
       masterBus.connect(comp);
 
       // Concert-hall Convolution Reverb
@@ -223,7 +277,15 @@ export function createSoundEngine({ onAudioPulse, onHarmonicShift } = {}) {
     syncAudioBlockedClass();
   }
 
-  const GESTURE_EVENTS = ['pointerdown', 'touchstart', 'keydown', 'click'];
+  const GESTURE_EVENTS = ['touchstart', 'touchend', 'pointerdown', 'click', 'keydown'];
+
+  function attachResumeListeners() {
+    if (resumeListenersAttached) return;
+    resumeListenersAttached = true;
+    GESTURE_EVENTS.forEach((evt) => {
+      window.addEventListener(evt, handleFirstGestureResume, { capture: true, passive: true });
+    });
+  }
 
   function removeResumeListeners() {
     if (!resumeListenersAttached) return;
@@ -235,35 +297,38 @@ export function createSoundEngine({ onAudioPulse, onHarmonicShift } = {}) {
 
   function handleFirstGestureResume() {
     if (!enabled) return;
+    enableMobilePlaybackChannel();
     const a = ensureCtx();
     if (!a) return;
+    kickWebAudioHardware(a);
     if (a.state === 'running') {
-      removeResumeListeners();
+      if (!isTouchDevice || iosChannelUnlocked) removeResumeListeners();
       notifyUnlocked();
       return;
     }
-    if (a.state === 'suspended') {
+    if (a.state !== 'running') {
       a.resume().then(() => {
         if (a.state === 'running') {
-          removeResumeListeners();
+          if (!isTouchDevice || iosChannelUnlocked) removeResumeListeners();
           notifyUnlocked();
         }
       }).catch(() => {});
     }
   }
 
-  // Default ON: attempt immediate autoplay on load; if browser autoplay policy suspends AudioContext,
-  // unlock silently on the first valid user activation and trigger onAudioUnlocked()!
+  // Default ON: attempt immediate autoplay on load; on mobile/iOS/WeChat, unlock both
+  // the CoreAudio media-playback channel & Web Audio hardware on the very first touch/click!
   function initAutoAudio() {
     const ac = ensureCtx();
     syncIcon();
     if (!ac) return;
+    if (isTouchDevice) attachResumeListeners();
     if (ac.state === 'running') {
       notifyUnlocked();
     } else {
       ac.resume().then(() => {
         if (ac.state === 'running') {
-          removeResumeListeners();
+          if (!isTouchDevice || iosChannelUnlocked) removeResumeListeners();
           notifyUnlocked();
         } else {
           syncAudioBlockedClass();
@@ -271,11 +336,30 @@ export function createSoundEngine({ onAudioPulse, onHarmonicShift } = {}) {
       }).catch(() => {
         syncAudioBlockedClass();
       });
-      resumeListenersAttached = true;
-      GESTURE_EVENTS.forEach((evt) => {
-        window.addEventListener(evt, handleFirstGestureResume, { capture: true, passive: true });
-      });
+      attachResumeListeners();
     }
+
+    // Recover gracefully when iOS Safari puts AudioContext into 'interrupted' after app switch / screen lock
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && enabled) {
+        if (!ctx || ctx.state !== 'running') {
+          attachResumeListeners();
+          if (ctx) {
+            ctx.resume().then(() => {
+              if (ctx.state === 'running') notifyUnlocked();
+            }).catch(() => {});
+          }
+          syncAudioBlockedClass();
+        }
+      }
+    });
+
+    // WeChat built-in browser auto-unlock hook
+    document.addEventListener('WeixinJSBridgeReady', () => {
+      if (!enabled) return;
+      enableMobilePlaybackChannel();
+      unlockAndEnable();
+    }, false);
   }
   initAutoAudio();
 
@@ -294,15 +378,17 @@ export function createSoundEngine({ onAudioPulse, onHarmonicShift } = {}) {
 
   function unlockAndEnable() {
     if (!enabled) return;
+    enableMobilePlaybackChannel();
     const ac = ensureCtx();
     if (!ac) return;
+    kickWebAudioHardware(ac);
     if (ac.state === 'running') {
-      removeResumeListeners();
+      if (!isTouchDevice || iosChannelUnlocked) removeResumeListeners();
       notifyUnlocked();
-    } else if (ac.state === 'suspended') {
+    } else {
       ac.resume().then(() => {
         if (ac.state === 'running') {
-          removeResumeListeners();
+          if (!isTouchDevice || iosChannelUnlocked) removeResumeListeners();
           notifyUnlocked();
         }
       }).catch(() => {});
@@ -317,9 +403,11 @@ export function createSoundEngine({ onAudioPulse, onHarmonicShift } = {}) {
       cancelQuantizedQueue();
       setPadTarget(false);
     } else if (ac) {
-      if (ac.state === 'suspended') {
+      enableMobilePlaybackChannel();
+      kickWebAudioHardware(ac);
+      if (ac.state !== 'running') {
         ac.resume().then(() => {
-          removeResumeListeners();
+          if (!isTouchDevice || iosChannelUnlocked) removeResumeListeners();
           if (enabled) {
             notifyUnlocked();
             playFoley('reveal');

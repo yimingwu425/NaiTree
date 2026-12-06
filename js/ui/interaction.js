@@ -49,6 +49,7 @@ export function setupInteraction({
   let lastPointerY = 0;
   let lastWakeMoveMs = 0;
   let introCanceledOnDown = false;
+  let isTouchBrushing = false;
 
   function updateNDC(clientX, clientY) {
     pointerNDC.x = (clientX / window.innerWidth) * 2 - 1;
@@ -158,7 +159,7 @@ export function setupInteraction({
     controls.setAtelierOpen(false);
 
     if (state.introActive) {
-      // If browser autoplay policy had muted sound, let this first tap wake the music without cutting the Earth opening!
+      // If browser autoplay policy had muted sound, let this first tap wake the music without cutting the cosmic opening!
       if (wasAudioSuspended) {
         introCanceledOnDown = true;
         return;
@@ -183,6 +184,20 @@ export function setupInteraction({
     raycaster.setFromCamera(pointerNDC, camera);
     const picked = !state.sitPovActive ? findFrontMochiHit() : null;
     if (picked) {
+      // On touchscreens, touching a Nailong starts silky harp-style finger brushing across the tree!
+      if (e.pointerType === 'touch') {
+        isTouchBrushing = true;
+        lastHoveredMochi = picked;
+        constellations.focusTouchMochi(picked, { burst: true, hold: 2.2, hover: true });
+        picked.squishVel -= 2.8;
+        picked.hoverGlow = 1.0;
+        if (!state.autoConcert) {
+          const pan = clamp(pointerNDC.x * 0.8, -0.8, 0.8);
+          sound.requestQuantizedTimeMachineStep(picked, pan, handleQuantizedNoteFired);
+        }
+        return;
+      }
+
       state.draggedMochi = picked;
       picked.isDragged = true;
       const wp = new THREE.Vector3();
@@ -215,6 +230,21 @@ export function setupInteraction({
     raycaster.setFromCamera(pointerNDC, camera);
     if (raycaster.ray.intersectPlane(forcePlane, forceHit)) {
       state.pointerWorld3D.lerp(forceHit, 0.35);
+    }
+
+    if (isTouchBrushing) {
+      const brushed = findFrontMochiHit();
+      if (brushed) {
+        constellations.focusTouchMochi(brushed, { burst: false, hold: 1.6, hover: true });
+        if (!state.autoConcert && brushed !== lastHoveredMochi) {
+          lastHoveredMochi = brushed;
+          brushed.squishVel -= 2.0;
+          brushed.hoverGlow = 1.0;
+          const pan = clamp(pointerNDC.x * 0.8, -0.8, 0.8);
+          sound.requestQuantizedTimeMachineStep(brushed, pan, handleQuantizedNoteFired);
+        }
+      }
+      return;
     }
 
     if (state.draggedMochi) {
@@ -285,6 +315,13 @@ export function setupInteraction({
 
   window.addEventListener('pointerup', (e) => {
     container.classList.remove('dragging');
+
+    if (isTouchBrushing) {
+      isTouchBrushing = false;
+      constellations.clearHoverTouch();
+      lastHoveredMochi = null;
+      return;
+    }
 
     if (state.draggedMochi) {
       const m = state.draggedMochi;
@@ -389,6 +426,19 @@ export function setupInteraction({
         }
       }
     }
+  });
+
+  window.addEventListener('pointercancel', () => {
+    container.classList.remove('dragging');
+    isTouchBrushing = false;
+    if (state.draggedMochi) {
+      state.draggedMochi.isDragged = false;
+      state.draggedMochi = null;
+      tetherLine.visible = false;
+    }
+    state.isDraggingScene = false;
+    constellations.clearHoverTouch();
+    lastHoveredMochi = null;
   });
 
   container.addEventListener('wheel', (e) => {

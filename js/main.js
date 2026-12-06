@@ -6,19 +6,19 @@ import {
   createInitialState,
   createPaletteTargets
 } from './config.js?v=6';
-import { createSoundEngine } from './audio/soundEngine.js?v=5';
-import { createPostFX } from './scene/postfx.js?v=3';
+import { createSoundEngine } from './audio/soundEngine.js?v=7';
+import { createPostFX } from './scene/postfx.js?v=7';
 import { createMochiAtlas } from './scene/mochiAtlas.js';
-import { createEnvironment } from './scene/environment.js';
-import { createDreamscape } from './scene/dreamscape.js?v=6';
+import { createEnvironment } from './scene/environment.js?v=7';
+import { createDreamscape } from './scene/dreamscape.js?v=7';
 import { createEarthIntro } from './scene/earthIntro.js?v=6';
-import { createTreeArchitecture } from './scene/tree.js?v=6';
+import { createTreeArchitecture } from './scene/tree.js?v=7';
 import { createEffectsSystem } from './scene/effects.js';
-import { createMochiSystem } from './scene/mochiSystem.js?v=6';
+import { createMochiSystem } from './scene/mochiSystem.js?v=7';
 import { createConstellationSystem } from './scene/constellations.js?v=4';
 import { setupControls } from './ui/controls.js?v=6';
 import { setupModals } from './ui/modals.js?v=6';
-import { setupInteraction } from './ui/interaction.js?v=6';
+import { setupInteraction } from './ui/interaction.js?v=7';
 
 function bootstrap() {
   const container = document.getElementById('canvasContainer');

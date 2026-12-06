@@ -123,15 +123,32 @@ export function createMochiSystem({
         uniform float uCamYaw;
         varying vec2 vUv;
 
-        vec4 sampleCell(float idx, float flip) {
+        vec4 sampleCellAt(float idx, float flip, vec2 uvIn) {
           float c = mod(idx, 3.0);
           float r = floor(idx / 3.0);
-          vec2 local = vec2(vUv.x, 1.0 - vUv.y);
+          vec2 local = vec2(uvIn.x, 1.0 - uvIn.y);
           if (flip > 0.5 && idx > 0.5 && idx < 7.5) {
             local.x = 1.0 - local.x;
           }
           local = clamp(local, vec2(0.004), vec2(0.996));
           return texture2D(uAtlas, (vec2(c, r) + local) / 3.0);
+        }
+
+        float hashM(vec2 p) {
+          vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+          p3 += dot(p3, p3.yzx + 33.33);
+          return fract((p3.x + p3.y) * p3.z);
+        }
+
+        float gouacheGrain(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          return mix(
+            mix(hashM(i), hashM(i + vec2(1.0, 0.0)), f.x),
+            mix(hashM(i + vec2(0.0, 1.0)), hashM(i + vec2(1.0, 1.0)), f.x),
+            f.y
+          );
         }
 
         void main() {
@@ -142,61 +159,98 @@ export function createMochiSystem({
           float idx1 = clamp(idx0 + 1.0, 0.0, 8.0);
           float frac = smoothstep(0.0, 1.0, uAngleIdx - idx0);
 
-          vec4 colA = sampleCell(idx0, uFlipX);
-          vec4 colB = sampleCell(idx1, uFlipX);
+          vec4 colA = sampleCellAt(idx0, uFlipX, vUv);
+          vec4 colB = sampleCellAt(idx1, uFlipX, vUv);
           vec4 texel = mix(colA, colB, frac);
 
-          if (texel.a < 0.06) discard;
+          // 1. Hand-drawn warm umber ink outline around the Nailong silhouette (G-pen / cel ink line!)
+          float brushWobble = 0.85 + 0.30 * gouacheGrain(vUv * 14.0);
+          float inkStep = 0.0135 * brushWobble;
+          float nA = max(
+            max(sampleCellAt(idx0, uFlipX, vUv + vec2(inkStep, 0.0)).a, sampleCellAt(idx0, uFlipX, vUv - vec2(inkStep, 0.0)).a),
+            max(sampleCellAt(idx0, uFlipX, vUv + vec2(0.0, inkStep)).a, sampleCellAt(idx0, uFlipX, vUv - vec2(0.0, inkStep)).a)
+          );
+          float nB = max(
+            max(sampleCellAt(idx1, uFlipX, vUv + vec2(inkStep, 0.0)).a, sampleCellAt(idx1, uFlipX, vUv - vec2(inkStep, 0.0)).a),
+            max(sampleCellAt(idx1, uFlipX, vUv + vec2(0.0, inkStep)).a, sampleCellAt(idx1, uFlipX, vUv - vec2(0.0, inkStep)).a)
+          );
+          float neighborAlpha = mix(nA, nB, frac);
+          float minNeighborA = min(
+            min(sampleCellAt(idx0, uFlipX, vUv + vec2(inkStep, 0.0)).a, sampleCellAt(idx0, uFlipX, vUv - vec2(inkStep, 0.0)).a),
+            min(sampleCellAt(idx0, uFlipX, vUv + vec2(0.0, inkStep)).a, sampleCellAt(idx0, uFlipX, vUv - vec2(0.0, inkStep)).a)
+          );
 
-          // 1. Procedural 3D Soft-Body Dome Normal for MatCap & Subsurface Jelly Shading
+          float combinedAlpha = max(texel.a, neighborAlpha * 0.88);
+          if (combinedAlpha < 0.06) discard;
+
+          // Inner + outer hand-inked silhouette contour in warm chestnut sepia ink (#3b2217)
+          float outerOutline = smoothstep(0.08, 0.55, neighborAlpha) * (1.0 - smoothstep(0.18, 0.62, texel.a));
+          float innerContour = smoothstep(0.15, 0.68, texel.a) * (1.0 - smoothstep(0.32, 0.82, minNeighborA));
+          float inkOutlineMask = clamp(outerOutline + innerContour * 0.65, 0.0, 1.0);
+
+          // 2. Soft Procedural 3D Volume Normal for Miyazaki Hand-Painted Cel Shading
           vec2 centered = (vUv - vec2(0.5, 0.48)) * vec2(2.12, 1.98);
           float r2 = dot(centered, centered);
           float rad = clamp(sqrt(r2), 0.0, 1.0);
           vec3 N = normalize(vec3(centered.x * 0.78, centered.y * 0.72, sqrt(max(0.08, 1.0 - min(r2, 0.92)))));
           vec3 V = vec3(0.0, 0.0, 1.0);
 
-          // Avoid washing out jet-black pupils/face details: detect dark ink regions
+          // Preserve crisp hand-drawn dark pupils & mouth ink
           float texLuma = dot(texel.rgb, vec3(0.299, 0.587, 0.114));
           float bodyMask = smoothstep(0.14, 0.38, texLuma);
 
-          // 2. Real-Time Orbiting Studio MatCap Specular Sheen (glides softly as tree rotates!)
-          vec3 keyDir = normalize(vec3(0.36 + sin(uCamYaw) * 0.25, 0.62, 0.72));
+          // 3. Tactile Gouache Paper & Sable-Brush Texture across the character body
+          float brushTex = gouacheGrain(vUv * vec2(22.0, 18.0)) * 0.65 + gouacheGrain(vUv * vec2(48.0, 44.0)) * 0.35;
+          float paperTooth = (brushTex - 0.5) * 0.095 * bodyMask;
+
+          // 4. Stepped 3-Tone Studio Ghibli Cel-Animation Ramp (warm honey highlight -> golden mid -> soft periwinkle-ochre shadow)
+          vec3 keyDir = normalize(vec3(0.34 + sin(uCamYaw) * 0.22, 0.64, 0.68));
+          float ndl = dot(N, keyDir) + (brushTex - 0.5) * 0.14;
+          float celMid = smoothstep(0.04, 0.26, ndl);
+          float celHigh = smoothstep(0.54, 0.72, ndl);
+
+          vec3 shadowTint = mix(vec3(0.76, 0.70, 0.84), vec3(0.88, 0.82, 0.78), uHoverGlow * 0.5);
+          vec3 midTint = vec3(1.01, 0.98, 0.94);
+          vec3 highTint = vec3(1.10, 1.07, 0.98);
+          vec3 celTint = mix(shadowTint, midTint, celMid);
+          celTint = mix(celTint, highTint, celHigh * 0.55);
+
+          // Soft hand-painted oval gouache highlight (replaces harsh plastic specular)
           vec3 halfKey = normalize(keyDir + V);
-          float specBroad = pow(max(0.0, dot(N, halfKey)), 14.0) * 0.14;
-          float specGloss = pow(max(0.0, dot(N, halfKey)), 52.0) * (0.24 + uMacroJelly * 0.26);
+          float paintedHighlight = smoothstep(0.86, 0.94, dot(N, halfKey) + (brushTex - 0.5) * 0.05) * (0.14 + uMacroJelly * 0.12);
 
-          // 3. Subsurface Gummy / Jelly Translucency (SSS) — intensifies in Macro close-up & when singing!
-          float fresnel = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 2.35);
-          float jellyAmt = clamp(0.22 + uMacroJelly * 0.68 + uHoverGlow * 0.42 + uGuideGlow * 0.35, 0.0, 1.2);
-          vec3 sssTint = mix(vec3(1.0, 0.76, 0.36), uRimColorA, 0.35);
-          vec3 sssGlow = sssTint * fresnel * jellyAmt * (0.34 * bodyMask) * mix(1.0, 0.58, uLightMode);
+          // 5. Gentle Warm Lantern Subsurface & Breathing Belly Glow (storybook firefly warmth)
+          float fresnel = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 2.15);
+          float warmAmt = clamp(0.18 + uMacroJelly * 0.40 + uHoverGlow * 0.38 + uGuideGlow * 0.34, 0.0, 1.0);
+          vec3 sssTint = mix(vec3(1.0, 0.80, 0.44), uRimColorA, 0.34);
+          vec3 sssGlow = sssTint * fresnel * warmAmt * (0.28 * bodyMask);
 
-          // 4. Internal Breathing Heartbeat Core Luminescence (warm belly glow on music & guide pulse)
           float bellyDist = length((vUv - vec2(0.5, 0.38)) * vec2(2.4, 2.2));
-          float coreBreath = exp(-bellyDist * bellyDist * 2.6) * (0.04 + 0.025 * sin(uTime * 2.4) + uHoverGlow * 0.24 + uGuideGlow * 0.22);
-          vec3 innerLum = mix(vec3(1.0, 0.90, 0.58), uRimColorA, 0.35) * coreBreath * bodyMask;
+          float coreBreath = exp(-bellyDist * bellyDist * 2.5) * (0.045 + 0.025 * sin(uTime * 2.4) + uHoverGlow * 0.24 + uGuideGlow * 0.22);
+          vec3 innerLum = mix(vec3(1.0, 0.92, 0.62), uRimColorA, 0.32) * coreBreath * bodyMask;
 
-          // 5. Soft Grounded Bottom Contact Shadow Occlusion for 3D sculptural depth
-          float bottomAO = mix(1.0, 0.87, smoothstep(0.74, 0.98, v) * (1.0 - uHoverGlow * 0.5));
-
-          // 6. Palette Aurora Fresnel Rim + Starlight Guide Lantern Halo
-          float rimMask = smoothstep(0.62, 0.98, rad) * (0.08 + uHoverGlow * 0.30 + uGuideGlow * 0.42);
+          // 6. Soft Watercolor Bottom Shading + Starlight Rim Halo
+          float bottomAO = mix(1.0, 0.86, smoothstep(0.72, 0.98, v) * (1.0 - uHoverGlow * 0.45));
+          float rimMask = smoothstep(0.60, 0.96, rad) * (0.09 + uHoverGlow * 0.30 + uGuideGlow * 0.40);
           vec3 rimTint = mix(uRimColorA, uRimColorB, smoothstep(-0.6, 0.6, centered.x));
-          vec3 studioRim = mix(rimTint, vec3(0.32, 0.54, 0.92), uLightMode * 0.45);
-          vec3 guideCol = vec3(1.0, 0.91, 0.58) * (uGuideGlow * (0.14 + fresnel * 0.38));
+          vec3 guideCol = vec3(1.0, 0.92, 0.62) * (uGuideGlow * (0.15 + fresnel * 0.36));
 
-          vec3 baseCol = texel.rgb * mix(0.92, 0.98, uLightMode) * bottomAO;
+          vec3 baseCol = texel.rgb * mix(vec3(1.0), celTint, bodyMask * 0.88) * bottomAO;
+          baseCol += vec3(paperTooth);
+
           vec3 lit = baseCol
             + sssGlow
             + innerLum
-            + studioRim * rimMask * mix(1.0, 0.55, uLightMode)
+            + rimTint * rimMask
             + guideCol
-            + vec3(1.0, 0.99, 0.95) * ((specBroad + specGloss) * bodyMask * mix(0.95, 0.65, uLightMode))
-            + vec3(1.0, 0.98, 0.92) * (uHoverGlow * 0.08 * bodyMask);
+            + vec3(1.0, 0.97, 0.88) * (paintedHighlight * bodyMask)
+            + vec3(1.0, 0.97, 0.90) * (uHoverGlow * 0.08 * bodyMask);
 
-          // In Macro Close-Up, gently soften outer jelly silhouette alpha for translucent gummy edge feel
-          float jellyAlpha = texel.a * (1.0 - fresnel * uMacroJelly * 0.14 * bodyMask);
-          gl_FragColor = vec4(lit, clamp(jellyAlpha, 0.0, 1.0));
+          // Blend warm chestnut-umber hand-inked anime outline along the silhouette edge
+          vec3 warmUmberInk = mix(vec3(0.22, 0.13, 0.09), vec3(0.42, 0.28, 0.16), uGuideGlow * 0.55 + uHoverGlow * 0.35);
+          vec3 finalCol = mix(lit, warmUmberInk, inkOutlineMask * 0.86);
+
+          gl_FragColor = vec4(finalCol, clamp(combinedAlpha, 0.0, 1.0));
         }
       `
     });
