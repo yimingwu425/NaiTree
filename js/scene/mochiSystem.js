@@ -31,10 +31,23 @@ export function createMochiSystem({
 
   const sharedMochiRimA = { value: new THREE.Color(initPal.auroraA) };
   const sharedMochiRimB = { value: new THREE.Color(initPal.auroraB) };
+  const sharedMochiStarPos = { value: new THREE.Vector3(0, STAR_HOME_Y, 0) };
+  const sharedMochiStarColor = { value: new THREE.Color('#ffe498') };
   const sharedMochiLightMode = { value: state.lightModeBlend };
   const sharedMochiMacroJelly = { value: 0.0 };
   const sharedMochiTime = { value: 0.0 };
   const sharedMochiCamYaw = { value: 0.0 };
+
+  // Cream-yellow, honey-orange, and caramel natural glaze variations so 64 Nailongs aren't identical stickers
+  const MOCHI_WARM_PALETTE = [
+    new THREE.Color('#fff4c4'), // 奶黄 cream yellow
+    new THREE.Color('#ffe29c'), // 暖黄 warm custard
+    new THREE.Color('#ffc97c'), // 蜜橙 honey orange
+    new THREE.Color('#f4b46c'), // 浅焦糖 soft caramel
+    new THREE.Color('#e8a360'), // 焦糖 caramel
+    new THREE.Color('#ffd68a')  // 蜂蜜 honey gold
+  ];
+  const GOLDEN_MOCHI_INDEX = 37;
 
   // Invisible conical tree core occluder: blocks raycasts from passing through the tree onto back-side Nailongs!
   const treeOccluderMesh = new THREE.Mesh(
@@ -44,16 +57,16 @@ export function createMochiSystem({
   treeOccluderMesh.position.y = TREE_BASE_Y + TREE_HEIGHT * 0.48;
   treeGroup.add(treeOccluderMesh);
 
-  const mochiQuadGeo = new THREE.PlaneGeometry(0.76, 0.78, 10, 18);
+  const mochiQuadGeo = new THREE.PlaneGeometry(0.76, 0.78, 8, 14);
   mochiQuadGeo.translate(0, -0.36, 0);
 
-  const goldThreadMat = new THREE.MeshStandardMaterial({ color: 0xf8ce46, metalness: 0.78, roughness: 0.22 });
-  const claspRingGeo = new THREE.TorusGeometry(0.026, 0.006, 8, 14);
-  const threadGeo = new THREE.CylinderGeometry(0.005, 0.005, 0.14, 6);
+  const goldThreadMat = new THREE.MeshStandardMaterial({ color: 0xdcb45c, metalness: 0.72, roughness: 0.30 });
+  const claspRingGeo = new THREE.TorusGeometry(0.024, 0.0055, 6, 12);
+  const threadGeo = new THREE.CylinderGeometry(0.0045, 0.0045, 0.14, 5);
   const hitSphereGeo = new THREE.SphereGeometry(0.36, 8, 8);
   const hitHiddenMat = new THREE.MeshBasicMaterial({ visible: false });
 
-  function createMochiShaderMaterial() {
+  function createMochiShaderMaterial(mochiTintCol, isGolden = false) {
     return new THREE.ShaderMaterial({
       transparent: true,
       side: THREE.DoubleSide,
@@ -70,8 +83,13 @@ export function createMochiSystem({
         uClipTopV: { value: 0.0 },
         uHoverGlow: { value: 0.0 },
         uGuideGlow: { value: 0.0 },
+        uColorTint: { value: mochiTintCol.clone() },
+        uIsGolden: { value: isGolden ? 1.0 : 0.0 },
+        uStarDirLocal: { value: new THREE.Vector3(0.0, 0.92, 0.38) },
+        uStarFalloff: { value: 0.55 },
         uRimColorA: sharedMochiRimA,
         uRimColorB: sharedMochiRimB,
+        uStarColor: sharedMochiStarColor,
         uLightMode: sharedMochiLightMode,
         uMacroJelly: sharedMochiMacroJelly,
         uTime: sharedMochiTime,
@@ -89,7 +107,7 @@ export function createMochiSystem({
           vec3 p = position;
 
           float bell = 0.45 + 0.75 * sin(v * 3.14159265);
-          float stretchY = clamp(1.0 + uSquish * 0.34 * bell, 0.64, 1.42);
+          float stretchY = clamp(1.0 + uSquish * 0.34 * bell, 0.64, 1.44);
           float scaleX = 1.0 / sqrt(stretchY);
 
           if (uCrownPinch > 0.001 && v < 0.24) {
@@ -115,12 +133,15 @@ export function createMochiSystem({
         uniform float uClipTopV;
         uniform float uHoverGlow;
         uniform float uGuideGlow;
+        uniform vec3 uColorTint;
+        uniform float uIsGolden;
+        uniform vec3 uStarDirLocal;
+        uniform float uStarFalloff;
         uniform vec3 uRimColorA;
         uniform vec3 uRimColorB;
-        uniform float uLightMode;
+        uniform vec3 uStarColor;
         uniform float uMacroJelly;
         uniform float uTime;
-        uniform float uCamYaw;
         varying vec2 vUv;
 
         vec4 sampleCellAt(float idx, float flip, vec2 uvIn) {
@@ -132,23 +153,6 @@ export function createMochiSystem({
           }
           local = clamp(local, vec2(0.004), vec2(0.996));
           return texture2D(uAtlas, (vec2(c, r) + local) / 3.0);
-        }
-
-        float hashM(vec2 p) {
-          vec3 p3 = fract(vec3(p.xyx) * 0.1031);
-          p3 += dot(p3, p3.yzx + 33.33);
-          return fract((p3.x + p3.y) * p3.z);
-        }
-
-        float gouacheGrain(vec2 p) {
-          vec2 i = floor(p);
-          vec2 f = fract(p);
-          f = f * f * (3.0 - 2.0 * f);
-          return mix(
-            mix(hashM(i), hashM(i + vec2(1.0, 0.0)), f.x),
-            mix(hashM(i + vec2(0.0, 1.0)), hashM(i + vec2(1.0, 1.0)), f.x),
-            f.y
-          );
         }
 
         void main() {
@@ -163,92 +167,69 @@ export function createMochiSystem({
           vec4 colB = sampleCellAt(idx1, uFlipX, vUv);
           vec4 texel = mix(colA, colB, frac);
 
-          // 1. Hand-drawn warm umber ink outline around the Nailong silhouette (G-pen / cel ink line!)
-          float brushWobble = 0.85 + 0.30 * gouacheGrain(vUv * 14.0);
-          float inkStep = 0.0135 * brushWobble;
+          // Crisp warm sepia-indigo ink outline (4-tap fast edge detect)
+          float inkStep = 0.0125;
           float nA = max(
             max(sampleCellAt(idx0, uFlipX, vUv + vec2(inkStep, 0.0)).a, sampleCellAt(idx0, uFlipX, vUv - vec2(inkStep, 0.0)).a),
             max(sampleCellAt(idx0, uFlipX, vUv + vec2(0.0, inkStep)).a, sampleCellAt(idx0, uFlipX, vUv - vec2(0.0, inkStep)).a)
           );
-          float nB = max(
-            max(sampleCellAt(idx1, uFlipX, vUv + vec2(inkStep, 0.0)).a, sampleCellAt(idx1, uFlipX, vUv - vec2(inkStep, 0.0)).a),
-            max(sampleCellAt(idx1, uFlipX, vUv + vec2(0.0, inkStep)).a, sampleCellAt(idx1, uFlipX, vUv - vec2(0.0, inkStep)).a)
-          );
-          float neighborAlpha = mix(nA, nB, frac);
-          float minNeighborA = min(
-            min(sampleCellAt(idx0, uFlipX, vUv + vec2(inkStep, 0.0)).a, sampleCellAt(idx0, uFlipX, vUv - vec2(inkStep, 0.0)).a),
-            min(sampleCellAt(idx0, uFlipX, vUv + vec2(0.0, inkStep)).a, sampleCellAt(idx0, uFlipX, vUv - vec2(0.0, inkStep)).a)
-          );
-
-          float combinedAlpha = max(texel.a, neighborAlpha * 0.88);
+          float combinedAlpha = max(texel.a, nA * 0.85);
           if (combinedAlpha < 0.06) discard;
+          float outerOutline = smoothstep(0.08, 0.52, nA) * (1.0 - smoothstep(0.18, 0.60, texel.a));
 
-          // Inner + outer hand-inked silhouette contour in warm chestnut sepia ink (#3b2217)
-          float outerOutline = smoothstep(0.08, 0.55, neighborAlpha) * (1.0 - smoothstep(0.18, 0.62, texel.a));
-          float innerContour = smoothstep(0.15, 0.68, texel.a) * (1.0 - smoothstep(0.32, 0.82, minNeighborA));
-          float inkOutlineMask = clamp(outerOutline + innerContour * 0.65, 0.0, 1.0);
-
-          // 2. Soft Procedural 3D Volume Normal for Miyazaki Hand-Painted Cel Shading
+          // Procedural spherical 3D volume normal for authentic single-source starlight shading
           vec2 centered = (vUv - vec2(0.5, 0.48)) * vec2(2.12, 1.98);
           float r2 = dot(centered, centered);
-          float rad = clamp(sqrt(r2), 0.0, 1.0);
-          vec3 N = normalize(vec3(centered.x * 0.78, centered.y * 0.72, sqrt(max(0.08, 1.0 - min(r2, 0.92)))));
+          vec3 N = normalize(vec3(centered.x * 0.82, centered.y * 0.78, sqrt(max(0.08, 1.0 - min(r2, 0.92)))));
           vec3 V = vec3(0.0, 0.0, 1.0);
 
-          // Preserve crisp hand-drawn dark pupils & mouth ink
+          // Keep eyes & mouth ink sharp (low luma)
           float texLuma = dot(texel.rgb, vec3(0.299, 0.587, 0.114));
-          float bodyMask = smoothstep(0.14, 0.38, texLuma);
+          float bodyMask = smoothstep(0.14, 0.36, texLuma);
 
-          // 3. Tactile Gouache Paper & Sable-Brush Texture across the character body
-          float brushTex = gouacheGrain(vUv * vec2(22.0, 18.0)) * 0.65 + gouacheGrain(vUv * vec2(48.0, 44.0)) * 0.35;
-          float paperTooth = (brushTex - 0.5) * 0.095 * bodyMask;
+          // Apply per-Nailong cream / honey / caramel color variation
+          vec3 tintedBody = texel.rgb * mix(vec3(1.0), uColorTint, bodyMask * 0.92);
 
-          // 4. Stepped 3-Tone Studio Ghibli Cel-Animation Ramp (warm honey highlight -> golden mid -> soft periwinkle-ochre shadow)
-          vec3 keyDir = normalize(vec3(0.34 + sin(uCamYaw) * 0.22, 0.64, 0.68));
-          float ndl = dot(N, keyDir) + (brushTex - 0.5) * 0.14;
-          float celMid = smoothstep(0.04, 0.26, ndl);
-          float celHigh = smoothstep(0.54, 0.72, ndl);
+          // Single Primary Light Source: Top Bethlehem Star!
+          // Side facing the Star receives warm golden key & rim; opposite side sinks into deep blue-hour shadow!
+          vec3 L = normalize(uStarDirLocal);
+          float ndl = dot(N, L);
+          float starKey = smoothstep(-0.12, 0.65, ndl);
+          float fresnel = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 2.2);
+          float starFacingRim = fresnel * smoothstep(-0.05, 0.72, ndl) * (0.45 + uStarFalloff * 0.75);
 
-          vec3 shadowTint = mix(vec3(0.76, 0.70, 0.84), vec3(0.88, 0.82, 0.78), uHoverGlow * 0.5);
-          vec3 midTint = vec3(1.01, 0.98, 0.94);
-          vec3 highTint = vec3(1.10, 1.07, 0.98);
-          vec3 celTint = mix(shadowTint, midTint, celMid);
-          celTint = mix(celTint, highTint, celHigh * 0.55);
+          // Deep cobalt-indigo blue-hour shadow on back/bottom side (creates dramatic light-dark depth!)
+          vec3 blueHourShadow = vec3(0.28, 0.37, 0.62);
+          vec3 warmStarLit = mix(vec3(0.76, 0.78, 0.86), vec3(1.04, 0.97, 0.84), 0.42 + uStarFalloff * 0.58);
+          vec3 shade = mix(blueHourShadow, warmStarLit, starKey);
 
-          // Soft hand-painted oval gouache highlight (replaces harsh plastic specular)
-          vec3 halfKey = normalize(keyDir + V);
-          float paintedHighlight = smoothstep(0.86, 0.94, dot(N, halfKey) + (brushTex - 0.5) * 0.05) * (0.14 + uMacroJelly * 0.12);
+          // Gently lift brightness ONLY when actively touched, played, or guided
+          float activeBoost = clamp(uHoverGlow * 0.88 + uGuideGlow * 0.45, 0.0, 1.1);
+          shade = mix(shade, vec3(1.12, 1.06, 0.94), activeBoost * 0.68);
 
-          // 5. Gentle Warm Lantern Subsurface & Breathing Belly Glow (storybook firefly warmth)
-          float fresnel = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 2.15);
-          float warmAmt = clamp(0.18 + uMacroJelly * 0.40 + uHoverGlow * 0.38 + uGuideGlow * 0.34, 0.0, 1.0);
-          vec3 sssTint = mix(vec3(1.0, 0.80, 0.44), uRimColorA, 0.34);
-          vec3 sssGlow = sssTint * fresnel * warmAmt * (0.28 * bodyMask);
+          float bottomAO = mix(1.0, 0.72, smoothstep(0.66, 0.98, v) * (1.0 - activeBoost * 0.55));
+          vec3 lit = tintedBody * mix(vec3(1.0), shade, bodyMask * 0.92) * bottomAO;
 
-          float bellyDist = length((vUv - vec2(0.5, 0.38)) * vec2(2.4, 2.2));
-          float coreBreath = exp(-bellyDist * bellyDist * 2.5) * (0.045 + 0.025 * sin(uTime * 2.4) + uHoverGlow * 0.24 + uGuideGlow * 0.22);
-          vec3 innerLum = mix(vec3(1.0, 0.92, 0.62), uRimColorA, 0.32) * coreBreath * bodyMask;
+          // Warm golden rim light on the star-facing silhouette edge
+          lit += uStarColor * (starFacingRim * 0.56 * bodyMask);
 
-          // 6. Soft Watercolor Bottom Shading + Starlight Rim Halo
-          float bottomAO = mix(1.0, 0.86, smoothstep(0.72, 0.98, v) * (1.0 - uHoverGlow * 0.45));
-          float rimMask = smoothstep(0.60, 0.96, rad) * (0.09 + uHoverGlow * 0.30 + uGuideGlow * 0.40);
-          vec3 rimTint = mix(uRimColorA, uRimColorB, smoothstep(-0.6, 0.6, centered.x));
-          vec3 guideCol = vec3(1.0, 0.92, 0.62) * (uGuideGlow * (0.15 + fresnel * 0.36));
+          // Glowing warm inner lantern bloom ONLY when plucked/hovered/guided (triggers selective Bloom!)
+          float bellyDist = length((vUv - vec2(0.5, 0.40)) * vec2(2.3, 2.1));
+          float activeGlow = exp(-bellyDist * bellyDist * 2.2) * (uHoverGlow * 0.52 + uGuideGlow * 0.24);
+          lit += mix(uStarColor, vec3(1.0, 0.96, 0.80), 0.5) * activeGlow * bodyMask;
+          lit += uStarColor * (fresnel * (uHoverGlow * 0.55 + uGuideGlow * 0.38) * bodyMask);
 
-          vec3 baseCol = texel.rgb * mix(vec3(1.0), celTint, bodyMask * 0.88) * bottomAO;
-          baseCol += vec3(paperTooth);
+          // Hidden Golden Nailong secret brushed-gold metallic sheen & glimmer
+          if (uIsGolden > 0.5) {
+            float shimmerBand = exp(-pow((centered.x * 0.8 + centered.y * 0.6 - sin(uTime * 1.9) * 0.95) * 4.5, 2.0));
+            vec3 goldMetal = vec3(1.0, 0.84, 0.34) * (0.55 + 0.55 * starKey + fresnel * 0.65);
+            lit = mix(lit, goldMetal * (0.82 + texLuma * 0.45), bodyMask * 0.72);
+            lit += vec3(1.0, 0.97, 0.82) * shimmerBand * 0.58 * bodyMask;
+          }
 
-          vec3 lit = baseCol
-            + sssGlow
-            + innerLum
-            + rimTint * rimMask
-            + guideCol
-            + vec3(1.0, 0.97, 0.88) * (paintedHighlight * bodyMask)
-            + vec3(1.0, 0.97, 0.90) * (uHoverGlow * 0.08 * bodyMask);
-
-          // Blend warm chestnut-umber hand-inked anime outline along the silhouette edge
-          vec3 warmUmberInk = mix(vec3(0.22, 0.13, 0.09), vec3(0.42, 0.28, 0.16), uGuideGlow * 0.55 + uHoverGlow * 0.35);
-          vec3 finalCol = mix(lit, warmUmberInk, inkOutlineMask * 0.86);
+          // Deep indigo-sepia hand-inked outline
+          vec3 inkCol = mix(vec3(0.08, 0.10, 0.19), vec3(0.32, 0.22, 0.12), activeBoost * 0.5 + uIsGolden * 0.5);
+          vec3 finalCol = mix(lit, inkCol, outerOutline * 0.86);
 
           gl_FragColor = vec4(finalCol, clamp(combinedAlpha, 0.0, 1.0));
         }
@@ -256,7 +237,7 @@ export function createMochiSystem({
     });
   }
 
-  function createMochiFrogOrnamentRig() {
+  function createMochiFrogOrnamentRig(mochiTintCol = MOCHI_WARM_PALETTE[0], isGolden = false) {
     const root = new THREE.Group();
 
     const clasp = new THREE.Mesh(claspRingGeo, goldThreadMat);
@@ -270,20 +251,20 @@ export function createMochiSystem({
     const billboard = new THREE.Group();
     root.add(billboard);
 
-    const shaderMat = createMochiShaderMaterial();
+    const shaderMat = createMochiShaderMaterial(mochiTintCol, isGolden);
     const mesh = new THREE.Mesh(mochiQuadGeo, shaderMat);
     billboard.add(mesh);
 
     const aura = new THREE.Sprite(new THREE.SpriteMaterial({
       map: warmGlowTex,
-      color: 0xf8ce46,
+      color: isGolden ? 0xffdf70 : 0xf8ce46,
       transparent: true,
-      opacity: 0.28,
+      opacity: isGolden ? 0.36 : 0.02,
       blending: THREE.AdditiveBlending,
       depthWrite: false
     }));
     aura.position.set(0, -0.38, -0.04);
-    aura.scale.set(0.86, 0.86, 1);
+    aura.scale.set(isGolden ? 1.15 : 0.88, isGolden ? 1.15 : 0.88, 1);
     billboard.add(aura);
 
     const hitMesh = new THREE.Mesh(hitSphereGeo, hitHiddenMat);
@@ -359,27 +340,18 @@ export function createMochiSystem({
     const hangSlot = new THREE.Vector3(Math.sin(theta) * coneRadius, yTree + hangJitterY, Math.cos(theta) * coneRadius);
     const neatSlot = new THREE.Vector3(Math.sin(theta) * (coneRadius + 0.04), yTree, Math.cos(theta) * (coneRadius + 0.04));
 
-    const rig = createMochiFrogOrnamentRig();
+    const isGolden = !fromNozzle && idx === GOLDEN_MOCHI_INDEX;
+    const tintBase = MOCHI_WARM_PALETTE[(idx * 7 + Math.floor(hNorm * 11)) % MOCHI_WARM_PALETTE.length];
+    const rig = createMochiFrogOrnamentRig(tintBase, isGolden);
     const anchor = new THREE.Group();
     const startPos = fromNozzle ? new THREE.Vector3(0, STAR_HOME_Y + 1.02, 0.25) : hangSlot.clone();
     anchor.position.copy(startPos);
     treeGroup.add(anchor);
     anchor.add(rig.root);
 
-    let mirrorSprite = null;
-    if (hNorm < 0.42) {
-      mirrorSprite = new THREE.Sprite(new THREE.SpriteMaterial({
-        map: warmGlowTex,
-        color: 0xf8ce46,
-        transparent: true,
-        opacity: 0.24,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false
-      }));
-      mirrorSprite.position.copy(hangSlot);
-      mirrorSprite.scale.set(0.85, 0.85, 1);
-      mirrorGroup.add(mirrorSprite);
-    }
+    // Individual autonomous micro-life: sleepy nodding, cute yawning, or peeking at the camera
+    const traitRoll = (idx * 13) % 10;
+    const personality = traitRoll < 3 ? 'sleepy' : (traitRoll < 6 ? 'yawn' : (traitRoll < 8 ? 'peek' : 'cheerful'));
 
     const slots = computeModeSlots(idx, 76, hangSlot);
     const item = {
@@ -387,9 +359,13 @@ export function createMochiSystem({
       hNorm,
       theta,
       baseScale,
+      isGolden,
+      personality,
+      lifeClock: Math.random() * 14.0,
+      lifeNextEvent: 3.5 + Math.random() * 9.0,
+      lifeActionT: 0,
       anchor,
       rig,
-      mirrorSprite,
       hangSlot,
       neatSlot,
       ...slots,
@@ -816,6 +792,18 @@ export function createMochiSystem({
     });
   }
 
+  function showGoldenDiscoveryBanner() {
+    const toast = document.getElementById('spatialToast');
+    if (toast) {
+      toast.textContent = '✦ 你发现了隐藏的金色奶龙';
+      toast.classList.add('visible', 'has-text');
+      setTimeout(() => {
+        toast.classList.remove('visible', 'has-text');
+        toast.textContent = '';
+      }, 3600);
+    }
+  }
+
   function pokeMochi(item, { playNote = true } = {}) {
     sound.unlockAndEnable();
     pulseAura();
@@ -827,8 +815,26 @@ export function createMochiSystem({
 
     const wp = new THREE.Vector3();
     item.rig.hitMesh.getWorldPosition(wp);
-    effects.spawnStardustBurst(wp, 18, Math.random() > 0.5);
     const pan = clamp(wp.x / 4.2, -0.82, 0.82);
+
+    if (item.isGolden) {
+      state.goldenMochiFound = true;
+      effects.spawnStardustBurst(wp, 34, true);
+      sound.playFoley('golden', 1.0, pan);
+      showGoldenDiscoveryBanner();
+      if (typeof window.confetti === 'function') {
+        window.confetti({
+          particleCount: 60,
+          spread: 74,
+          colors: ['#ffd85c', '#fff6cc', '#f6b84c', '#ffe89c'],
+          origin: { y: 0.54 }
+        });
+      }
+      propagateNeighborShockwave(item, 1.3);
+      return;
+    }
+
+    effects.spawnStardustBurst(wp, 16, Math.random() > 0.5);
     sound.playFoley('bounce', item.hNorm, pan);
     if (playNote) sound.playFoley('celesta', item.hNorm, pan);
     propagateNeighborShockwave(item, 0.95);
@@ -837,9 +843,9 @@ export function createMochiSystem({
   // Triggered automatically upon completing the《Time Machine》chorus ("I wish I could go back in time")!
   function triggerTimeMachineClimax() {
     state.timeWarpPulse = 1.0;
-    state.auroraBoost = 1.3;
+    state.auroraBoost = 1.05;
     triggerMochiDominoWave(true);
-    effects.launchFireworkVolley(4);
+    effects.launchFireworkVolley(3);
     mochiItems.forEach((m, i) => {
       if (i % 2 === 0) m.spinTarget += Math.PI * 2;
     });
@@ -868,13 +874,12 @@ export function createMochiSystem({
   const tmpPhotoTarget = new THREE.Vector3();
   const dummyObj = new THREE.Object3D();
 
-  function update(dt, elapsed, paletteTargets, cRate) {
-    const lm = state.lightModeBlend;
-    sharedMochiLightMode.value = lm;
+  function update(dt, elapsed, paletteTargets, cRate, chordStarCol = null) {
+    sharedMochiLightMode.value = 0;
     sharedMochiRimA.value.lerp(paletteTargets.auroraA, cRate);
     sharedMochiRimB.value.lerp(paletteTargets.auroraB, cRate);
-    // Smoothly ramp Subsurface Jelly Translucency (SSS) when zooming close or in Macro lens!
-    const macroTarget = state.lensIdx === 2 ? 1.0 : clamp((9.6 - state.camDistCur) / 3.8, 0.0, 1.0);
+    sharedMochiStarColor.value.lerp(chordStarCol || paletteTargets.starEmissive, cRate);
+    const macroTarget = state.lensIdx === 2 ? 1.0 : clamp((8.8 - state.camDistCur) / 3.8, 0.0, 1.0);
     state.macroJellyFactor = lerp(state.macroJellyFactor, macroTarget, Math.min(1, dt * 4.5));
     sharedMochiMacroJelly.value = state.macroJellyFactor;
     sharedMochiTime.value = elapsed;
@@ -901,13 +906,14 @@ export function createMochiSystem({
     hearthFireAura.scale.set(2.6 + Math.sin(elapsed * 7.2) * 0.25, 2.0 + Math.cos(elapsed * 8.4) * 0.22, 1);
 
     const nonTree = clamp(state.heartBlend + state.scatterBlend + state.nebulaBlend + state.vortexBlend + state.helixBlend, 0, 1);
-    const helixSpin = elapsed * 0.55;
+    const helixSpin = elapsed * 0.52;
     const hCos = Math.cos(helixSpin);
     const hSin = Math.sin(helixSpin);
 
     const stiffness = 135 + state.wiggleTempo * 195;
     const damping = 11.5 - state.bounciness * 7.6;
     const wiggleFreq = 2.4 + state.wiggleTempo * 3.8;
+    const starWorldY = STAR_HOME_Y * worldPivot.scale.y + worldPivot.position.y;
 
     for (let i = 0; i < mochiItems.length; i++) {
       const m = mochiItems[i];
@@ -948,6 +954,29 @@ export function createMochiSystem({
         m.curPos.lerp(tmpTarget, Math.min(1, dt * 6.8));
       }
 
+      // Autonomous personality micro-life (sleepy nod / yawn stretch / curious camera peek)
+      m.lifeClock += dt;
+      let lifeSquish = 0;
+      let lifeRoll = 0;
+      let peekBlend = 0;
+      if (m.lifeClock >= m.lifeNextEvent) {
+        m.lifeActionT = 1.0;
+        m.lifeClock = 0;
+        m.lifeNextEvent = 6.5 + Math.random() * 11.0;
+      }
+      if (m.lifeActionT > 0) {
+        m.lifeActionT = Math.max(0, m.lifeActionT - dt * 0.45);
+        const env = Math.sin(m.lifeActionT * Math.PI);
+        if (m.personality === 'sleepy') {
+          lifeRoll = env * 0.16 * (i % 2 === 0 ? 1 : -1);
+          lifeSquish = -env * 0.11;
+        } else if (m.personality === 'yawn') {
+          lifeSquish = env * 0.24;
+        } else if (m.personality === 'peek') {
+          peekBlend = env;
+        }
+      }
+
       m.hoverGlow = Math.max(0, m.hoverGlow - dt * 1.65);
 
       m.hopVel -= 14.5 * m.hopOffset * dt;
@@ -979,12 +1008,17 @@ export function createMochiSystem({
       const vz = toCamZ / toCamLen;
 
       const worldBillboardYaw = Math.atan2(vx, vz);
-      const idleRoll = Math.sin(elapsed * (1.3 + state.wiggleTempo) + m.wavePhase) * 0.045;
-      const organicRoll = (state.nailongPose === 'hang' && nonTree < 0.3) ? Math.sin(i * 2.1) * 0.05 : 0;
-      m.rig.billboard.rotation.set(0, worldBillboardYaw - state.yaw, m.angZ + idleRoll + organicRoll);
+      const idleRoll = Math.sin(elapsed * (1.2 + state.wiggleTempo) + m.wavePhase) * 0.042;
+      const organicRoll = (state.nailongPose === 'hang' && nonTree < 0.3) ? Math.sin(i * 2.1) * 0.045 : 0;
+      m.rig.billboard.rotation.set(0, worldBillboardYaw - state.yaw, m.angZ + idleRoll + organicRoll + lifeRoll);
 
       const localOutYaw = Math.atan2(m.curPos.x, m.curPos.z) + (inPartySeat && state.gatherBlend > 0.5 ? Math.PI : 0);
-      const frogWorldYaw = localOutYaw + state.yaw + m.spinAngle;
+      let frogWorldYaw = localOutYaw + state.yaw + m.spinAngle;
+      // Curious 'peek' Nailongs briefly turn their face toward the camera!
+      if (peekBlend > 0.01) {
+        const diff = Math.atan2(Math.sin(worldBillboardYaw - frogWorldYaw), Math.cos(worldBillboardYaw - frogWorldYaw));
+        frogWorldYaw += diff * peekBlend * 0.65;
+      }
       const fx = Math.sin(frogWorldYaw);
       const fz = Math.cos(frogWorldYaw);
 
@@ -992,19 +1026,29 @@ export function createMochiSystem({
       const dotFRight = fx * vz - fz * vx;
       const angleDeg = Math.acos(clamp(-dotFV, -1, 1)) * (180 / Math.PI);
 
+      // Single Primary Light Source: Top Bethlehem Star vector projected into this Nailong's billboard space!
+      const sx = worldPivot.position.x - tmpWorldPos.x;
+      const sy = starWorldY - tmpWorldPos.y;
+      const sz = worldPivot.position.z - tmpWorldPos.z;
+      const starDist = Math.max(0.2, Math.hypot(sx, sy, sz));
+      const starLocalX = (sx * vz - sz * vx) / starDist;
+      const starLocalY = sy / starDist;
+      const starLocalZ = (sx * vx + sz * vz) / starDist + 0.34;
+      const slLen = Math.max(0.001, Math.hypot(starLocalX, starLocalY, starLocalZ));
+
       const u = m.rig.shaderMat.uniforms;
       u.uAngleIdx.value = clamp(angleDeg / 22.5, 0.0, 8.0);
       u.uFlipX.value = dotFRight < 0 ? 1.0 : 0.0;
-      u.uSquish.value = m.squish + Math.sin(elapsed * 2.2 + m.wavePhase) * 0.035;
+      u.uSquish.value = m.squish + lifeSquish + Math.sin(elapsed * 2.0 + m.wavePhase) * 0.03;
       u.uSwayPhase.value = elapsed * wiggleFreq + m.wavePhase;
-      u.uWiggleAmp.value = 0.014 + state.wiggleTempo * 0.022 + Math.abs(m.velZ) * 0.008;
-      u.uHoverGlow.value = m.hoverGlow + state.audioPulse * 0.14;
-      m.rig.aura.material.opacity = (0.26 + m.hoverGlow * 0.52 + state.audioPulse * 0.14) * (1.0 - lm * 0.80);
+      u.uWiggleAmp.value = 0.013 + state.wiggleTempo * 0.020 + Math.abs(m.velZ) * 0.008;
+      u.uHoverGlow.value = m.hoverGlow + state.audioPulse * 0.06;
+      u.uStarDirLocal.value.set(starLocalX / slLen, starLocalY / slLen, starLocalZ / slLen);
+      u.uStarFalloff.value = Math.exp(-starDist * 0.22);
 
-      if (m.mirrorSprite) {
-        m.mirrorSprite.position.set(m.curPos.x, m.curPos.y * 0.72, m.curPos.z);
-        m.mirrorSprite.material.opacity = 0.24 * (1.0 - lm * 0.72);
-      }
+      // Selective glow: idle Nailongs stay unlit so only played/guided/golden Nailongs bloom!
+      const goldenIdleAura = m.isGolden ? (0.30 + 0.16 * Math.sin(elapsed * 3.8)) : 0.018;
+      m.rig.aura.material.opacity = clamp(goldenIdleAura + m.hoverGlow * 0.78, 0, 0.92);
     }
 
     if (partyTableGroup.visible) {

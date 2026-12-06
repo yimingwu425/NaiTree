@@ -4,11 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>MochiTree — Time Machine</title>
-  <meta name="description" content="MochiTree 宫崎骏式星夜三维互动装置，从地球退入浩瀚宇宙遇见水晶穹顶中的奶龙树，奏响《Time Machine》与《In Other Words》。" />
-  <link rel="stylesheet" href="./css/tokens.css?v=6" />
-  <link rel="stylesheet" href="./css/base.css?v=8" />
-  <link rel="stylesheet" href="./css/chrome.css?v=8" />
-  <link rel="stylesheet" href="./css/overlays.css?v=8" />
+  <meta name="description" content="MochiTree 蓝调星夜三维雪景球互动装置，穿梭冬夜与夏夜倒影，奏响《Time Machine》与《In Other Words》。" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/tokens.css?v=10" />
+  <link rel="stylesheet" href="./css/base.css?v=10" />
+  <link rel="stylesheet" href="./css/chrome.css?v=10" />
+  <link rel="stylesheet" href="./css/overlays.css?v=10" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
 </head>
@@ -22,7 +25,7 @@
   <div id="spatialToast" aria-hidden="true"></div>
   <div id="appleHudTooltip" role="tooltip" aria-hidden="true"></div>
 
-  <!-- Open-Air Poetic Lyric Whisper HUD -->
+  <!-- Handwritten Sky-Ink Lyric Whisper HUD (Positioned over dark mirror lake, away from bright bloom) -->
   <div id="timeMachineHud" aria-live="polite" aria-hidden="true">
     <div id="tmLyricLine" class="tm-lyric-line">Staring at stars, watching the moon</div>
     <div class="tm-meta-row">
@@ -35,7 +38,7 @@
     <div class="tm-audio-whisper" aria-hidden="true">轻触任意处开启声音</div>
   </div>
 
-  <!-- Open-Air Frameless Top Navbar -->
+  <!-- Ultra-Minimal Auto-Hiding Top Bar (Formations tucked inside 星光匣) -->
   <header id="topNavbar" class="site-nav" aria-label="主导航">
     <div class="nav-brand">
       <button type="button" id="islandOrbBtn" class="brand-home-btn" aria-label="MochiTree 重置视角">
@@ -52,17 +55,10 @@
       </span>
     </div>
 
-    <nav class="nav-modes" role="tablist" aria-label="空间形态">
-      <button type="button" class="spatial-mode-btn active" role="tab" aria-selected="true" data-mode="tree">松塔</button>
-      <button type="button" class="spatial-mode-btn" role="tab" aria-selected="false" data-mode="heart">心形</button>
-      <button type="button" class="spatial-mode-btn" role="tab" aria-selected="false" data-mode="scatter">镜湖</button>
-      <button type="button" class="spatial-mode-btn" role="tab" aria-selected="false" data-mode="nebula">星云</button>
-      <button type="button" class="spatial-mode-btn" role="tab" aria-selected="false" data-mode="vortex">星环</button>
-      <button type="button" class="spatial-mode-btn" role="tab" aria-selected="false" data-mode="helix">双螺旋</button>
-    </nav>
+    <div class="nav-spacer" aria-hidden="true"></div>
 
     <div class="nav-actions">
-      <button type="button" id="topAddCardBtn" class="icon-btn" aria-label="火漆信" data-tip="火漆信">
+      <button type="button" id="topAddCardBtn" class="icon-btn" aria-label="火漆信" data-tip="火漆信 · 放飞星灯">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4.5" width="19" height="15" rx="2.5"/><path d="M21 7l-9 6.5L3 7"/></svg>
         <span class="badge-dot" id="cardCountBadge">3</span>
       </button>
@@ -79,7 +75,7 @@
     </div>
   </header>
 
-  <!-- Minimalist Flush Right-Edge Starlight Drawer -->
+  <!-- Minimalist Flush Right-Edge Starlight Drawer (All Modes, Moods & Magic Moments) -->
   <aside id="atelierDrawer" role="dialog" aria-labelledby="atelierDrawerTitle">
     <div class="drawer-header">
       <h2 id="atelierDrawerTitle" class="drawer-title">星光匣</h2>
@@ -91,6 +87,18 @@
     <div class="drawer-body">
       <section class="drawer-section">
         <div class="prop-block">
+          <span class="prop-label">空间形态</span>
+          <div class="pill-row" role="tablist" aria-label="空间形态">
+            <button type="button" class="seg-pill spatial-mode-btn active" role="tab" aria-selected="true" data-mode="tree">松塔</button>
+            <button type="button" class="seg-pill spatial-mode-btn" role="tab" aria-selected="false" data-mode="heart">心形</button>
+            <button type="button" class="seg-pill spatial-mode-btn" role="tab" aria-selected="false" data-mode="scatter">镜湖</button>
+            <button type="button" class="seg-pill spatial-mode-btn" role="tab" aria-selected="false" data-mode="nebula">星云</button>
+            <button type="button" class="seg-pill spatial-mode-btn" role="tab" aria-selected="false" data-mode="vortex">星环</button>
+            <button type="button" class="seg-pill spatial-mode-btn" role="tab" aria-selected="false" data-mode="helix">双螺旋</button>
+          </div>
+        </div>
+
+        <div class="prop-block">
           <span class="prop-label">曲目</span>
           <div class="pill-row" role="group" aria-label="演奏曲目">
             <button type="button" class="seg-pill song-pick-btn active" aria-pressed="true" data-song="time-machine">Time Machine</button>
@@ -99,7 +107,16 @@
         </div>
 
         <div class="prop-block">
-          <span class="prop-label">天气</span>
+          <span class="prop-label">雪景球与互动</span>
+          <div class="pill-row" role="group" aria-label="雪景球互动">
+            <button type="button" id="shakeGlobeBtn" class="seg-pill">摇动雪景球</button>
+            <button type="button" id="superBurstBtn" class="seg-pill">星落</button>
+            <button type="button" id="nailongWaveBtn" class="seg-pill">音浪</button>
+          </div>
+        </div>
+
+        <div class="prop-block">
+          <span class="prop-label">球内雪色</span>
           <div class="pill-row" role="group" aria-label="氛围天气">
             <button type="button" class="seg-pill weather-btn active" aria-pressed="true" data-weather="0">静雪</button>
             <button type="button" class="seg-pill weather-btn" aria-pressed="false" data-weather="1">琥珀</button>
@@ -108,8 +125,8 @@
           </div>
         </div>
 
-        <div class="prop-block mobile-only-block">
-          <span class="prop-label">表情</span>
+        <div class="prop-block">
+          <span class="prop-label">奶龙表情</span>
           <div class="pill-row" role="group" aria-label="奶龙表情">
             <button type="button" class="seg-pill drawer-mood-btn active" aria-pressed="true" data-mood="smirk">坏笑</button>
             <button type="button" class="seg-pill drawer-mood-btn" aria-pressed="false" data-mood="happy">笑颜</button>
@@ -120,6 +137,14 @@
 
       <section class="drawer-section">
         <label class="switch-row">
+          <span class="switch-label">穿越倒影（换季时光倒流）</span>
+          <input type="checkbox" id="timeWarpSwitch" class="switch-input" role="switch" />
+        </label>
+        <label class="switch-row">
+          <span class="switch-label">窗台回望（球外视角）</span>
+          <input type="checkbox" id="outroRevealSwitch" class="switch-input" role="switch" />
+        </label>
+        <label class="switch-row">
           <span class="switch-label">星光导引</span>
           <input type="checkbox" id="guideModeSwitch" class="switch-input" role="switch" checked />
         </label>
@@ -127,23 +152,17 @@
           <span class="switch-label">自动演奏</span>
           <input type="checkbox" id="autoConcertBtn" class="switch-input" role="switch" />
         </label>
-        <label class="switch-row">
-          <span class="switch-label">时光倒流</span>
-          <input type="checkbox" id="timeWarpSwitch" class="switch-input" role="switch" />
-        </label>
       </section>
     </div>
   </aside>
 
-  <!-- Open-Air Stage Footer (Clean, Zero Color Swatches) -->
+  <!-- Whisper-Quiet Auto-Hiding Stage Footer -->
   <footer id="stageFooter" aria-label="舞台操作">
     <div class="footer-spacer" aria-hidden="true"></div>
 
     <div class="footer-primary">
       <div class="primary-normal-row">
         <button type="button" id="btnInstantDispense" class="btn-primary">唤一只奶龙</button>
-        <button type="button" id="superBurstBtn" class="ghost-text-btn">星落</button>
-        <button type="button" id="nailongWaveBtn" class="ghost-text-btn">音浪</button>
         <button type="button" id="partyGatherBtn" class="ghost-text-btn">茶会</button>
       </div>
 
@@ -156,20 +175,15 @@
     </div>
 
     <div class="footer-moods">
-      <div class="mood-cluster" role="group" aria-label="表情">
-        <button type="button" class="mood-btn active" aria-pressed="true" data-mood="smirk">坏笑</button>
-        <button type="button" class="mood-btn" aria-pressed="false" data-mood="happy">笑颜</button>
-        <button type="button" class="mood-btn" aria-pressed="false" data-mood="zen">微醺</button>
-      </div>
       <div class="cam-lens-group" role="group" aria-label="景别">
-        <button type="button" class="cam-lens-btn active" aria-pressed="true" data-lens="0" data-tip="标准景别" aria-label="标准景别"></button>
-        <button type="button" class="cam-lens-btn" aria-pressed="false" data-lens="1" data-tip="低角仰视" aria-label="低角仰视"></button>
-        <button type="button" class="cam-lens-btn" aria-pressed="false" data-lens="2" data-tip="微距特写" aria-label="微距特写"></button>
+        <button type="button" class="cam-lens-btn active" aria-pressed="true" data-lens="0" data-tip="雪景球外 · 八音盒滤镜" aria-label="雪景球外"></button>
+        <button type="button" class="cam-lens-btn" aria-pressed="false" data-lens="1" data-tip="镜湖仰视 · 倒影之境" aria-label="镜湖仰视"></button>
+        <button type="button" class="cam-lens-btn" aria-pressed="false" data-lens="2" data-tip="潜入球内 · 声场全开" aria-label="潜入球内"></button>
       </div>
     </div>
   </footer>
 
-  <!-- Unified Backend-Ready Wax-Seal Letterbox Modal (火漆信：写信 & 枝头来信) -->
+  <!-- Unified Backend-Ready Wax-Seal Letterbox Modal (火漆信：写信放飞 & 星座来信) -->
   <div id="letterModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="火漆信">
     <div id="letterSheet" class="couture-stationery" data-paper="custard">
       <div class="wax-seal-medallion" id="letterSealMedallion" data-seal="star" aria-hidden="true">
@@ -180,7 +194,7 @@
         <div class="letter-tabs" role="tablist" aria-label="火漆信模式">
           <button type="button" id="letterTabWrite" class="letter-tab active" role="tab" aria-selected="true">写火漆信</button>
           <button type="button" id="letterTabRead" class="letter-tab" role="tab" aria-selected="false">
-            枝头来信 <span id="letterTabCount" class="letter-tab-count">3</span>
+            星座来信 <span id="letterTabCount" class="letter-tab-count">3</span>
           </button>
         </div>
         <button type="button" id="letterCloseBtn" class="icon-circle-btn" aria-label="关闭">
@@ -217,7 +231,7 @@
         </div>
 
         <input id="cardToInput" class="card-input-line" type="text" maxlength="28" placeholder="致（收信人）" aria-label="收信人" />
-        <textarea id="cardBodyInput" class="card-textarea" maxlength="160" placeholder="写下一句想挂上夜空枝头的话..." aria-label="信件正文"></textarea>
+        <textarea id="cardBodyInput" class="card-textarea" maxlength="160" placeholder="写下一句想化作孔明灯升入夜空的话..." aria-label="信件正文"></textarea>
         <div class="card-meta-footer">
           <span id="cardCharCount" class="card-char-count">0 / 160</span>
           <input id="cardFromInput" class="card-input-line card-input-line--right" type="text" maxlength="24" placeholder="落款" aria-label="落款" />
@@ -227,7 +241,7 @@
 
         <div class="card-footer-actions">
           <span class="letter-storage-hint" id="letterStorageHint">本地保存 · 已预留云端接口</span>
-          <button type="submit" id="cardSubmitBtn" class="letter-submit-btn">钤印挂上枝头</button>
+          <button type="submit" id="cardSubmitBtn" class="letter-submit-btn">钤印化灯升空</button>
         </div>
       </form>
 
@@ -267,6 +281,6 @@
     </div>
   </div>
 
-  <script type="module" src="./js/main.js?v=8"></script>
+  <script type="module" src="./js/main.js?v=11"></script>
 </body>
 </html>

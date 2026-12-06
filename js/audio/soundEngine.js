@@ -4,6 +4,8 @@ import { CHORD_VOICINGS, SONG_LIBRARY } from './timeMachineScore.js?v=5';
 export function createSoundEngine({ onAudioPulse, onHarmonicShift } = {}) {
   let ctx = null;
   let masterBus = null;
+  let globeFilter = null;
+  let globeInsideLevel = 0.0;
   let reverbNode = null;
   let reverbSend = null;
   let delayLeft = null;
@@ -137,9 +139,15 @@ export function createSoundEngine({ onAudioPulse, onHarmonicShift } = {}) {
       comp.release.value = 0.22;
       comp.connect(ctx.destination);
 
+      globeFilter = ctx.createBiquadFilter();
+      globeFilter.type = 'lowpass';
+      globeFilter.frequency.value = 1650;
+      globeFilter.Q.value = 0.78;
+      globeFilter.connect(comp);
+
       masterBus = ctx.createGain();
       masterBus.gain.value = isTouchDevice ? 1.32 : 1.05;
-      masterBus.connect(comp);
+      masterBus.connect(globeFilter);
 
       // Concert-hall Convolution Reverb
       reverbNode = ctx.createConvolver();
@@ -660,6 +668,7 @@ export function createSoundEngine({ onAudioPulse, onHarmonicShift } = {}) {
       lyric: playStep.l,
       chorus: Boolean(playStep.chorus),
       climax: Boolean(playStep.climax),
+      isSongEnd: playIdx === score.length - 1,
       nextDelayMs: playStep.ms,
       audible: Boolean(ac)
     };
@@ -668,7 +677,10 @@ export function createSoundEngine({ onAudioPulse, onHarmonicShift } = {}) {
       onAudioPulse(playStep.climax ? 1.35 : (playStep.c ? 0.72 : 0.48));
     }
     if (onHarmonicShift) {
-      onHarmonicShift(playStep.climax ? 0.42 : (playStep.c ? (playStep.chorus ? 0.28 : 0.19) : 0.032));
+      onHarmonicShift(
+        playStep.climax ? 0.42 : (playStep.c ? (playStep.chorus ? 0.28 : 0.19) : 0.032),
+        activeChordName
+      );
     }
 
     if (!ac) return noteInfo;
@@ -848,8 +860,57 @@ export function createSoundEngine({ onAudioPulse, onHarmonicShift } = {}) {
           osc.start(now + i * 0.048);
           osc.stop(now + i * 0.048 + 0.62);
         });
+      } else if (kind === 'shake') {
+        // Crystalline snow-globe glass swirl shimmer
+        const shimmerNotes = [85, 89, 92, 97];
+        shimmerNotes.forEach((m, i) => {
+          const freq = midiToHz(m) * (0.98 + Math.random() * 0.04);
+          const osc = ac.createOscillator();
+          const g = ac.createGain();
+          osc.type = 'sine';
+          const t0 = now + i * 0.032;
+          osc.frequency.setValueAtTime(freq, t0);
+          g.gain.setValueAtTime(0.0005, t0);
+          g.gain.linearRampToValueAtTime(0.022 * clamp(pitchNorm, 0.35, 1.0), t0 + 0.02);
+          g.gain.exponentialRampToValueAtTime(0.0005, t0 + 0.38);
+          osc.connect(g);
+          connectWithPan(g, ac, (Math.random() - 0.5) * 1.1, true, true);
+          osc.start(t0);
+          osc.stop(t0 + 0.42);
+        });
+      } else if (kind === 'golden') {
+        // Secret Golden Nailong discovery celesta cascade
+        const goldenNotes = [73, 77, 80, 85, 89, 92];
+        goldenNotes.forEach((m, i) => {
+          const freq = midiToHz(m);
+          const osc = ac.createOscillator();
+          const g = ac.createGain();
+          osc.type = 'triangle';
+          const t0 = now + i * 0.068;
+          osc.frequency.setValueAtTime(freq, t0);
+          g.gain.setValueAtTime(0.0008, t0);
+          g.gain.linearRampToValueAtTime(0.088, t0 + 0.015);
+          g.gain.exponentialRampToValueAtTime(0.0006, t0 + 1.15);
+          osc.connect(g);
+          connectWithPan(g, ac, (i - 2.5) * 0.24, true, true);
+          osc.start(t0);
+          osc.stop(t0 + 1.2);
+        });
       }
     } catch (_) {}
+  }
+
+  function setGlobeImmersion(insideFactor) {
+    const f = clamp(insideFactor, 0, 1);
+    if (Math.abs(f - globeInsideLevel) < 0.01 && globeFilter) return;
+    globeInsideLevel = f;
+    if (!ctx || !globeFilter || ctx.state !== 'running') return;
+    const now = ctx.currentTime;
+    // Exponential perceptual sweep: 1450 Hz muffled music-box glass outside -> 18500 Hz crystal open inside!
+    const targetFreq = 1450 * Math.pow(18500 / 1450, f);
+    const targetQ = 0.85 - f * 0.35;
+    globeFilter.frequency.setTargetAtTime(targetFreq, now, 0.18);
+    globeFilter.Q.setTargetAtTime(targetQ, now, 0.18);
   }
 
   // Steady-Tempo Quantized Brush Engine
@@ -901,6 +962,7 @@ export function createSoundEngine({ onAudioPulse, onHarmonicShift } = {}) {
     isEnabled,
     setSong,
     getCurrentSong,
+    setGlobeImmersion,
     playOrbitalDiveSwell,
     playTimeMachineStep,
     requestQuantizedTimeMachineStep,

@@ -93,10 +93,10 @@ body.time-warp-active #vignetteOverlay {
   z-index: var(--z-fx);
 }
 
-/* Subtle Monochrome Feedback Thread */
+/* Subtle Monochrome Feedback Thread / Poetic Discovery Whisper */
 #spatialToast {
   position: fixed;
-  top: calc(14px + env(safe-area-inset-top));
+  top: calc(16px + env(safe-area-inset-top));
   left: 50%;
   width: 40px;
   height: 3px;
@@ -106,7 +106,7 @@ body.time-warp-active #vignetteOverlay {
   opacity: 0;
   pointer-events: none;
   z-index: var(--z-toast);
-  transition: opacity 0.32s ease, transform 0.38s var(--ease-apple);
+  transition: opacity 0.36s ease, transform 0.42s var(--ease-apple);
 }
 
 #spatialToast.visible {
@@ -114,10 +114,26 @@ body.time-warp-active #vignetteOverlay {
   transform: translate3d(-50%, 0, 0) scaleX(1);
 }
 
-/* Chrome Transitions: Earth Intro Immersion, Quiet Gallery Breathing & Pure Zen (H) */
+#spatialToast.has-text {
+  width: auto;
+  height: auto;
+  padding: 7px 16px;
+  background: rgb(8 14 30 / 0.78);
+  border: 1px solid rgb(243 210 132 / 0.32);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  color: #fff3cf;
+  font-family: var(--font-serif);
+  font-size: 13.5px;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  box-shadow: 0 10px 30px rgb(2 5 14 / 0.55);
+}
+
+/* Chrome Transitions: Earth Intro Immersion & Complete Auto-Hide at Rest */
 #topNavbar,
 #stageFooter {
-  transition: opacity 720ms var(--ease-silk), transform 520ms var(--ease-apple), visibility 0s;
+  transition: opacity 680ms var(--ease-silk), transform 520ms var(--ease-apple), visibility 0s;
 }
 
 body.intro-active #topNavbar,
@@ -142,7 +158,7 @@ body.intro-active #timeMachineHud {
 
 body.intro-active .tm-lyric-line {
   color: rgb(245 247 251 / 0.92);
-  text-shadow: 0 2px 18px rgb(0 0 0 / 0.72);
+  text-shadow: 0 2px 18px rgb(0 0 0 / 0.78);
 }
 
 body.intro-active .tm-audio-whisper {
@@ -157,10 +173,23 @@ body.intro-active .tm-meta-row {
   transform: translateY(4px);
 }
 
-body.zen-idle:not(.intro-active) #topNavbar,
-body.zen-idle:not(.intro-active) #stageFooter {
-  opacity: 0.52;
-  transition: opacity 1100ms var(--ease-silk), transform 420ms var(--ease-apple);
+/* Auto-hide all UI chrome completely when idle so the Snow Globe shines unobstructed! */
+body.zen-idle:not(.intro-active):not(.atelier-open) #topNavbar {
+  opacity: 0;
+  transform: translateY(-8px);
+  pointer-events: none;
+  transition: opacity 900ms var(--ease-silk), transform 700ms var(--ease-apple);
+}
+
+body.zen-idle:not(.intro-active):not(.atelier-open) #stageFooter {
+  opacity: 0;
+  transform: translateY(8px);
+  pointer-events: none;
+  transition: opacity 900ms var(--ease-silk), transform 700ms var(--ease-apple);
+}
+
+body.zen-idle:not(.intro-active):not(.atelier-open) #timeMachineHud {
+  bottom: calc(24px + env(safe-area-inset-bottom));
 }
 
 body.zen-idle #topNavbar:hover,
@@ -168,7 +197,9 @@ body.zen-idle #stageFooter:hover,
 body.zen-idle #topNavbar:focus-within,
 body.zen-idle #stageFooter:focus-within {
   opacity: 1;
-  transition: opacity 240ms ease;
+  transform: translateY(0);
+  pointer-events: auto;
+  transition: opacity 240ms ease, transform 260ms var(--ease-apple);
 }
 
 /* Soft 550ms Opening Curtain Lift */

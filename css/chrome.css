@@ -248,21 +248,24 @@
 }
 
 /* =========================================================================
-   Open-Air Poetic《Time Machine》Lyric Whisper HUD (Zero Wrapper / Zero Glow)
+   Handwritten Sky-Ink《Time Machine》Lyric Whisper HUD (Over Dark Mirror Lake)
    ========================================================================= */
 #timeMachineHud {
   position: fixed;
   left: 50%;
-  bottom: clamp(80px, 10.5vh, 104px);
+  bottom: calc(clamp(74px, 9.6vh, 92px) + env(safe-area-inset-bottom));
   transform: translate3d(-50%, 8px, 0);
   z-index: var(--z-chrome);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
+  padding: 8px 22px;
+  border-radius: 28px;
+  background: radial-gradient(ellipse at center, rgb(4 9 22 / 0.56) 0%, rgb(4 9 22 / 0.18) 65%, transparent 100%);
   pointer-events: none;
   opacity: 0;
-  transition: opacity 480ms var(--ease-silk), transform 480ms var(--ease-apple);
+  transition: opacity 480ms var(--ease-silk), transform 480ms var(--ease-apple), bottom 620ms var(--ease-apple);
 }
 
 #timeMachineHud.visible {
@@ -271,26 +274,47 @@
 }
 
 .tm-lyric-line {
-  font-family: var(--font-serif);
-  font-size: 16px;
+  font-family: var(--font-handwriting);
+  font-size: clamp(21px, 2.5vw, 28px);
   font-weight: 500;
-  letter-spacing: 0.04em;
-  color: var(--text);
-  text-shadow: var(--lyric-shadow);
+  line-height: 1.25;
+  letter-spacing: 0.03em;
+  color: #fff9eb;
+  text-shadow: 0 2px 14px rgb(3 7 18 / 0.94), 0 0 24px rgb(4 10 26 / 0.78);
   text-align: center;
   white-space: nowrap;
-  transition: opacity 260ms ease;
+  clip-path: inset(0 0 0 0);
+}
+
+.tm-lyric-line.writing {
+  animation: lyricInkWrite 1.15s cubic-bezier(0.22, 0.85, 0.36, 1) forwards;
+}
+
+@keyframes lyricInkWrite {
+  0% {
+    clip-path: inset(0 100% 0 0);
+    opacity: 0.35;
+    transform: translateY(3px);
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    clip-path: inset(0 0 0 0);
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .tm-meta-row {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.05em;
-  color: var(--muted-quiet);
-  text-shadow: var(--lyric-shadow);
+  letter-spacing: 0.06em;
+  color: rgb(235 228 214 / 0.72);
+  text-shadow: 0 1px 10px rgb(3 7 18 / 0.92);
   font-variant-numeric: tabular-nums;
   transition: opacity 380ms ease, transform 380ms var(--ease-apple);
 }

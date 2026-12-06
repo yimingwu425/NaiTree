@@ -281,14 +281,27 @@ export function createEarthIntro({ scene, textures }) {
   sunFlareStreak.scale.set(6.8, 0.32, 1);
   earthRoot.add(sunFlareStreak);
 
-  // 5. 3D Cosmic Pullback Starlight Motes (drifting softly as Earth shrinks into the universe)
-  const DIVE_PARTICLE_COUNT = 220;
+  // 4b. Warm Golden Sanctuary Beacon on Earth's Night Hemisphere (the exact point the camera dives into!)
+  const beaconSprite = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: textures.warmGlowTex,
+    color: 0xffe084,
+    transparent: true,
+    opacity: 0.95,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false
+  }));
+  beaconSprite.position.set(-0.28, 0.35, EARTH_RADIUS * 1.025);
+  beaconSprite.scale.set(0.75, 0.75, 1);
+  earthRoot.add(beaconSprite);
+
+  // 5. 3D Nocturnal Cloud-Dive Starlight Streaks (rush past camera during plunge into Earth's night light)
+  const DIVE_PARTICLE_COUNT = 160;
   const diveGeo = new THREE.BufferGeometry();
   const divePositions = new Float32Array(DIVE_PARTICLE_COUNT * 3);
   const diveSeeds = new Float32Array(DIVE_PARTICLE_COUNT);
   for (let i = 0; i < DIVE_PARTICLE_COUNT; i++) {
     const ang = Math.random() * Math.PI * 2;
-    const rad = 1.4 + Math.random() * 8.5;
+    const rad = 1.2 + Math.random() * 8.0;
     divePositions[i * 3] = Math.cos(ang) * rad;
     divePositions[i * 3 + 1] = EARTH_CENTER.y + Math.sin(ang) * rad * 0.72;
     divePositions[i * 3 + 2] = -6.0 + Math.random() * 18.0;
@@ -296,9 +309,9 @@ export function createEarthIntro({ scene, textures }) {
   }
   diveGeo.setAttribute('position', new THREE.BufferAttribute(divePositions, 3));
   const diveMat = new THREE.PointsMaterial({
-    size: 0.14,
+    size: 0.13,
     map: textures.warmGlowTex,
-    color: 0xffeec8,
+    color: 0xffe4a8,
     transparent: true,
     opacity: 0.0,
     blending: THREE.AdditiveBlending,
@@ -314,65 +327,101 @@ export function createEarthIntro({ scene, textures }) {
     if (!vis) diveStreaks.visible = false;
   }
 
-  function update(rawT, elapsed) {
-    // Smooth cosmic transition: Earth shrinks & drifts into the distant cosmos, revealing MochiTree right there!
-    const pullbackT = smoothstep(0.30, 0.76, rawT);
-    const pullbackEase = pullbackT * pullbackT * (3 - 2 * pullbackT);
-    const spaceDarkness = 1.0 - smoothstep(0.46, 0.80, rawT);
+  function setOutroBackdrop(outroBlend, elapsed) {
+    if (outroBlend <= 0.01) {
+      earthRoot.visible = false;
+      return;
+    }
+    earthRoot.visible = true;
+    diveStreaks.visible = false;
+    earthSurfaceMat.depthWrite = false;
+    surfaceUniforms.uTime.value = elapsed;
+    cloudUniforms.uTime.value = elapsed;
+    // Frame Earth gracefully outside the dark bedroom window in the distant night sky!
+    earthRoot.position.set(10.5, 11.2, -32.0);
+    earthRoot.scale.setScalar(2.4);
+    earthGroup.rotation.y = -0.78 + elapsed * 0.018;
+    earthGroup.rotation.x = 0.16;
+    const op = clamp(outroBlend * 0.92, 0, 0.95);
+    surfaceUniforms.uOpacity.value = op;
+    surfaceUniforms.uDiveGlow.value = 0.0;
+    cloudUniforms.uOpacity.value = op * 0.85;
+    haloUniforms.uOpacity.value = op * 0.85;
+    sunFlareCore.material.opacity = 0.35 * op;
+    sunFlareStreak.material.opacity = 0.16 * op;
+    beaconSprite.material.opacity = (0.45 + 0.25 * Math.sin(elapsed * 2.8)) * op;
+    beaconSprite.scale.setScalar(0.55);
+  }
 
-    // Whisper-soft cosmic stardust drift (no blinding white flash!)
-    const streakIn = smoothstep(0.28, 0.46, rawT);
-    const streakOut = 1.0 - smoothstep(0.68, 0.88, rawT);
+  function update(rawT, elapsed) {
+    // Cohesive 3-Act Dive:
+    // Act 1 (0..0.34): Orbit Earth's night hemisphere with one golden glowing beacon
+    // Act 2 (0.34..0.68): Plunge INTO that golden beacon through midnight clouds
+    // Act 3 (0.62..1.00): Clouds part right in front of the crystal Snow Globe!
+    const diveT = smoothstep(0.32, 0.68, rawT);
+    const diveEase = diveT * diveT * (3 - 2 * diveT);
+    const spaceDarkness = 1.0 - smoothstep(0.54, 0.78, rawT);
+
+    // Smooth cloud-layer veil peaking right at the moment we pierce the atmosphere (rawT ~ 0.62)
+    const veilIn = smoothstep(0.46, 0.61, rawT);
+    const veilOut = 1.0 - smoothstep(0.64, 0.84, rawT);
+    const diveVeil = clamp(veilIn * veilOut * 0.96, 0, 0.96);
+
+    const streakIn = smoothstep(0.34, 0.50, rawT);
+    const streakOut = 1.0 - smoothstep(0.66, 0.82, rawT);
     const streakAlpha = clamp(streakIn * streakOut, 0, 1);
     if (streakAlpha > 0.01) {
       diveStreaks.visible = true;
-      diveMat.opacity = streakAlpha * 0.56;
+      diveMat.opacity = streakAlpha * 0.58;
       const arr = diveGeo.attributes.position.array;
       for (let i = 0; i < DIVE_PARTICLE_COUNT; i++) {
-        arr[i * 3 + 2] -= (0.09 + diveSeeds[i] * 0.14) * (0.5 + streakAlpha);
-        if (arr[i * 3 + 2] < -8.0) arr[i * 3 + 2] = 12.0;
+        arr[i * 3 + 2] += (0.24 + diveSeeds[i] * 0.28) * (0.6 + streakAlpha);
+        if (arr[i * 3 + 2] > 12.0) arr[i * 3 + 2] = -8.0;
       }
       diveGeo.attributes.position.needsUpdate = true;
     } else {
       diveStreaks.visible = false;
     }
 
-    const earthFade = 1.0 - smoothstep(0.68, 0.86, rawT);
+    const earthFade = 1.0 - smoothstep(0.60, 0.72, rawT);
     if (earthFade <= 0.002) {
       earthRoot.visible = false;
-      return { earthOpacity: 0, diveVeil: 0, spaceDarkness };
+      return { earthOpacity: 0, diveVeil, spaceDarkness };
     }
 
     earthRoot.visible = true;
-    earthSurfaceMat.depthWrite = earthFade > 0.92;
-
+    earthSurfaceMat.depthWrite = earthFade > 0.90;
     surfaceUniforms.uTime.value = elapsed;
     cloudUniforms.uTime.value = elapsed;
 
-    // Gentle orbital spin of Earth as it shrinks into the starry heavens
-    earthGroup.rotation.y = -2.95 + elapsed * 0.045 + pullbackEase * 0.45;
-    earthGroup.rotation.x = lerp(0.20, 0.12, pullbackEase);
+    // Position the night hemisphere + glowing city lights directly facing camera!
+    earthGroup.rotation.y = -0.82 + elapsed * 0.035;
+    earthGroup.rotation.x = lerp(0.18, 0.10, diveEase);
 
-    // Shrink Earth gracefully from full hero globe (1.0) -> jewel-like distant planet (0.055) in upper-right cosmos!
-    const shrinkScale = lerp(1.0, 0.055, Math.pow(pullbackEase, 0.82));
-    earthRoot.scale.setScalar(shrinkScale);
+    // Dive straight INTO the golden beacon on the night hemisphere (scale up smoothly as we rush in)
+    const zoomScale = lerp(1.0, 3.65, Math.pow(diveEase, 1.45));
+    earthRoot.scale.setScalar(zoomScale);
     earthRoot.position.set(
-      lerp(0.0, 5.4, pullbackEase),
-      lerp(EARTH_CENTER.y, 8.8, pullbackEase),
-      lerp(0.0, -14.5, pullbackEase)
+      lerp(0.0, 0.95, diveEase),
+      lerp(EARTH_CENTER.y, EARTH_CENTER.y - 1.15, diveEase),
+      lerp(0.0, 5.2, diveEase)
     );
 
-    surfaceUniforms.uOpacity.value = earthFade;
-    surfaceUniforms.uDiveGlow.value = pullbackEase * 0.25;
-    cloudUniforms.uOpacity.value = earthFade;
-    haloUniforms.uOpacity.value = earthFade * (1.0 + pullbackEase * 0.45);
+    const beaconPulse = 0.72 + 0.28 * Math.sin(elapsed * 4.5);
+    beaconSprite.scale.setScalar(lerp(0.75, 2.2, diveEase) * beaconPulse);
+    beaconSprite.material.opacity = clamp((0.88 + diveEase * 0.12) * earthFade, 0, 1);
 
-    sunFlareCore.material.opacity = (0.62 + Math.sin(elapsed * 2.0) * 0.05) * earthFade;
-    sunFlareStreak.material.opacity = 0.28 * earthFade;
+    surfaceUniforms.uOpacity.value = earthFade;
+    surfaceUniforms.uDiveGlow.value = diveEase * 0.35;
+    cloudUniforms.uOpacity.value = earthFade;
+    haloUniforms.uOpacity.value = earthFade * (1.0 + diveEase * 0.4);
+
+    sunFlareCore.material.opacity = (0.48 + Math.sin(elapsed * 2.0) * 0.05) * earthFade;
+    sunFlareStreak.material.opacity = 0.20 * earthFade;
 
     return {
       earthOpacity: earthFade,
-      diveVeil: 0,
+      diveVeil,
       spaceDarkness
     };
   }
@@ -381,6 +430,7 @@ export function createEarthIntro({ scene, textures }) {
     earthGroup: earthRoot,
     EARTH_CENTER,
     setVisible,
+    setOutroBackdrop,
     update
   };
 }

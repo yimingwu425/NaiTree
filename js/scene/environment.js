@@ -1,26 +1,33 @@
 /* global THREE */
 import { clamp, lerp } from '../utils.js';
-import { HAUTE_PALETTES } from '../config.js';
+import {
+  HAUTE_PALETTES,
+  SNOW_GLOBE_CENTER_Y,
+  SNOW_GLOBE_RADIUS
+} from '../config.js';
 
 export function createEnvironment({ scene, state, textures }) {
   const { warmGlowTex } = textures;
   const initPal = HAUTE_PALETTES[0];
 
+  // =========================================================================
+  // 1. Deep Blue-Hour Twilight Sky Dome (Winter Cobalt <-> Summer Sakura Night)
+  // =========================================================================
   const skyUniforms = {
     uTime: { value: 0 },
     uTopColor: { value: new THREE.Color(initPal.skyTop) },
     uMidColor: { value: new THREE.Color(initPal.skyMid) },
+    uChordSky: { value: new THREE.Color('#16284c') },
     uAuroraA: { value: new THREE.Color(initPal.auroraA) },
     uAuroraB: { value: new THREE.Color(initPal.auroraB) },
-    uAuroraC: { value: new THREE.Color(initPal.auroraC) },
     uBoost: { value: 0 },
-    uLightMode: { value: state.lightModeBlend },
     uTimeWarp: { value: 0 },
-    uSpaceDarkness: { value: 0 }
+    uSpaceDarkness: { value: 0 },
+    uSeasonBlend: { value: 0 }
   };
 
   const skyDome = new THREE.Mesh(
-    new THREE.SphereGeometry(62, 48, 32),
+    new THREE.SphereGeometry(66, 40, 28),
     new THREE.ShaderMaterial({
       side: THREE.BackSide,
       depthWrite: false,
@@ -37,13 +44,13 @@ export function createEnvironment({ scene, state, textures }) {
         uniform float uTime;
         uniform vec3 uTopColor;
         uniform vec3 uMidColor;
+        uniform vec3 uChordSky;
         uniform vec3 uAuroraA;
         uniform vec3 uAuroraB;
-        uniform vec3 uAuroraC;
         uniform float uBoost;
-        uniform float uLightMode;
         uniform float uTimeWarp;
         uniform float uSpaceDarkness;
+        uniform float uSeasonBlend;
         varying vec3 vWorldPos;
 
         float hashS(vec2 p) {
@@ -63,76 +70,61 @@ export function createEnvironment({ scene, state, textures }) {
           );
         }
 
-        float gouacheWash(vec2 p) {
-          float v = 0.0;
-          float a = 0.55;
-          for (int i = 0; i < 3; i++) {
-            v += a * sNoise(p);
-            p = p * vec2(2.05, 1.92) + vec2(7.3, 4.1);
-            a *= 0.48;
-          }
-          return v;
-        }
-
         void main() {
           vec3 dir = normalize(vWorldPos);
           float h = clamp(dir.y * 0.5 + 0.5, 0.0, 1.0);
           float az = atan(dir.z, dir.x);
-
-          // Kazuo Oga wide horizontal gouache sky-wash brushstrokes & pigment granulation
-          vec2 brushUv = vec2(az * 2.4, dir.y * 9.5);
-          float broadWash = gouacheWash(brushUv + vec2(uTime * 0.012, 0.0));
-          float fineStroke = sNoise(vec2(az * 9.0 + broadWash * 1.4, dir.y * 28.0));
-          float pigmentGran = (fineStroke - 0.5) * 0.095 + (broadWash - 0.5) * 0.14;
-
           float terrestrial = 1.0 - uSpaceDarkness * 0.94;
-          float skyGrad = smoothstep(0.40, 0.96, clamp(h + pigmentGran * 0.55 * terrestrial, 0.0, 1.0));
-          vec3 darkSky = mix(uMidColor, uTopColor, skyGrad);
 
-          // Subtle hand-painted ultramarine & warm twilight watercolor blooms across the sky canvas
-          vec3 gouacheBloom = mix(vec3(0.08, 0.12, 0.28), mix(uAuroraA, uAuroraB, 0.5) * 0.45, smoothstep(0.38, 0.78, broadWash));
-          darkSky = mix(darkSky, darkSky + gouacheBloom * 0.24, terrestrial * (0.45 + 0.55 * fineStroke));
-          darkSky *= 1.0 + (fineStroke - 0.5) * 0.11 * terrestrial;
+          // Subtle painterly sky-wash grain (deep Prussian blue-hour darks)
+          float wash = sNoise(vec2(az * 2.5 + uTime * 0.01, dir.y * 8.0));
+          float skyGrad = smoothstep(0.46, 0.94, h + (wash - 0.5) * 0.04 * terrestrial);
 
-          float tDir = mix(1.0, -1.65, uTimeWarp);
-          float w1 = sin(dir.x * 3.8 + uTime * 0.28 * tDir + sin(dir.z * 2.9 + uTime * 0.14 * tDir)) * 0.5 + 0.5;
-          float w2 = sin(dir.x * 6.9 - uTime * 0.21 * tDir + dir.z * 3.7) * 0.5 + 0.5;
-          float w3 = cos(dir.z * 5.2 + uTime * 0.19 * tDir - dir.x * 2.4) * 0.5 + 0.5;
+          // Winter: deep midnight Prussian indigo; Summer Mirror: warm twilight violet-sakura dusk
+          vec3 winterMid = mix(uMidColor, uChordSky, 0.36);
+          vec3 winterTop = uTopColor;
+          vec3 summerMid = vec3(0.16, 0.11, 0.25);
+          vec3 summerTop = vec3(0.05, 0.04, 0.13);
 
-          float band1 = smoothstep(0.03, 0.32, dir.y) * (1.0 - smoothstep(0.38, 0.80, dir.y));
-          float band2 = smoothstep(0.14, 0.48, dir.y) * (1.0 - smoothstep(0.52, 0.90, dir.y));
+          vec3 midCol = mix(winterMid, summerMid, uSeasonBlend);
+          vec3 topCol = mix(winterTop, summerTop, uSeasonBlend);
+          vec3 sky = mix(midCol, topCol, skyGrad);
 
-          float warpBoost = uBoost + uTimeWarp * 0.48;
-          float dryBrush = 0.78 + 0.44 * fineStroke;
-          float curtain1 = pow(w1 * w2, 1.50) * band1 * (0.48 + warpBoost * 0.58) * terrestrial * dryBrush;
-          float curtain2 = pow(w2 * w3, 1.80) * band2 * (0.34 + warpBoost * 0.45) * terrestrial * dryBrush;
+          // Restrained distant horizon twilight glow (never overexposed white!)
+          float horizonBand = exp(-pow(abs(dir.y - 0.025) * 9.5, 2.0)) * terrestrial;
+          vec3 winterHoriz = mix(vec3(0.12, 0.24, 0.44), uAuroraA * 0.45, 0.28);
+          vec3 summerHoriz = vec3(0.42, 0.22, 0.34);
+          sky += mix(winterHoriz, summerHoriz, uSeasonBlend) * horizonBand * (0.38 + uBoost * 0.14);
 
-          vec3 aurCol1 = mix(uAuroraA, uAuroraB, w2);
-          vec3 aurCol2 = mix(uAuroraB, uAuroraC, w3);
-          darkSky += aurCol1 * curtain1 + aurCol2 * curtain2;
+          // Faint high-altitude aurora whisper (restrained so stars & tree remain focal!)
+          float tDir = mix(1.0, -1.6, uTimeWarp);
+          float w1 = sin(dir.x * 3.4 + uTime * 0.22 * tDir + sin(dir.z * 2.4)) * 0.5 + 0.5;
+          float w2 = cos(dir.z * 4.5 - uTime * 0.18 * tDir + dir.x * 2.1) * 0.5 + 0.5;
+          float band = smoothstep(0.16, 0.44, dir.y) * (1.0 - smoothstep(0.48, 0.82, dir.y));
+          float veil = pow(w1 * w2, 2.1) * band * (0.14 + uBoost * 0.16 + uTimeWarp * 0.18) * terrestrial;
+          vec3 aurCol = mix(uAuroraB, uAuroraA, w1 * 0.55);
+          aurCol = mix(aurCol, vec3(0.95, 0.62, 0.78), uSeasonBlend * 0.58);
+          sky += aurCol * veil;
 
-          // Warm painterly twilight horizon mist glow
-          float horizonGlow = exp(-pow(abs(dir.y - 0.04) * 6.2, 2.0)) * (0.17 + uTimeWarp * 0.10) * terrestrial;
-          darkSky += mix(uAuroraA, vec3(0.95, 0.82, 0.62), 0.38) * horizonGlow * (0.85 + 0.30 * broadWash);
+          // Pure deep-space black-indigo while orbiting Earth
+          vec3 cosmicVoid = mix(vec3(0.008, 0.014, 0.032), vec3(0.003, 0.005, 0.014), smoothstep(0.0, 1.0, abs(dir.y)));
+          sky = mix(sky, cosmicVoid, uSpaceDarkness * 0.94);
 
-          // Deep velvety obsidian cosmos while orbiting Planet Earth
-          vec3 cosmicVoid = mix(vec3(0.010, 0.016, 0.038), vec3(0.004, 0.007, 0.018), smoothstep(0.0, 1.0, abs(dir.y)));
-          darkSky = mix(darkSky, cosmicVoid, uSpaceDarkness * 0.92);
-
-          gl_FragColor = vec4(darkSky, 1.0);
+          gl_FragColor = vec4(sky, 1.0);
         }
       `
     })
   );
   scene.add(skyDome);
 
-  // 3,200-Star Spectral Milky-Way Starfield (Full 360° cosmos for Earth orbit + Sanctuary sky)
-  const STARFIELD_COUNT = 3200;
+  // =========================================================================
+  // 2. Clean 1,350-Star Exterior Cosmos (Outside the Snow Globe: Pure Starlight!)
+  // =========================================================================
+  const STARFIELD_COUNT = 1350;
   const starfieldUniforms = {
     uTime: { value: 0 },
-    uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) },
+    uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 1.75) },
     uAudioPulse: { value: 0 },
-    uLightMode: { value: state.lightModeBlend },
     uTimeWarp: { value: 0 }
   };
 
@@ -143,27 +135,26 @@ export function createEnvironment({ scene, state, textures }) {
     const sfSize = new Float32Array(STARFIELD_COUNT);
     const sfSeed = new Float32Array(STARFIELD_COUNT);
     const starTints = [
-      new THREE.Color('#fff9eb'),
-      new THREE.Color('#d8ecff'),
-      new THREE.Color('#ffe5a8'),
-      new THREE.Color('#ffd6e8'),
-      new THREE.Color('#b6f5e8')
+      new THREE.Color('#fff7e6'),
+      new THREE.Color('#cfe4ff'),
+      new THREE.Color('#ffe2a0'),
+      new THREE.Color('#f8d6e8'),
+      new THREE.Color('#bdeee4')
     ];
     for (let i = 0; i < STARFIELD_COUNT; i++) {
-      const isMilky = i < 1050;
+      const isMilky = i < 420;
       const theta = Math.random() * Math.PI * 2;
       if (isMilky) {
         const bandU = Math.random() * Math.PI * 2;
-        const spread = (Math.random() - 0.5) * 0.30;
-        const r = 44 + Math.random() * 12;
+        const spread = (Math.random() - 0.5) * 0.26;
+        const r = 46 + Math.random() * 12;
         sfPos[i * 3]     = Math.cos(bandU) * r;
-        sfPos[i * 3 + 1] = (Math.sin(bandU) * 0.76 + spread) * r + 2.0;
-        sfPos[i * 3 + 2] = Math.sin(bandU) * Math.cos(0.65) * r + spread * 14;
+        sfPos[i * 3 + 1] = (Math.sin(bandU) * 0.74 + spread) * r + 2.0;
+        sfPos[i * 3 + 2] = Math.sin(bandU) * Math.cos(0.65) * r + spread * 12;
       } else {
-        // Full sphere distribution (slightly weighted to upper dome, 38% below horizon for deep space)
-        const u = Math.random() < 0.38 ? (-Math.random() * 0.92) : (Math.random() * 0.96 + 0.04);
+        const u = Math.random() < 0.34 ? (-Math.random() * 0.90) : (Math.random() * 0.95 + 0.05);
         const phi = Math.acos(clamp(u, -0.98, 0.98));
-        const r = 43 + Math.random() * 14;
+        const r = 45 + Math.random() * 14;
         sfPos[i * 3]     = r * Math.sin(phi) * Math.cos(theta);
         sfPos[i * 3 + 1] = r * Math.cos(phi) + 1.2;
         sfPos[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
@@ -172,7 +163,7 @@ export function createEnvironment({ scene, state, textures }) {
       sfCol[i * 3]     = tc.r;
       sfCol[i * 3 + 1] = tc.g;
       sfCol[i * 3 + 2] = tc.b;
-      sfSize[i] = (isMilky ? 1.5 : 1.9) + Math.pow(Math.random(), 3.2) * 5.2;
+      sfSize[i] = 1.2 + Math.pow(Math.random(), 3.6) * 4.4;
       sfSeed[i] = Math.random() * 100;
     }
     sfGeo.setAttribute('position', new THREE.BufferAttribute(sfPos, 3));
@@ -189,7 +180,6 @@ export function createEnvironment({ scene, state, textures }) {
         uniform float uTime;
         uniform float uPixelRatio;
         uniform float uAudioPulse;
-        uniform float uLightMode;
         uniform float uTimeWarp;
         attribute vec3 aColor;
         attribute float aSize;
@@ -199,17 +189,17 @@ export function createEnvironment({ scene, state, textures }) {
         void main() {
           vec3 p = position;
           if (uTimeWarp > 0.01) {
-            float spin = -uTime * 0.22 * uTimeWarp;
+            float spin = -uTime * 0.24 * uTimeWarp;
             float c = cos(spin);
             float s = sin(spin);
             p.xz = mat2(c, -s, s, c) * p.xz;
           }
           vec4 mv = modelViewMatrix * vec4(p, 1.0);
           gl_Position = projectionMatrix * mv;
-          float tw = 0.45 + 0.55 * sin(uTime * (1.2 + mod(aSeed, 2.8)) + aSeed * 6.0);
-          vAlpha = (0.38 + 0.62 * tw) * (1.0 + uAudioPulse * 0.28 + uTimeWarp * 0.35) * (1.0 - uLightMode * 0.96);
+          float tw = 0.42 + 0.58 * sin(uTime * (1.1 + mod(aSeed, 2.4)) + aSeed * 6.0);
+          vAlpha = (0.30 + 0.62 * tw) * (1.0 + uAudioPulse * 0.18 + uTimeWarp * 0.30);
           vColor = aColor;
-          gl_PointSize = aSize * uPixelRatio * (0.85 + 0.3 * tw + uTimeWarp * 0.35);
+          gl_PointSize = aSize * uPixelRatio * (0.85 + 0.26 * tw + uTimeWarp * 0.28);
         }
       `,
       fragmentShader: `
@@ -219,28 +209,30 @@ export function createEnvironment({ scene, state, textures }) {
           vec2 uv = gl_PointCoord - 0.5;
           float d = length(uv) * 2.0;
           if (d > 1.0) discard;
-          float core = exp(-d * d * 5.2);
-          float glint = (exp(-abs(uv.x) * 20.0) * exp(-abs(uv.y) * 5.0) + exp(-abs(uv.y) * 20.0) * exp(-abs(uv.x) * 5.0)) * 0.38;
-          gl_FragColor = vec4(vColor, clamp((core + glint) * vAlpha, 0.0, 1.0));
+          float core = exp(-d * d * 6.2);
+          float glint = (exp(-abs(uv.x) * 22.0) * exp(-abs(uv.y) * 5.5) + exp(-abs(uv.y) * 22.0) * exp(-abs(uv.x) * 5.5)) * 0.30;
+          gl_FragColor = vec4(vColor, clamp((core + glint) * vAlpha, 0.0, 0.95));
         }
       `
     });
     scene.add(new THREE.Points(sfGeo, sfMat));
   }
 
-  // Luminous Wishing Meteors / Shooting Stars
+  // =========================================================================
+  // 3. Wishing Meteors / Shooting Stars
+  // =========================================================================
   const activeMeteors = [];
   function spawnShootingStar(targetPos = null) {
-    const startX = (Math.random() - 0.5) * 34;
-    const startY = 12 + Math.random() * 10;
-    const startZ = -14 - Math.random() * 16;
+    const startX = (Math.random() - 0.5) * 32;
+    const startY = 12 + Math.random() * 9;
+    const startZ = -16 - Math.random() * 14;
     const dir = new THREE.Vector3(
-      (startX > 0 ? -1 : 1) * (12 + Math.random() * 10),
-      -(5.5 + Math.random() * 4.5),
-      (Math.random() - 0.5) * 6
+      (startX > 0 ? -1 : 1) * (12 + Math.random() * 9),
+      -(5.2 + Math.random() * 4.2),
+      (Math.random() - 0.5) * 5
     );
     if (targetPos) {
-      dir.copy(targetPos).sub(new THREE.Vector3(startX, startY, startZ)).normalize().multiplyScalar(22);
+      dir.copy(targetPos).sub(new THREE.Vector3(startX, startY, startZ)).normalize().multiplyScalar(21);
     }
     const tailLen = 14;
     const pts = new Float32Array(tailLen * 3);
@@ -252,9 +244,9 @@ export function createEnvironment({ scene, state, textures }) {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pts, 3));
     const mat = new THREE.LineBasicMaterial({
-      color: skyUniforms.uAuroraA.value.clone().lerp(new THREE.Color('#ffffff'), 0.65),
+      color: skyUniforms.uAuroraA.value.clone().lerp(new THREE.Color('#ffffff'), 0.68),
       transparent: true,
-      opacity: 0.95,
+      opacity: 0.92,
       blending: THREE.AdditiveBlending,
       depthWrite: false
     });
@@ -270,7 +262,7 @@ export function createEnvironment({ scene, state, textures }) {
       blending: THREE.AdditiveBlending,
       depthWrite: false
     }));
-    head.scale.set(0.95, 0.95, 1);
+    head.scale.set(0.85, 0.85, 1);
     head.position.set(startX, startY, startZ);
     scene.add(head);
 
@@ -279,12 +271,23 @@ export function createEnvironment({ scene, state, textures }) {
       pos: new THREE.Vector3(startX, startY, startZ),
       vel: dir,
       age: 0,
-      life: 1.15 + Math.random() * 0.45,
+      life: 1.1 + Math.random() * 0.4,
       tailLen
     });
   }
 
-  // Obsidian Frozen Mirror Lake with Dual-Chromatic Caustics & 10 Expanding Audio Ripples
+  // =========================================================================
+  // 4. Real Planar Reflection Mirror Lake ("Another Season" Reflection!)
+  // =========================================================================
+  const reflectionRT = new THREE.WebGLRenderTarget(512, 512, {
+    minFilter: THREE.LinearFilter,
+    magFilter: THREE.LinearFilter,
+    format: THREE.RGBAFormat
+  });
+  reflectionRT.texture.encoding = THREE.sRGBEncoding;
+  const reflectionCam = new THREE.PerspectiveCamera(44, 1, 0.1, 140);
+  const reflMatrix = new THREE.Matrix4();
+
   const MAX_RIPPLES = 10;
   const rippleCenters = Array.from({ length: MAX_RIPPLES }, () => new THREE.Vector2(0, 0));
   const rippleTimes = new Float32Array(MAX_RIPPLES).fill(-99);
@@ -292,37 +295,49 @@ export function createEnvironment({ scene, state, textures }) {
 
   const iceUniforms = {
     uTime: { value: 0 },
+    tReflection: { value: reflectionRT.texture },
+    uReflMatrix: { value: reflMatrix },
     uRippleCenters: { value: rippleCenters },
     uRippleTimes: { value: rippleTimes },
     uLakeGlowA: { value: new THREE.Color(initPal.lakeGlow) },
     uLakeGlowB: { value: new THREE.Color(initPal.lakeSecondary) },
     uAudioPulse: { value: 0 },
-    uLightMode: { value: state.lightModeBlend }
+    uSeasonBlend: { value: 0 },
+    uTimeWarp: { value: 0 }
   };
 
   const iceMirror = new THREE.Mesh(
-    new THREE.CircleGeometry(28, 96),
+    new THREE.CircleGeometry(28, 72),
     new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
       uniforms: iceUniforms,
       vertexShader: `
+        uniform mat4 uReflMatrix;
         varying vec2 vWorldXZ;
+        varying vec4 vReflClip;
+        varying vec3 vWorldPos;
         void main() {
           vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldPos = wp.xyz;
           vWorldXZ = wp.xz;
+          vReflClip = uReflMatrix * wp;
           gl_Position = projectionMatrix * viewMatrix * wp;
         }
       `,
       fragmentShader: `
         uniform float uTime;
+        uniform sampler2D tReflection;
         uniform vec2 uRippleCenters[10];
         uniform float uRippleTimes[10];
         uniform vec3 uLakeGlowA;
         uniform vec3 uLakeGlowB;
         uniform float uAudioPulse;
-        uniform float uLightMode;
+        uniform float uSeasonBlend;
+        uniform float uTimeWarp;
         varying vec2 vWorldXZ;
+        varying vec4 vReflClip;
+        varying vec3 vWorldPos;
 
         float hash(vec2 p) {
           return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
@@ -341,52 +356,62 @@ export function createEnvironment({ scene, state, textures }) {
 
         void main() {
           float r = length(vWorldXZ);
-          float edgeFade = 1.0 - smoothstep(10.5, 26.5, r);
-          vec3 baseCol = vec3(0.032, 0.048, 0.105);
+          float edgeFade = 1.0 - smoothstep(11.0, 26.5, r);
+          if (edgeFade < 0.005) discard;
 
-          // Studio Ghibli Spirited-Away / Howl horizontal oil-pastel & gouache water brushstrokes
-          vec2 strokeUv = vec2(vWorldXZ.x * 0.55 + sin(vWorldXZ.y * 0.9 + uTime * 0.35) * 0.35, vWorldXZ.y * 2.85 - uTime * 0.14);
-          float brushWaveA = wNoise(strokeUv);
-          float brushWaveB = wNoise(strokeUv * vec2(2.4, 1.8) + vec2(4.2, uTime * 0.18));
-          float waterStroke = smoothstep(0.32, 0.78, brushWaveA * 0.62 + brushWaveB * 0.38);
-          float paintGlint = smoothstep(0.68, 0.92, brushWaveB) * exp(-r * 0.085) * 0.28;
+          // Organic gentle water wave normals
+          float wA = wNoise(vec2(vWorldXZ.x * 0.9 + uTime * 0.18, vWorldXZ.y * 2.4 - uTime * 0.22));
+          float wB = wNoise(vec2(vWorldXZ.x * 2.1 - uTime * 0.14, vWorldXZ.y * 4.2 + uTime * 0.16));
+          vec2 waveDisp = vec2(wA - 0.5, wB - 0.5) * 0.016 * (1.0 + uTimeWarp * 0.8);
 
-          float angle = atan(vWorldXZ.y, vWorldXZ.x);
-          float caustic = (sin(angle * 8.0 + uTime * 0.45) * sin(r * 2.2 - uTime * 0.6) * 0.5 + 0.5) * (0.65 + 0.55 * waterStroke);
-          float frostVein = pow(abs(sin(angle * 12.0 + sin(r * 1.4) * 1.6)), 14.0) * smoothstep(2.2, 11.5, r) * 0.12;
-          vec2 spCell = floor(vWorldXZ * 9.0);
-          vec2 spLocal = fract(vWorldXZ * 9.0) - 0.5;
-          float spDot = 1.0 - smoothstep(0.0, 0.32, length(spLocal));
-          float microSparkle = pow(hash(spCell), 18.0) * spDot * (0.35 + 0.65 * sin(uTime * 3.0 + r * 4.0)) * 0.38;
-
-          float centerPool = exp(-r * r * 0.058) * (0.30 + uAudioPulse * 0.14) * (0.82 + 0.32 * brushWaveA);
-          float outerPool = exp(-r * r * 0.016) * (0.14 + uAudioPulse * 0.06) * caustic;
-
+          // Expanding interactive audio ripples + refraction push
           vec3 ringSum = vec3(0.0);
+          vec2 rippleDisp = vec2(0.0);
           for (int i = 0; i < 10; i++) {
             float age = uTime - uRippleTimes[i];
-            if (age > 0.0 && age < 4.8) {
-              float d = length(vWorldXZ - uRippleCenters[i]) + (brushWaveB - 0.5) * 0.14;
-              float radius = age * 2.65;
-              float fade = 1.0 - age / 4.8;
-              float bandMain = exp(-pow((d - radius) * 3.4, 2.0)) * fade;
-              float bandHarmonic = exp(-pow((d - radius * 0.72) * 4.8, 2.0)) * fade * 0.45;
-              vec3 rCol = mix(uLakeGlowA, uLakeGlowB, clamp(age * 0.32, 0.0, 1.0));
-              ringSum += rCol * bandMain * 0.76 + mix(uLakeGlowB, vec3(1.0, 0.97, 0.88), 0.38) * bandHarmonic * 0.46;
+            if (age > 0.0 && age < 4.4) {
+              vec2 delta = vWorldXZ - uRippleCenters[i];
+              float d = length(delta);
+              float radius = age * 2.55;
+              float fade = 1.0 - age / 4.4;
+              float bandMain = exp(-pow((d - radius) * 3.6, 2.0)) * fade;
+              if (d > 0.01) {
+                rippleDisp += (delta / d) * bandMain * 0.022;
+              }
+              vec3 rCol = mix(uLakeGlowA, uLakeGlowB, clamp(age * 0.30, 0.0, 1.0));
+              ringSum += rCol * bandMain * 0.58;
             }
           }
 
-          vec3 strokeTint = mix(uLakeGlowA, uLakeGlowB, brushWaveA);
-          vec3 darkCol = baseCol
-            + strokeTint * (waterStroke * 0.085 * exp(-r * 0.055))
-            + mix(vec3(1.0, 0.94, 0.78), uLakeGlowA, 0.45) * paintGlint
-            + uLakeGlowA * centerPool
-            + uLakeGlowB * (outerPool + frostVein)
-            + vec3(0.95, 0.94, 0.88) * microSparkle
+          // Sample true planar reflection of the OPPOSITE SEASON world!
+          vec2 reflUv = (vReflClip.xy / max(0.0001, vReflClip.w)) * 0.5 + 0.5;
+          reflUv = clamp(reflUv + waveDisp + rippleDisp, 0.004, 0.996);
+          vec3 reflCol = texture2D(tReflection, reflUv).rgb;
+
+          // Subtle opposite-season tint signature on the mirror surface:
+          // Winter surface -> reflects warm Summer Sakura / Firefly twilight;
+          // Summer surface -> reflects crisp Winter Cobalt snowlight!
+          vec3 reflSignature = mix(vec3(1.06, 0.92, 1.04), vec3(0.84, 0.95, 1.14), uSeasonBlend);
+          reflCol *= reflSignature;
+
+          // Physical grazing-angle Fresnel so near water reveals deep dark indigo while grazing water mirrors vividly
+          vec3 viewDir = normalize(cameraPosition - vWorldPos);
+          float ndv = clamp(abs(viewDir.y), 0.0, 1.0);
+          float fresnel = mix(0.46, 0.92, pow(1.0 - ndv, 2.1));
+
+          vec3 deepWater = mix(vec3(0.014, 0.026, 0.062), vec3(0.032, 0.018, 0.055), uSeasonBlend);
+          float centerGlow = exp(-r * r * 0.055) * (0.14 + uAudioPulse * 0.09);
+
+          vec3 col = mix(deepWater, reflCol, fresnel * 0.84)
+            + uLakeGlowA * centerGlow * (0.65 + 0.35 * wA)
             + ringSum;
 
-          float darkAlpha = (0.78 + length(ringSum) * 0.34 + frostVein * 0.35 + waterStroke * 0.08) * edgeFade;
-          gl_FragColor = vec4(darkCol, clamp(darkAlpha, 0.0, 0.94));
+          // Soft shimmering snow-globe footprint rim on the lake
+          float globeFootprint = exp(-pow((r - 5.2) * 2.2, 2.0)) * 0.10;
+          col += mix(uLakeGlowA, vec3(0.82, 0.92, 1.0), 0.5) * globeFootprint;
+
+          float alpha = clamp((0.88 + length(ringSum) * 0.25) * edgeFade, 0.0, 0.96);
+          gl_FragColor = vec4(col, alpha);
         }
       `
     })
@@ -400,118 +425,293 @@ export function createEnvironment({ scene, state, textures }) {
     rippleWriteIdx = (rippleWriteIdx + 1) % MAX_RIPPLES;
   }
 
-  // Interactive 3D Snow / Stardust Fluid Particle Field (Cursor Repulsion + Time-Rewind Ascension)
-  const SNOW_COUNT = 920;
+  function renderLakeReflection(renderer, mainScene, mainCamera, { onEnterReflection, onExitReflection } = {}) {
+    if (!iceMirror.visible) return;
+    // Mirror main camera vertically across y = 0
+    reflectionCam.fov = mainCamera.fov;
+    reflectionCam.aspect = mainCamera.aspect;
+    reflectionCam.near = mainCamera.near;
+    reflectionCam.far = mainCamera.far;
+    reflectionCam.updateProjectionMatrix();
+
+    reflectionCam.position.set(mainCamera.position.x, -mainCamera.position.y, mainCamera.position.z);
+    // Compute look target from mainCamera's forward ray
+    const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(mainCamera.quaternion);
+    const lookPt = mainCamera.position.clone().addScaledVector(fwd, 10.0);
+    reflectionCam.up.set(0, 1, 0);
+    reflectionCam.lookAt(lookPt.x, -lookPt.y, lookPt.z);
+    reflectionCam.updateMatrixWorld(true);
+
+    reflMatrix.multiplyMatrices(reflectionCam.projectionMatrix, reflectionCam.matrixWorldInverse);
+
+    const prevIceVis = iceMirror.visible;
+    iceMirror.visible = false;
+    if (onEnterReflection) onEnterReflection();
+
+    renderer.setRenderTarget(reflectionRT);
+    renderer.clear(true, true, true);
+    renderer.render(mainScene, reflectionCam);
+
+    if (onExitReflection) onExitReflection();
+    iceMirror.visible = prevIceVis;
+  }
+
+  // =========================================================================
+  // 5. Real Snow-Globe Confined Snow (Strictly INSIDE the Glass Sphere!)
+  //    + Opposite-Season Drifting Sakura Petals (Summer Night Mirror World)
+  // =========================================================================
+  const SNOW_COUNT = 520;
+  const GLOBE_INNER_R = SNOW_GLOBE_RADIUS - 0.36;
   const snowGeo = new THREE.BufferGeometry();
   const snowPos = new Float32Array(SNOW_COUNT * 3);
-  const snowVel = new Float32Array(SNOW_COUNT * 2);
+  const snowVel = new Float32Array(SNOW_COUNT * 3); // vx, vy, vz
+  const snowSeed = new Float32Array(SNOW_COUNT);
+
+  function randomInsideGlobe(outArr, idx3, topBias = false) {
+    // Rejection sample inside sphere centered at (0, SNOW_GLOBE_CENTER_Y, 0) with y >= 0.24
+    for (let tries = 0; tries < 16; tries++) {
+      const rx = (Math.random() * 2 - 1) * GLOBE_INNER_R;
+      const ry = topBias
+        ? (SNOW_GLOBE_CENTER_Y + (0.25 + Math.random() * 0.72) * GLOBE_INNER_R)
+        : (0.24 + Math.random() * (SNOW_GLOBE_CENTER_Y + GLOBE_INNER_R - 0.35));
+      const rz = (Math.random() * 2 - 1) * GLOBE_INNER_R;
+      const dy = ry - SNOW_GLOBE_CENTER_Y;
+      if (rx * rx + dy * dy + rz * rz <= GLOBE_INNER_R * GLOBE_INNER_R) {
+        outArr[idx3] = rx;
+        outArr[idx3 + 1] = ry;
+        outArr[idx3 + 2] = rz;
+        return;
+      }
+    }
+    outArr[idx3] = (Math.random() - 0.5) * 3.0;
+    outArr[idx3 + 1] = SNOW_GLOBE_CENTER_Y + 2.5;
+    outArr[idx3 + 2] = (Math.random() - 0.5) * 3.0;
+  }
+
   for (let i = 0; i < SNOW_COUNT; i++) {
-    snowPos[i * 3]     = (Math.random() - 0.5) * 22;
-    snowPos[i * 3 + 1] = Math.random() * 13;
-    snowPos[i * 3 + 2] = (Math.random() - 0.5) * 22;
-    snowVel[i * 2]     = 0.45 + Math.random() * 0.75;
-    snowVel[i * 2 + 1] = Math.random() * 10;
+    randomInsideGlobe(snowPos, i * 3, false);
+    snowVel[i * 3] = (Math.random() - 0.5) * 0.15;
+    snowVel[i * 3 + 1] = -(0.35 + Math.random() * 0.55);
+    snowVel[i * 3 + 2] = (Math.random() - 0.5) * 0.15;
+    snowSeed[i] = Math.random() * Math.PI * 2;
   }
   snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
   const snowMat = new THREE.PointsMaterial({
-    size: 0.135,
+    size: 0.125,
     map: warmGlowTex,
-    color: 0xffffff,
+    color: 0xeef6ff,
     transparent: true,
-    opacity: 0.74,
-    blending: THREE.NormalBlending,
+    opacity: 0.80,
+    blending: THREE.AdditiveBlending,
     depthWrite: false
   });
   const snowPoints = new THREE.Points(snowGeo, snowMat);
   scene.add(snowPoints);
 
-  const weatherDarkCols = [
-    new THREE.Color(0xffffff),
-    new THREE.Color(0xffe09a),
+  // Opposite-Season Cherry Blossom Petals (bloom in Summer Mirror World & Lake Reflection!)
+  const SAKURA_COUNT = 140;
+  const sakuraGeo = new THREE.BufferGeometry();
+  const sakuraPos = new Float32Array(SAKURA_COUNT * 3);
+  const sakuraSeed = new Float32Array(SAKURA_COUNT * 2);
+  for (let i = 0; i < SAKURA_COUNT; i++) {
+    randomInsideGlobe(sakuraPos, i * 3, false);
+    sakuraSeed[i * 2] = Math.random() * Math.PI * 2;
+    sakuraSeed[i * 2 + 1] = 0.55 + Math.random() * 0.9;
+  }
+  sakuraGeo.setAttribute('position', new THREE.BufferAttribute(sakuraPos, 3));
+  sakuraGeo.setAttribute('aSeed', new THREE.BufferAttribute(sakuraSeed, 2));
+
+  const sakuraUniforms = {
+    uTime: { value: 0 },
+    uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 1.75) },
+    uOpacity: { value: 0.0 }
+  };
+
+  const sakuraMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    uniforms: sakuraUniforms,
+    vertexShader: `
+      uniform float uTime;
+      uniform float uPixelRatio;
+      attribute vec2 aSeed;
+      varying float vPhase;
+      void main() {
+        vPhase = aSeed.x + uTime * 1.8;
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        gl_Position = projectionMatrix * mv;
+        gl_PointSize = (64.0 * aSeed.y) * uPixelRatio / max(1.4, -mv.z);
+      }
+    `,
+    fragmentShader: `
+      uniform float uOpacity;
+      varying float vPhase;
+      void main() {
+        vec2 uv = gl_PointCoord - 0.5;
+        float ca = cos(vPhase);
+        float sa = sin(vPhase);
+        vec2 r = vec2(uv.x * ca - uv.y * sa, uv.x * sa + uv.y * ca);
+        // Sculpted delicate cherry blossom petal silhouette
+        float petal = length(vec2(r.x * 2.1, r.y * 1.35 + abs(r.x) * 0.35));
+        if (petal > 0.52) discard;
+        float soft = 1.0 - smoothstep(0.28, 0.52, petal);
+        vec3 col = mix(vec3(1.0, 0.68, 0.80), vec3(1.0, 0.93, 0.96), soft * 0.72);
+        gl_FragColor = vec4(col, soft * uOpacity);
+      }
+    `
+  });
+  const sakuraPoints = new THREE.Points(sakuraGeo, sakuraMat);
+  sakuraPoints.visible = false;
+  scene.add(sakuraPoints);
+
+  const weatherCols = [
+    new THREE.Color(0xeef6ff),
+    new THREE.Color(0xffe4a8),
     new THREE.Color(0xb8ffdf),
-    new THREE.Color(0xeef6ff)
-  ];
-  const weatherLightCols = [
-    new THREE.Color(0x6480ab),
-    new THREE.Color(0xc48b2c),
-    new THREE.Color(0x149968),
-    new THREE.Color(0x4c6896)
+    new THREE.Color(0xffffff)
   ];
   const warpGoldCol = new THREE.Color(0xffe69c);
 
-  function update(dt, elapsed, paletteTargets, cRate, spaceDarkness = 0) {
-    const lm = state.lightModeBlend;
+  let lastSpaceDarkness = 0;
+
+  function applySeasonVisuals(effectiveSeason) {
+    skyUniforms.uSeasonBlend.value = effectiveSeason;
+    iceUniforms.uSeasonBlend.value = effectiveSeason;
+    // Winter shows snow inside the globe; Summer shows sakura petals inside the globe!
+    const snowVis = (1.0 - effectiveSeason * 0.88) * (1.0 - lastSpaceDarkness);
+    snowMat.opacity = clamp(0.80 * snowVis, 0, 0.92);
+    snowPoints.visible = snowMat.opacity > 0.015;
+
+    const sakVis = effectiveSeason * (1.0 - lastSpaceDarkness);
+    sakuraUniforms.uOpacity.value = clamp(sakVis * 0.90, 0, 0.95);
+    sakuraPoints.visible = sakVis > 0.02;
+  }
+
+  function update(dt, elapsed, paletteTargets, cRate, spaceDarkness = 0, chordSkyCol = null) {
+    lastSpaceDarkness = spaceDarkness;
     const tw = state.timeWarpBlend;
+    const shake = state.globeShakeEnergy || 0;
 
     skyUniforms.uTime.value = elapsed;
-    skyUniforms.uLightMode.value = lm;
     skyUniforms.uTimeWarp.value = tw;
     skyUniforms.uSpaceDarkness.value = spaceDarkness;
+    if (chordSkyCol) {
+      skyUniforms.uChordSky.value.lerp(chordSkyCol, Math.min(1, dt * 1.8));
+    }
     iceUniforms.uTime.value = elapsed;
-    iceUniforms.uLightMode.value = lm;
     iceUniforms.uAudioPulse.value = state.audioPulse;
+    iceUniforms.uTimeWarp.value = tw;
     starfieldUniforms.uTime.value = elapsed;
-    starfieldUniforms.uLightMode.value = lm;
     starfieldUniforms.uAudioPulse.value = state.audioPulse;
     starfieldUniforms.uTimeWarp.value = tw;
+    sakuraUniforms.uTime.value = elapsed;
 
     skyUniforms.uTopColor.value.lerp(paletteTargets.skyTop, cRate);
     skyUniforms.uMidColor.value.lerp(paletteTargets.skyMid, cRate);
     skyUniforms.uAuroraA.value.lerp(paletteTargets.auroraA, cRate);
     skyUniforms.uAuroraB.value.lerp(paletteTargets.auroraB, cRate);
-    skyUniforms.uAuroraC.value.lerp(paletteTargets.auroraC, cRate);
-    skyUniforms.uBoost.value = state.auroraBoost + state.audioPulse * 0.25 + state.resonance * 0.35;
+    skyUniforms.uBoost.value = state.auroraBoost + state.audioPulse * 0.20 + state.resonance * 0.28;
 
     iceUniforms.uLakeGlowA.value.lerp(paletteTargets.lakeGlow, cRate);
     iceUniforms.uLakeGlowB.value.lerp(paletteTargets.lakeSecondary, cRate);
 
     const wIdx = clamp(state.weatherMode, 0, 3);
-    snowMat.color.copy(weatherDarkCols[wIdx]).lerp(weatherLightCols[wIdx], lm);
-    if (tw > 0.02) snowMat.color.lerp(warpGoldCol, tw * 0.65);
-    snowMat.opacity = lerp(0.76, 0.58, lm) * (1.0 - spaceDarkness);
-    snowPoints.visible = snowMat.opacity > 0.01;
+    snowMat.color.copy(weatherCols[wIdx]);
+    if (tw > 0.02) snowMat.color.lerp(warpGoldCol, tw * 0.55);
 
-    // Occasional natural wishing meteors in Dark Mode (suppressed while orbiting Earth in space)
+    applySeasonVisuals(state.seasonBlend);
+
+    // Occasional wishing meteors
     if (elapsed >= state.nextMeteorAt) {
-      if (lm < 0.55 && spaceDarkness < 0.2) spawnShootingStar();
-      const baseGap = state.cinemaTour ? 3.2 : (state.resonance > 0.5 ? 3.8 : 6.2);
-      state.nextMeteorAt = elapsed + baseGap + Math.random() * 5.2;
+      if (spaceDarkness < 0.2) spawnShootingStar();
+      const baseGap = state.resonance > 0.5 ? 4.4 : 7.0;
+      state.nextMeteorAt = elapsed + baseGap + Math.random() * 5.8;
     }
 
-    // Update Snow / Stardust with Time-Rewind Anti-Gravity + 3D Cursor Fluid Repulsion!
+    // Update Snow strictly inside the Snow Globe with Shake Vortex Physics!
     const posAttr = snowGeo.attributes.position;
     const pArr = posAttr.array;
-    const baseSpeed = state.weatherMode === 3 ? 2.6 : (state.weatherMode === 2 ? -0.55 : 1.0);
-    // Smoothly reverses snow upward like golden dust rewinding into the sky during Time Warp!
-    const speedMul = lerp(baseSpeed, -1.65, tw);
-    const pw = state.pointerWorld3D;
-    const swirlBoost = clamp(state.pointerSpeed * 0.08, 0, 1.5);
+    const baseFall = state.weatherMode === 3 ? 1.85 : (state.weatherMode === 2 ? -0.45 : 0.72);
+    const speedMul = lerp(baseFall, -1.35, tw);
+    const rMax2 = GLOBE_INNER_R * GLOBE_INNER_R;
 
     for (let i = 0; i < SNOW_COUNT; i++) {
       const i3 = i * 3;
-      pArr[i3 + 1] -= snowVel[i * 2] * speedMul * dt;
-      pArr[i3] += Math.sin(elapsed * 0.9 + snowVel[i * 2 + 1]) * 0.22 * dt;
+      const sd = snowSeed[i];
+      let x = pArr[i3];
+      let y = pArr[i3 + 1];
+      let z = pArr[i3 + 2];
 
-      // Subtle 3D cursor vortex/parting force field
-      const dx = pArr[i3] - pw.x;
-      const dy = pArr[i3 + 1] - pw.y;
-      const dz = pArr[i3 + 2] - pw.z;
-      const d2 = dx * dx + dy * dy + dz * dz;
-      if (d2 < 9.0 && d2 > 0.02) {
-        const push = (1.0 - d2 / 9.0) * (0.55 + swirlBoost) * dt;
-        pArr[i3]     += (dx - dz * 0.45) * push;
-        pArr[i3 + 1] += dy * push * 0.5;
-        pArr[i3 + 2] += (dz + dx * 0.45) * push;
+      // Inject vortex swirl & upward snowstorm agitation when shaking/fast-dragging the snow globe!
+      if (shake > 0.015) {
+        const swirl = shake * 4.2;
+        snowVel[i3]     += (-z * 0.65 + Math.sin(sd + elapsed * 7.0) * 1.6) * swirl * dt;
+        snowVel[i3 + 1] += (1.35 + Math.cos(sd * 2.1 + elapsed * 5.0) * 0.9) * swirl * dt;
+        snowVel[i3 + 2] += (x * 0.65 + Math.cos(sd + elapsed * 6.5) * 1.6) * swirl * dt;
       }
 
-      if (pArr[i3 + 1] < 0.05) pArr[i3 + 1] = 12.8;
-      if (pArr[i3 + 1] > 13.0) pArr[i3 + 1] = 0.2;
-      if (pArr[i3] < -11.5) pArr[i3] = 11.5;
-      if (pArr[i3] > 11.5) pArr[i3] = -11.5;
+      // Gentle drag back toward calm falling snowfall
+      const targetVy = -(0.38 + (sd % 1.0) * 0.48) * speedMul;
+      const drag = Math.exp(-1.75 * dt);
+      snowVel[i3]     = snowVel[i3] * drag + Math.sin(elapsed * 0.85 + sd) * 0.14 * dt;
+      snowVel[i3 + 1] = lerp(snowVel[i3 + 1], targetVy, Math.min(1, dt * (shake > 0.1 ? 0.55 : 1.6)));
+      snowVel[i3 + 2] = snowVel[i3 + 2] * drag + Math.cos(elapsed * 0.72 + sd) * 0.14 * dt;
+
+      x += snowVel[i3] * dt;
+      y += snowVel[i3 + 1] * dt;
+      z += snowVel[i3 + 2] * dt;
+
+      // Confine strictly inside the blown crystal sphere!
+      const dy = y - SNOW_GLOBE_CENTER_Y;
+      const dist2 = x * x + dy * dy + z * z;
+      if (dist2 > rMax2) {
+        const inv = (GLOBE_INNER_R * 0.985) / Math.sqrt(dist2);
+        x *= inv;
+        y = SNOW_GLOBE_CENTER_Y + dy * inv;
+        z *= inv;
+        // Softly slide along the curved glass interior
+        snowVel[i3] *= -0.35;
+        snowVel[i3 + 2] *= -0.35;
+      }
+
+      // Respawn softly at upper dome interior when flake touches lake floor
+      if (y < 0.24) {
+        if (shake > 0.15) {
+          y = 0.26;
+          snowVel[i3 + 1] = Math.abs(snowVel[i3 + 1]) * 0.65 + shake * 1.8;
+        } else {
+          randomInsideGlobe(pArr, i3, true);
+          continue;
+        }
+      }
+
+      pArr[i3] = x;
+      pArr[i3 + 1] = y;
+      pArr[i3 + 2] = z;
     }
     posAttr.needsUpdate = true;
 
-    // Update Shooting Stars (smoothly fly backwards during Time Warp!)
+    // Update Summer Sakura Petals inside the globe (always animate so reflection is alive!)
+    const sakArr = sakuraGeo.attributes.position.array;
+    for (let i = 0; i < SAKURA_COUNT; i++) {
+      const i3 = i * 3;
+      const sd = sakuraSeed[i * 2];
+      let x = sakArr[i3] + Math.sin(elapsed * 0.9 + sd) * 0.42 * dt;
+      let y = sakArr[i3 + 1] - (0.34 + (sd % 0.45)) * dt * lerp(1.0, -0.9, tw);
+      let z = sakArr[i3 + 2] + Math.cos(elapsed * 0.75 + sd) * 0.36 * dt;
+      const dy = y - SNOW_GLOBE_CENTER_Y;
+      if (y < 0.26 || x * x + dy * dy + z * z > rMax2) {
+        randomInsideGlobe(sakArr, i3, true);
+      } else {
+        sakArr[i3] = x;
+        sakArr[i3 + 1] = y;
+        sakArr[i3 + 2] = z;
+      }
+    }
+    sakuraGeo.attributes.position.needsUpdate = true;
+
+    // Update Shooting Stars
     const meteorDir = lerp(1.0, -0.85, tw);
     for (let i = activeMeteors.length - 1; i >= 0; i--) {
       const mt = activeMeteors[i];
@@ -536,13 +736,18 @@ export function createEnvironment({ scene, state, textures }) {
       arr[0] = mt.pos.x; arr[1] = mt.pos.y; arr[2] = mt.pos.z;
       mt.geo.attributes.position.needsUpdate = true;
       const fade = Math.sin((mt.age / mt.life) * Math.PI);
-      mt.mat.opacity = fade * 0.95;
+      mt.mat.opacity = fade * 0.92;
       mt.head.material.opacity = fade;
     }
   }
 
   function setPixelRatio(dpr) {
-    starfieldUniforms.uPixelRatio.value = dpr;
+    const safeDpr = Math.min(dpr, 1.75);
+    starfieldUniforms.uPixelRatio.value = safeDpr;
+    sakuraUniforms.uPixelRatio.value = safeDpr;
+    const rw = clamp(Math.round(window.innerWidth * 0.45), 256, 640);
+    const rh = clamp(Math.round(window.innerHeight * 0.45), 256, 640);
+    reflectionRT.setSize(rw, rh);
   }
 
   return {
@@ -552,6 +757,8 @@ export function createEnvironment({ scene, state, textures }) {
     snowMat,
     spawnShootingStar,
     triggerIceRipple,
+    renderLakeReflection,
+    applySeasonVisuals,
     update,
     setPixelRatio
   };

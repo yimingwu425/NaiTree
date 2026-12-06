@@ -28,6 +28,7 @@ export function setupModals({
   sound,
   effects,
   mochiSystem,
+  letterConstellation,
   wakeUI,
   cancelIntroIfActive
 }) {
@@ -177,15 +178,20 @@ export function setupModals({
     setTimeout(() => cardBodyInput.focus(), 70);
   }
 
-  // Hydrate all 3D hanging letters from backend-ready service on startup
+  // Hydrate all 3D letters + night-sky constellation stars on startup
   lettersService.listLetters().then((letters) => {
-    letters.forEach((letter) => create3DHangingGreetingCard(letter));
+    letters.forEach((letter) => {
+      const entry = create3DHangingGreetingCard(letter);
+      if (letterConstellation) {
+        letterConstellation.addLetterStar(letter, entry.index, { animateAscent: false });
+      }
+    });
     // Also check URL hash shared letter (#card=...)
     try {
       if (window.location.hash.startsWith('#card=')) {
         const parsed = JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(window.location.hash.slice(6))))));
         if (parsed && parsed.body) {
-          const added = create3DHangingGreetingCard({
+          const sharedLetter = {
             id: parsed.id || `shared-${Date.now()}`,
             to: parsed.to || '致你',
             body: parsed.body,
@@ -194,7 +200,11 @@ export function setupModals({
             seal: parsed.seal || 'star',
             likes: parsed.likes || 0,
             createdAt: parsed.createdAt || new Date().toISOString()
-          });
+          };
+          const added = create3DHangingGreetingCard(sharedLetter);
+          if (letterConstellation) {
+            letterConstellation.addLetterStar(sharedLetter, added.index, { animateAscent: false });
+          }
           setTimeout(() => openCardViewer(added.index), 600);
         }
       }
@@ -314,6 +324,9 @@ export function setupModals({
       });
 
       const entry = create3DHangingGreetingCard(created);
+      if (letterConstellation) {
+        letterConstellation.addLetterStar(created, entry.index, { animateAscent: true });
+      }
       cardToInput.value = '';
       cardBodyInput.value = '';
       cardFromInput.value = '';
@@ -322,13 +335,22 @@ export function setupModals({
 
       const wp = new THREE.Vector3();
       entry.anchor.getWorldPosition(wp);
-      effects.spawnStardustBurst(wp, 24, true);
+      effects.spawnStardustBurst(wp, 22, true);
       sound.playFoley('reveal');
       pulseAura();
 
-      // Switch directly to the newly sealed letter in Read view
+      // Close modal smoothly so the user watches their Wax-Seal Letter rise as a lantern into the sky constellation!
       state.activeReadingCardIdx = entry.index;
-      setLetterMode('read');
+      setModalOpen(false);
+      const toast = document.getElementById('spatialToast');
+      if (toast) {
+        toast.textContent = '✦ 火漆信已化作天灯升入星座';
+        toast.classList.add('visible', 'has-text');
+        setTimeout(() => {
+          toast.classList.remove('visible', 'has-text');
+          toast.textContent = '';
+        }, 3200);
+      }
     } catch (err) {
       if (letterFormStatus) {
         letterFormStatus.textContent = '封存失败，请稍后重试';
@@ -337,7 +359,7 @@ export function setupModals({
     } finally {
       isSubmitting = false;
       cardSubmitBtn.disabled = false;
-      cardSubmitBtn.textContent = '钤印挂上枝头';
+      cardSubmitBtn.textContent = '钤印化灯升空';
     }
   });
 
@@ -378,6 +400,7 @@ export function setupModals({
     try {
       await lettersService.deleteLetter(entry.data.id);
       remove3DHangingGreetingCard(entry.data.id);
+      if (letterConstellation) letterConstellation.removeLetterStar(entry.data.id);
       state.activeReadingCardIdx = Math.max(0, state.activeReadingCardIdx - 1);
       renderCurrentLetter();
       sound.playFoley('click');

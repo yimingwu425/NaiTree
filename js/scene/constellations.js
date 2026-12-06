@@ -314,11 +314,10 @@ export function createConstellationSystem({
   function showLyricHud(noteInfo) {
     if (!hudEl) return;
     if (lyricEl && lyricEl.textContent !== noteInfo.lyric) {
-      lyricEl.style.opacity = '0.35';
+      lyricEl.classList.remove('writing');
       lyricEl.textContent = noteInfo.lyric;
-      requestAnimationFrame(() => {
-        lyricEl.style.opacity = '1';
-      });
+      void lyricEl.offsetWidth;
+      lyricEl.classList.add('writing');
     }
     if (noteLabelEl) noteLabelEl.textContent = noteInfo.noteName;
     if (chordLabelEl) chordLabelEl.textContent = noteInfo.chord;
@@ -333,7 +332,7 @@ export function createConstellationSystem({
         hudEl.classList.remove('visible');
         hudEl.setAttribute('aria-hidden', 'true');
       }
-    }, 5600);
+    }, 5800);
   }
 
   function onTimeMachineNotePlayed(mochiItem, noteInfo, { isGuidedHit = false } = {}) {

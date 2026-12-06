@@ -868,16 +868,17 @@
   .footer-moods { display: none; }
   .mobile-only-block { display: flex; }
 
-  /* 3. Poetic Lyric Whisper HUD above Mobile Footer Dock */
+  /* 3. Handwritten Lyric Whisper HUD above Mobile Footer Dock */
   #timeMachineHud {
-    bottom: calc(74px + env(safe-area-inset-bottom));
-    width: calc(100vw - 28px);
+    bottom: calc(68px + env(safe-area-inset-bottom));
+    width: calc(100vw - 24px);
+    padding: 6px 14px;
     gap: 4px;
   }
 
   .tm-lyric-line {
-    font-size: 14px;
-    line-height: 1.4;
+    font-size: 20px;
+    line-height: 1.3;
     max-width: 100%;
     white-space: normal;
     text-wrap: balance;

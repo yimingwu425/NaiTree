@@ -1,8 +1,12 @@
 /* global THREE */
 
 /**
- * Dual-Scale Optical Bloom + Anamorphic Starlight Flare +
- * Real-Time Time-Warp Chromatic Aberration & Star-Tunnel Post-Processor
+ * MochiTree Cinema Post-Processor:
+ *  - Screen-Space Snow Globe Glass Refraction Pass (Zero-Artifact Overlay)
+ *  - High-Threshold Selective Optical Bloom (Only Stars, Lantern Cores & Plucked Nailongs Glow)
+ *  - Depth-Buffer + Tilt-Shift Miniature Bokeh Depth-of-Field (12-Tap Golden-Angle Vogel Disk)
+ *  - Water-Crossing Mirror Flip Veil & Earth-Dive Cloud Veil
+ *  - Deep Blue-Hour Filmic Grading + Subtle Archival Paper Grain
  */
 export function createPostFX(renderer) {
   const fsCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -11,14 +15,35 @@ export function createPostFX(renderer) {
   const fsQuad = new THREE.Mesh(fsGeo, null);
   fsScene.add(fsQuad);
 
+  const supportsDepthTex = Boolean(
+    renderer.capabilities.isWebGL2 || renderer.extensions.get('WEBGL_depth_texture')
+  );
+
   const rtOpts = {
     minFilter: THREE.LinearFilter,
     magFilter: THREE.LinearFilter,
     format: THREE.RGBAFormat
   };
 
-  const sceneRT = new THREE.WebGLRenderTarget(1, 1, { ...rtOpts, depthBuffer: true, stencilBuffer: false });
+  const sceneRT = new THREE.WebGLRenderTarget(1, 1, {
+    ...rtOpts,
+    depthBuffer: true,
+    stencilBuffer: false
+  });
   sceneRT.texture.encoding = THREE.sRGBEncoding;
+
+  if (supportsDepthTex) {
+    const depthTex = new THREE.DepthTexture();
+    depthTex.type = renderer.capabilities.isWebGL2 ? THREE.UnsignedIntType : THREE.UnsignedShortType;
+    depthTex.minFilter = THREE.NearestFilter;
+    depthTex.magFilter = THREE.NearestFilter;
+    sceneRT.depthTexture = depthTex;
+  }
+
+  const refractRT = new THREE.WebGLRenderTarget(1, 1, rtOpts);
+  refractRT.texture.encoding = THREE.sRGBEncoding;
+
+  const dofRT = new THREE.WebGLRenderTarget(1, 1, rtOpts);
   const bloomHalfA = new THREE.WebGLRenderTarget(1, 1, rtOpts);
   const bloomHalfB = new THREE.WebGLRenderTarget(1, 1, rtOpts);
   const bloomQtrA = new THREE.WebGLRenderTarget(1, 1, rtOpts);
@@ -32,12 +57,30 @@ export function createPostFX(renderer) {
     }
   `;
 
+  // Simple blit copy for Screen-Space Snow Globe Glass Refraction
+  const copyMat = new THREE.ShaderMaterial({
+    depthTest: false,
+    depthWrite: false,
+    uniforms: {
+      tDiffuse: { value: null }
+    },
+    vertexShader: commonVert,
+    fragmentShader: `
+      uniform sampler2D tDiffuse;
+      varying vec2 vUv;
+      void main() {
+        gl_FragColor = texture2D(tDiffuse, vUv);
+      }
+    `
+  });
+
+  // High-Threshold Selective Bloom (only true light sources bloom)
   const threshMat = new THREE.ShaderMaterial({
     depthTest: false,
     depthWrite: false,
     uniforms: {
       tDiffuse: { value: null },
-      uThreshold: { value: 0.88 }
+      uThreshold: { value: 0.93 }
     },
     vertexShader: commonVert,
     fragmentShader: `
@@ -48,13 +91,14 @@ export function createPostFX(renderer) {
         vec3 c = texture2D(tDiffuse, vUv).rgb;
         float luma = dot(c, vec3(0.2126, 0.7152, 0.0722));
         float maxCh = max(c.r, max(c.g, c.b));
-        float peak = max(luma, maxCh * 0.94);
-        float soft = smoothstep(uThreshold - 0.06, uThreshold + 0.10, peak);
+        float peak = mix(luma, maxCh, 0.55);
+        float soft = smoothstep(uThreshold - 0.05, uThreshold + 0.09, peak);
         gl_FragColor = vec4(c * soft * soft, 1.0);
       }
     `
   });
 
+  // Separable Gaussian Blur for Bloom
   const blurMat = new THREE.ShaderMaterial({
     depthTest: false,
     depthWrite: false,
@@ -81,33 +125,124 @@ export function createPostFX(renderer) {
     `
   });
 
+  // 12-Tap Golden-Angle Vogel Disk Bokeh Gather for Miniature Depth-of-Field
+  const dofMat = new THREE.ShaderMaterial({
+    depthTest: false,
+    depthWrite: false,
+    uniforms: {
+      tDiffuse: { value: null },
+      tDepth: { value: null },
+      uHasDepth: { value: supportsDepthTex ? 1.0 : 0.0 },
+      uTexel: { value: new THREE.Vector2(1 / 640, 1 / 360) },
+      uCameraNear: { value: 0.1 },
+      uCameraFar: { value: 140.0 },
+      uFocusDist: { value: 13.8 },
+      uDofStrength: { value: 1.0 }
+    },
+    vertexShader: commonVert,
+    fragmentShader: `
+      uniform sampler2D tDiffuse;
+      uniform sampler2D tDepth;
+      uniform float uHasDepth;
+      uniform vec2 uTexel;
+      uniform float uCameraNear;
+      uniform float uCameraFar;
+      uniform float uFocusDist;
+      uniform float uDofStrength;
+      varying vec2 vUv;
+
+      float linearizeDepth(float z) {
+        float ndc = z * 2.0 - 1.0;
+        return (2.0 * uCameraNear * uCameraFar) / max(0.0001, (uCameraFar + uCameraNear - ndc * (uCameraFar - uCameraNear)));
+      }
+
+      float computeCoC(vec2 uv) {
+        // Gentle tabletop miniature tilt-shift vertical blur band
+        float tiltBand = smoothstep(0.18, 0.56, abs(uv.y - 0.49));
+        float coc = tiltBand * 0.52;
+        if (uHasDepth > 0.5) {
+          float rawZ = texture2D(tDepth, uv).r;
+          float viewDist = linearizeDepth(rawZ);
+          float distDiff = abs(viewDist - uFocusDist);
+          float depthCoc = smoothstep(2.6, 13.5, distDiff);
+          // Keep distant sky & foreground very close objects softly blooming into bokeh
+          coc = max(coc * 0.72, depthCoc * 0.92);
+        }
+        return clamp(coc * uDofStrength, 0.0, 1.0);
+      }
+
+      void main() {
+        float coc = computeCoC(vUv);
+        vec3 base = texture2D(tDiffuse, vUv).rgb;
+        if (coc < 0.02) {
+          gl_FragColor = vec4(base, 0.0);
+          return;
+        }
+
+        // Aspect-corrected golden-angle Vogel disk gather with smooth Gaussian falloff & bokeh weighting
+        vec2 aspectFix = vec2(uTexel.x, uTexel.y);
+        float maxRadius = mix(1.0, 3.6, coc);
+        vec3 acc = base * 0.85;
+        float wSum = 0.85;
+
+        for (int i = 0; i < 12; i++) {
+          float fi = float(i) + 0.5;
+          float rn = sqrt(fi / 12.0);
+          float r = rn * maxRadius;
+          float theta = fi * 2.39996323;
+          vec2 offset = vec2(cos(theta), sin(theta)) * r * aspectFix;
+          vec2 suv = clamp(vUv + offset, 0.002, 0.998);
+          vec3 s = texture2D(tDiffuse, suv).rgb;
+          float luma = dot(s, vec3(0.2126, 0.7152, 0.0722));
+          float gauss = exp(-rn * rn * 1.35);
+          // Smooth circular bokeh highlight weight (creamy discs, zero dotted rings!)
+          float w = gauss * (1.0 + smoothstep(0.55, 0.98, luma) * 1.45);
+          acc += s * w;
+          wSum += w;
+        }
+
+        vec3 bokehCol = acc / max(wSum, 0.001);
+        gl_FragColor = vec4(bokehCol, coc);
+      }
+    `
+  });
+
+  // Final Filmic Composite
   const compositeMat = new THREE.ShaderMaterial({
     depthTest: false,
     depthWrite: false,
     uniforms: {
       tScene: { value: null },
+      tDof: { value: null },
       tBloomTight: { value: null },
       tBloomWide: { value: null },
-      uBloomStrength: { value: 0.28 },
+      uBloomStrength: { value: 0.24 },
       uBloomEnabled: { value: 1.0 },
-      uAnamorphic: { value: 0.11 },
-      uLightMode: { value: 0.0 },
+      uAnamorphic: { value: 0.08 },
+      uDofAmount: { value: 1.0 },
       uTimeWarp: { value: 0.0 },
       uDiveVeil: { value: 0.0 },
+      uWaterCross: { value: 0.0 },
+      uChordWarmth: { value: 0.65 },
+      uSeasonBlend: { value: 0.0 },
       uTime: { value: 0 },
       uTexel: { value: new THREE.Vector2(1 / 1280, 1 / 720) }
     },
     vertexShader: commonVert,
     fragmentShader: `
       uniform sampler2D tScene;
+      uniform sampler2D tDof;
       uniform sampler2D tBloomTight;
       uniform sampler2D tBloomWide;
       uniform float uBloomStrength;
       uniform float uBloomEnabled;
       uniform float uAnamorphic;
-      uniform float uLightMode;
+      uniform float uDofAmount;
       uniform float uTimeWarp;
       uniform float uDiveVeil;
+      uniform float uWaterCross;
+      uniform float uChordWarmth;
+      uniform float uSeasonBlend;
       uniform float uTime;
       uniform vec2 uTexel;
       varying vec2 vUv;
@@ -116,27 +251,6 @@ export function createPostFX(renderer) {
         vec3 p3 = fract(vec3(p.xyx) * 0.1031);
         p3 += dot(p3, p3.yzx + 33.33);
         return fract((p3.x + p3.y) * p3.z);
-      }
-
-      float pnoise(vec2 p) {
-        vec2 i = floor(p);
-        vec2 f = fract(p);
-        f = f * f * (3.0 - 2.0 * f);
-        return mix(
-          mix(hash12(i), hash12(i + vec2(1.0, 0.0)), f.x),
-          mix(hash12(i + vec2(0.0, 1.0)), hash12(i + vec2(1.0, 1.0)), f.x),
-          f.y
-        );
-      }
-
-      // Cold-press archival watercolor paper fiber tooth (horizontal + vertical cotton weave + deckle grain)
-      float watercolorPaper(vec2 fragCoord, float celStep) {
-        vec2 p = fragCoord * 0.165 + vec2(celStep * 1.7, celStep * 0.9);
-        float fiberH = pnoise(vec2(p.x * 0.36, p.y * 1.85));
-        float fiberV = pnoise(vec2(p.x * 1.75, p.y * 0.42));
-        float tooth = pnoise(p * 2.25);
-        float deckle = pnoise(p * 0.55 + vec2(14.3, 7.9));
-        return (fiberH * 0.30 + fiberV * 0.28 + tooth * 0.28 + deckle * 0.14) - 0.5;
       }
 
       float luma3(vec3 c) {
@@ -148,127 +262,107 @@ export function createPostFX(renderer) {
       }
 
       void main() {
-        vec2 centered = vUv - 0.5;
+        vec2 uv = vUv;
+        vec2 centered = uv - 0.5;
         float dist = length(centered);
         vec2 radDir = dist > 0.0001 ? centered / dist : vec2(0.0);
 
-        // Subtle hand-painted cel-paper micro-wobble (6fps gentle analog film breath)
-        float celTick = floor(uTime * 6.0);
-        float paperGrain = watercolorPaper(gl_FragCoord.xy, celTick);
-
-        float warpEffect = max(uTimeWarp, uDiveVeil * 0.42);
-        float caShift = warpEffect * (0.0042 + dist * 0.010);
-        vec2 uvR = clamp(vUv + radDir * caShift, 0.0, 1.0);
-        vec2 uvB = clamp(vUv - radDir * caShift, 0.0, 1.0);
-
-        vec3 centerSample;
-        if (warpEffect > 0.005) {
-          centerSample = vec3(
-            texture2D(tScene, uvR).r,
-            texture2D(tScene, vUv).g,
-            texture2D(tScene, uvB).b
-          );
-          if (uBloomEnabled > 0.5) {
-            vec3 radialTrail = (
-              texture2D(tBloomWide, clamp(vUv - centered * 0.035 * warpEffect, 0.0, 1.0)).rgb +
-              texture2D(tBloomWide, clamp(vUv - centered * 0.075 * warpEffect, 0.0, 1.0)).rgb * 0.65
-            ) * (0.32 * warpEffect);
-            centerSample += radialTrail;
-          }
-        } else {
-          centerSample = texture2D(tScene, vUv).rgb;
+        // Shimmering liquid ripple distortion during the lake-crossing flip
+        if (uWaterCross > 0.004) {
+          float ripple = sin(uv.y * 28.0 + uTime * 9.0) * 0.012 + cos(uv.x * 22.0 - uTime * 7.5) * 0.009;
+          uv = clamp(uv + vec2(ripple, ripple * 0.7) * uWaterCross, 0.002, 0.998);
         }
 
-        // Studio Ghibli Gouache Brush-Dab Softening + Delicate Hand-Inked Cel Silhouette Accent
-        vec2 brushStep = uTexel * 1.35;
-        vec3 sTL = texture2D(tScene, clamp(vUv + vec2(-brushStep.x,  brushStep.y), 0.0, 1.0)).rgb;
-        vec3 sTR = texture2D(tScene, clamp(vUv + vec2( brushStep.x,  brushStep.y), 0.0, 1.0)).rgb;
-        vec3 sBL = texture2D(tScene, clamp(vUv + vec2(-brushStep.x, -brushStep.y), 0.0, 1.0)).rgb;
-        vec3 sBR = texture2D(tScene, clamp(vUv + vec2( brushStep.x, -brushStep.y), 0.0, 1.0)).rgb;
+        // Apply strong chromatic shift ONLY during active water-crossing / cloud-dive (keep settled Summer razor-clean!)
+        float warpEffect = max(uWaterCross * 0.85, max(uDiveVeil * 0.35, uTimeWarp * 0.16));
+        float caShift = warpEffect * (0.0018 + dist * 0.0048);
 
-        float lC = luma3(centerSample);
-        float lTL = luma3(sTL);
-        float lTR = luma3(sTR);
-        float lBL = luma3(sBL);
-        float lBR = luma3(sBR);
+        vec3 sharpSample;
+        if (warpEffect > 0.005) {
+          sharpSample = vec3(
+            texture2D(tScene, clamp(uv + radDir * caShift, 0.0, 1.0)).r,
+            texture2D(tScene, uv).g,
+            texture2D(tScene, clamp(uv - radDir * caShift, 0.0, 1.0)).b
+          );
+        } else {
+          sharpSample = texture2D(tScene, uv).rgb;
+        }
 
-        float gx = (lTR + lBR) - (lTL + lBL);
-        float gy = (lTL + lTR) - (lBL + lBR);
-        float edgeMag = sqrt(gx * gx + gy * gy);
+        // Blend miniature Depth-of-Field bokeh smoothly using computed CoC
+        vec4 dofSample = texture2D(tDof, uv);
+        float dofMix = clamp(dofSample.a * uDofAmount, 0.0, 0.90);
+        vec3 baseSrgb = mix(sharpSample, dofSample.rgb, dofMix);
 
-        // Edge-preserving painterly gouache blend: smooth digital ramps become creamy brushstrokes, while crisp stars & eyes stay sharp
-        vec3 brushAvg = (centerSample * 2.0 + sTL + sTR + sBL + sBR) / 6.0;
-        float painterlyMix = (1.0 - smoothstep(0.06, 0.24, edgeMag)) * 0.42 * (1.0 - uDiveVeil * 0.6);
-        vec3 baseSrgb = mix(centerSample, brushAvg, painterlyMix);
-
-        // Whisper-delicate warm indigo-sepia hand-inked contour ONLY on strong foreground subject edges
-        float maxNeighborLuma = max(max(lTL, lTR), max(lBL, lBR));
-        float inkMask = smoothstep(0.18, 0.46, edgeMag) * smoothstep(0.16, 0.42, maxNeighborLuma) * (1.0 - smoothstep(0.76, 0.96, lC));
-        vec3 warmSepiaInk = vec3(0.075, 0.055, 0.125);
-        baseSrgb = mix(baseSrgb, warmSepiaInk, inkMask * 0.26 * (1.0 - uDiveVeil));
-
+        // Selective high-threshold warm halation bloom
         vec3 glow = vec3(0.0);
         if (uBloomEnabled > 0.5) {
-          vec3 bTight = texture2D(tBloomTight, vUv).rgb;
-          vec3 bWide = texture2D(tBloomWide, vUv).rgb;
+          vec3 bTight = texture2D(tBloomTight, uv).rgb;
+          vec3 bWide = texture2D(tBloomWide, uv).rgb;
           vec3 streak = (
-            texture2D(tBloomWide, vUv + vec2(0.016, 0.0)).rgb +
-            texture2D(tBloomWide, vUv - vec2(0.016, 0.0)).rgb +
-            texture2D(tBloomWide, vUv + vec2(0.038, 0.0)).rgb * 0.45 +
-            texture2D(tBloomWide, vUv - vec2(0.038, 0.0)).rgb * 0.45
-          ) * 0.30;
-          float effBloom = uBloomStrength + uTimeWarp * 0.24 + uDiveVeil * 0.36;
-          // Warm 35mm anime film golden halation kiss on wide bloom
+            texture2D(tBloomWide, uv + vec2(0.015, 0.0)).rgb +
+            texture2D(tBloomWide, uv - vec2(0.015, 0.0)).rgb
+          ) * 0.24;
+          float effBloom = uBloomStrength + uTimeWarp * 0.16 + uDiveVeil * 0.22;
           vec3 warmHalation = bWide * vec3(1.12, 0.98, 0.84);
-          glow = bTight * (0.48 * effBloom) + warmHalation * (0.58 * effBloom) + streak * ((uAnamorphic + uTimeWarp * 0.09) * effBloom);
+          glow = bTight * (0.50 * effBloom) + warmHalation * (0.54 * effBloom) + streak * (uAnamorphic * effBloom);
         }
 
-        // Warm 35mm Studio Ghibli film color grading (lift sterile blacks to Prussian-violet gouache indigo)
-        vec3 warpTint = vec3(1.04, 0.99, 1.07);
-        vec3 ghibliGrade = vec3(1.025, 1.008, 0.985);
-        vec3 lin = pow(max(baseSrgb, vec3(0.0)), vec3(2.15)) * 0.95;
-        vec3 linGlow = pow(max(glow, vec3(0.0)), vec3(1.75)) * 0.90;
-        vec3 darkCol = pow(acesFilm((lin + linGlow) * ghibliGrade * mix(vec3(1.0), warpTint, uTimeWarp * 0.65)), vec3(1.0 / 2.2));
+        // Makoto Shinkai / Studio Ghibli Blue-Hour + Warm Point-Light Film Grading
+        vec3 coolGrade = vec3(0.96, 0.99, 1.06);
+        vec3 warmGrade = vec3(1.04, 1.00, 0.95);
+        vec3 chordGrade = mix(coolGrade, warmGrade, clamp(uChordWarmth, 0.0, 1.0));
+        vec3 summerGrade = vec3(1.04, 1.01, 0.99);
+        vec3 filmGrade = mix(chordGrade, summerGrade, uSeasonBlend * 0.45);
 
-        // Lift deep digital shadow blacks gently into velvety hand-painted Prussian indigo
-        float shadowFactor = 1.0 - smoothstep(0.0, 0.28, luma3(darkCol));
-        darkCol += vec3(0.014, 0.018, 0.042) * shadowFactor * (1.0 - uDiveVeil * 0.7);
+        vec3 lin = pow(max(baseSrgb, vec3(0.0)), vec3(2.16)) * 0.96;
+        vec3 linGlow = pow(max(glow, vec3(0.0)), vec3(1.85)) * 0.88;
+        vec3 col = pow(acesFilm((lin + linGlow) * filmGrade), vec3(1.0 / 2.2));
 
-        vec3 lightCol = clamp(baseSrgb + glow * (0.14 + uTimeWarp * 0.14), 0.0, 1.0);
-        vec3 col = mix(darkCol, lightCol, uLightMode);
+        // Preserve rich midnight Prussian-indigo darks (never muddy or washed out)
+        float lum = luma3(col);
+        float shadowDeep = 1.0 - smoothstep(0.0, 0.24, lum);
+        vec3 indigoLift = mix(vec3(0.008, 0.014, 0.036), vec3(0.018, 0.014, 0.032), uSeasonBlend);
+        col += indigoLift * shadowDeep * (1.0 - uDiveVeil * 0.7);
 
-        // Apply cold-press watercolor paper tooth (strongest in painterly midtones & highlights, velvety in night sky)
-        float colLuma = luma3(col);
-        float paperStrength = mix(0.026, 0.052, smoothstep(0.08, 0.65, colLuma)) * (1.0 - uDiveVeil * 0.55);
-        vec3 paperTint = mix(vec3(0.96, 0.95, 1.02), vec3(1.04, 1.01, 0.94), smoothstep(0.18, 0.72, colLuma));
-        col = col * (1.0 + paperGrain * paperStrength * 1.45) + paperTint * (paperGrain * paperStrength * 0.35);
+        // Soft optical vignette drawing focus inward to the Snow Globe
+        float vig = smoothstep(0.50, 1.12, dist);
+        col = mix(col, col * vec3(0.68, 0.74, 0.86), vig * 0.34);
 
-        // Gentle warm storybook watercolor deckle vignette around corners
-        float storyVig = smoothstep(0.54, 1.08, dist);
-        col = mix(col, col * vec3(0.76, 0.78, 0.88) + vec3(0.012, 0.014, 0.032), storyVig * 0.24);
+        // Water-surface crossing shimmer veil ("go back in time" mirror plunge)
+        if (uWaterCross > 0.004) {
+          vec3 waterVeilCol = mix(vec3(0.08, 0.24, 0.42), vec3(0.75, 0.88, 1.0), 0.35 + 0.35 * sin(uv.y * 12.0 + uTime * 6.0));
+          col = mix(col, waterVeilCol, uWaterCross * 0.56);
+        }
 
-        // Dreamy layered midnight-aurora cloud mist during Earth -> Sanctuary descent
+        // Nocturnal cloud dive veil during Earth -> Snow Globe descent
         if (uDiveVeil > 0.002) {
           float veilRadial = 1.0 - smoothstep(0.0, 1.05, dist);
-          float cloudWisp = sin(vUv.x * 8.0 + uTime * 0.65) * cos(vUv.y * 6.5 - uTime * 0.45) * 0.5 + 0.5;
-          vec3 darkCloud = mix(vec3(0.025, 0.055, 0.135), vec3(0.18, 0.42, 0.62), clamp(veilRadial * 0.65 + cloudWisp * 0.20, 0.0, 1.0));
-          darkCloud += vec3(0.28, 0.58, 0.72) * pow(veilRadial, 2.4) * 0.45;
-          vec3 lightCloud = mix(vec3(0.86, 0.91, 0.98), vec3(0.97, 0.98, 1.00), clamp(veilRadial * 0.75 + cloudWisp * 0.15, 0.0, 1.0));
-          vec3 cloudMist = mix(darkCloud, lightCloud, uLightMode);
-          float veilAlpha = clamp(pow(uDiveVeil, 0.85) * (1.0 + veilRadial * 0.14), 0.0, 1.0);
+          float cloudWisp = sin(vUv.x * 7.5 + uTime * 0.65) * cos(vUv.y * 6.0 - uTime * 0.45) * 0.5 + 0.5;
+          vec3 cloudMist = mix(vec3(0.020, 0.045, 0.115), vec3(0.14, 0.28, 0.46), clamp(veilRadial * 0.60 + cloudWisp * 0.22, 0.0, 1.0));
+          cloudMist += vec3(0.95, 0.82, 0.52) * pow(veilRadial, 3.2) * 0.32;
+          float veilAlpha = clamp(pow(uDiveVeil, 0.85), 0.0, 1.0);
           col = mix(col, cloudMist, veilAlpha);
         }
 
-        float dither = (hash12(gl_FragCoord.xy + fract(uTime)) - 0.5) * 0.0035;
-        gl_FragColor = vec4(clamp(col + dither, 0.0, 1.0), 1.0);
+        // Whisper-fine analog film grain (prevents dark sky banding)
+        float grain = (hash12(gl_FragCoord.xy + fract(uTime * 12.0)) - 0.5) * 0.012;
+        gl_FragColor = vec4(clamp(col + grain, 0.0, 1.0), 1.0);
       }
     `
   });
 
+  let curW = 1;
+  let curH = 1;
+
   function resize(w, h, dpr) {
     const rw = Math.max(2, Math.round(w * dpr));
     const rh = Math.max(2, Math.round(h * dpr));
+    curW = rw;
+    curH = rh;
     sceneRT.setSize(rw, rh);
+    refractRT.setSize(Math.max(2, rw >> 1), Math.max(2, rh >> 1));
+    dofRT.setSize(Math.max(2, rw >> 1), Math.max(2, rh >> 1));
+    dofMat.uniforms.uTexel.value.set(1 / Math.max(2, rw >> 1), 1 / Math.max(2, rh >> 1));
     compositeMat.uniforms.uTexel.value.set(1 / rw, 1 / rh);
     bloomHalfA.setSize(Math.max(2, rw >> 1), Math.max(2, rh >> 1));
     bloomHalfB.setSize(Math.max(2, rw >> 1), Math.max(2, rh >> 1));
@@ -276,17 +370,60 @@ export function createPostFX(renderer) {
     bloomQtrB.setSize(Math.max(2, rw >> 2), Math.max(2, rh >> 2));
   }
 
-  function render(sc, cam, elapsed, strength = 0.56, enabled = true, lightMode = 0.0, timeWarp = 0.0, diveVeil = 0.0) {
-    const needsPostFX = enabled || timeWarp > 0.002 || diveVeil > 0.002;
-    if (!needsPostFX) {
-      renderer.setRenderTarget(null);
-      renderer.render(sc, cam);
-      return;
-    }
-
+  function render(
+    sc,
+    cam,
+    elapsed,
+    strength = 0.24,
+    enabled = true,
+    {
+      timeWarp = 0.0,
+      diveVeil = 0.0,
+      waterCross = 0.0,
+      focusDist = 13.8,
+      dofStrength = 1.0,
+      chordWarmth = 0.65,
+      seasonBlend = 0.0,
+      glassScene = null,
+      glassUniforms = null
+    } = {}
+  ) {
+    // 1. Render main 3D scene (excluding the glass snow globe overlay) into sceneRT (+ DepthTexture)
     renderer.setRenderTarget(sceneRT);
+    renderer.clear(true, true, true);
     renderer.render(sc, cam);
 
+    // 1b. True Screen-Space Snow Globe Glass Refraction Pass
+    if (glassScene && glassScene.visible && glassUniforms) {
+      copyMat.uniforms.tDiffuse.value = sceneRT.texture;
+      fsQuad.material = copyMat;
+      renderer.setRenderTarget(refractRT);
+      renderer.render(fsScene, fsCam);
+
+      glassUniforms.tScene.value = refractRT.texture;
+      glassUniforms.uResolution.value.set(curW, curH);
+
+      renderer.setRenderTarget(sceneRT);
+      const prevAutoClear = renderer.autoClear;
+      renderer.autoClear = false;
+      renderer.render(glassScene, cam);
+      renderer.autoClear = prevAutoClear;
+    }
+
+    // 2. Depth-Buffer + Tilt-Shift Miniature Bokeh Pass
+    if (dofStrength > 0.01) {
+      dofMat.uniforms.tDiffuse.value = sceneRT.texture;
+      dofMat.uniforms.tDepth.value = supportsDepthTex ? sceneRT.depthTexture : null;
+      dofMat.uniforms.uCameraNear.value = cam.near;
+      dofMat.uniforms.uCameraFar.value = cam.far;
+      dofMat.uniforms.uFocusDist.value = focusDist;
+      dofMat.uniforms.uDofStrength.value = dofStrength;
+      fsQuad.material = dofMat;
+      renderer.setRenderTarget(dofRT);
+      renderer.render(fsScene, fsCam);
+    }
+
+    // 3. High-Threshold Selective Optical Bloom Pass
     if (enabled) {
       threshMat.uniforms.tDiffuse.value = sceneRT.texture;
       fsQuad.material = threshMat;
@@ -317,19 +454,25 @@ export function createPostFX(renderer) {
       renderer.render(fsScene, fsCam);
     }
 
+    // 4. Final Filmic Composite
     compositeMat.uniforms.tScene.value = sceneRT.texture;
+    compositeMat.uniforms.tDof.value = dofRT.texture;
     compositeMat.uniforms.tBloomTight.value = bloomHalfA.texture;
     compositeMat.uniforms.tBloomWide.value = bloomQtrA.texture;
     compositeMat.uniforms.uBloomStrength.value = enabled ? strength : 0.0;
     compositeMat.uniforms.uBloomEnabled.value = enabled ? 1.0 : 0.0;
-    compositeMat.uniforms.uLightMode.value = lightMode;
+    compositeMat.uniforms.uDofAmount.value = dofStrength;
     compositeMat.uniforms.uTimeWarp.value = timeWarp;
     compositeMat.uniforms.uDiveVeil.value = diveVeil;
+    compositeMat.uniforms.uWaterCross.value = waterCross;
+    compositeMat.uniforms.uChordWarmth.value = chordWarmth;
+    compositeMat.uniforms.uSeasonBlend.value = seasonBlend;
     compositeMat.uniforms.uTime.value = elapsed;
+
     fsQuad.material = compositeMat;
     renderer.setRenderTarget(null);
     renderer.render(fsScene, fsCam);
   }
 
-  return { resize, render };
+  return { resize, render, supportsDepthTex };
 }

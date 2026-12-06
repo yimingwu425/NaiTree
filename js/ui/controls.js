@@ -45,6 +45,18 @@ export function setupControls({
     });
   }
 
+  function showWhisperToast(msg, duration = 3000) {
+    const toast = document.getElementById('spatialToast');
+    if (!toast) return;
+    toast.textContent = msg;
+    toast.classList.add('visible', 'has-text');
+    clearTimeout(toast._hideTid);
+    toast._hideTid = setTimeout(() => {
+      toast.classList.remove('visible', 'has-text');
+      toast.textContent = '';
+    }, duration);
+  }
+
   let zenTimer = null;
   function wakeUI() {
     document.body.classList.remove('zen-idle');
@@ -56,7 +68,7 @@ export function setupControls({
           (!letterModal || !letterModal.classList.contains('open'))) {
         document.body.classList.add('zen-idle');
       }
-    }, 6500);
+    }, 3400);
   }
   wakeUI();
 
@@ -131,21 +143,30 @@ export function setupControls({
   function replayCinemaOpening() {
     wakeUI();
     sound.unlockAndEnable();
+    setOutroReveal(false, true);
     setAtelierOpen(false);
     if (startCinemaOpening) startCinemaOpening();
   }
 
-  // Time Warp / Time Rewind Toggle (T key or Drawer switch)
+  // Lake Mirror Crossing & Time-Rewind Toggle (T key, Drawer switch, or "go back in time" climax!)
   const timeWarpSwitch = document.getElementById('timeWarpSwitch');
-  function setTimeWarp(on) {
+  function setTimeWarp(on, { silentToast = false } = {}) {
     sound.unlockAndEnable();
-    state.timeWarpActive = Boolean(on);
-    document.body.classList.toggle('time-warp-active', state.timeWarpActive);
-    if (timeWarpSwitch) timeWarpSwitch.checked = state.timeWarpActive;
-    sound.playTimeWarp(state.timeWarpActive);
+    const next = Boolean(on);
+    state.timeWarpActive = next;
+    state.mirrorWorldActive = next;
+    if (next) state.outroActive = false;
+    if (outroRevealSwitch && next) outroRevealSwitch.checked = false;
+    document.body.classList.toggle('time-warp-active', next);
+    if (timeWarpSwitch) timeWarpSwitch.checked = next;
+    sound.playTimeWarp(next);
     triggerIceRipple(0, 0);
     triggerEnergyWave();
-    pulseAura();
+    if (!silentToast) {
+      showWhisperToast(next ? '✦ 穿过镜湖 · 翻入夏夜樱萤倒影' : '✦ 穿回水面 · 回到冬夜雪景球', 3200);
+    } else {
+      pulseAura();
+    }
   }
   if (timeWarpSwitch) {
     timeWarpSwitch.addEventListener('change', (e) => {
@@ -153,6 +174,57 @@ export function setupControls({
       wakeUI();
       if (cancelIntroIfActive) cancelIntroIfActive();
       setTimeWarp(Boolean(timeWarpSwitch.checked));
+    });
+  }
+
+  // Inception Windowsill Outro Reveal Toggle (E key, Drawer switch, or Song Outro!)
+  const outroRevealSwitch = document.getElementById('outroRevealSwitch');
+  function setOutroReveal(on, silent = false) {
+    const next = Boolean(on);
+    state.outroActive = next;
+    if (outroRevealSwitch) outroRevealSwitch.checked = next;
+    if (next) {
+      state.sitPovActive = false;
+      setAtelierOpen(false);
+    }
+    if (!silent) {
+      sound.unlockAndEnable();
+      sound.playFoley('reveal');
+      if (next) showWhisperToast('✦ 窗台上的雪景球 · 窗外是今夜的地球', 3600);
+    }
+  }
+  if (outroRevealSwitch) {
+    outroRevealSwitch.addEventListener('change', (e) => {
+      e.stopPropagation();
+      wakeUI();
+      if (cancelIntroIfActive) cancelIntroIfActive();
+      setOutroReveal(Boolean(outroRevealSwitch.checked));
+    });
+  }
+
+  // Shake Snow Globe (Button, S key, fast drag, or mobile DeviceMotion!)
+  function shakeSnowGlobe(strength = 1.0) {
+    sound.unlockAndEnable();
+    state.globeShakeEnergy = clamp((state.globeShakeEnergy || 0) + strength, 0, 1.45);
+    sound.playFoley('shake', clamp(strength, 0.4, 1.0));
+    triggerIceRipple(0, 0);
+    mochiItems.forEach((m, idx) => {
+      if (idx % 3 === 0) {
+        m.velZ += (Math.random() - 0.5) * 2.4 * strength;
+        m.squishVel -= 1.2 * strength;
+      }
+    });
+  }
+
+  const shakeGlobeBtn = document.getElementById('shakeGlobeBtn');
+  if (shakeGlobeBtn) {
+    shakeGlobeBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      wakeUI();
+      if (cancelIntroIfActive) cancelIntroIfActive();
+      setAtelierOpen(false);
+      shakeSnowGlobe(1.15);
+      showWhisperToast('✦ 摇动雪景球 · 漫天细雪扬起', 2600);
     });
   }
 
@@ -166,6 +238,7 @@ export function setupControls({
     state.lensDists = CAMERA_LENSES.map((l) => l.dist);
     state.targetPitchOffset = 0;
     state.sitPovActive = false;
+    setOutroReveal(false, true);
     document.querySelectorAll('.cam-lens-btn').forEach((b) => {
       const act = b.dataset.lens === '0';
       b.classList.toggle('active', act);
@@ -176,17 +249,22 @@ export function setupControls({
     pulseAura();
   });
 
-  document.getElementById('nailongWaveBtn').addEventListener('click', (e) => {
-    e.stopPropagation();
-    wakeUI();
-    if (cancelIntroIfActive) cancelIntroIfActive();
-    triggerMochiDominoWave();
-  });
+  const nailongWaveBtn = document.getElementById('nailongWaveBtn');
+  if (nailongWaveBtn) {
+    nailongWaveBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      wakeUI();
+      if (cancelIntroIfActive) cancelIntroIfActive();
+      setAtelierOpen(false);
+      triggerMochiDominoWave();
+    });
+  }
 
   document.getElementById('partyGatherBtn').addEventListener('click', (e) => {
     e.stopPropagation();
     wakeUI();
     if (cancelIntroIfActive) cancelIntroIfActive();
+    setOutroReveal(false, true);
     setGatherParty(!state.gatherActive);
   });
 
@@ -230,10 +308,18 @@ export function setupControls({
       if (cancelIntroIfActive) cancelIntroIfActive();
       sound.unlockAndEnable();
       sound.playFoley('click');
-      state.lensIdx = parseInt(btn.dataset.lens || '0', 10) || 0;
+      const nextLens = parseInt(btn.dataset.lens || '0', 10) || 0;
+      state.lensIdx = nextLens;
+      state.lensDists[nextLens] = CAMERA_LENSES[nextLens].dist;
       state.sitPovActive = false;
+      setOutroReveal(false, true);
       syncPressedGroup('.cam-lens-btn', btn);
       syncNavigationUI();
+      if (nextLens === 2) {
+        showWhisperToast('✦ 已潜入雪景球内 · 声场豁然打开', 2400);
+      } else if (nextLens === 0) {
+        showWhisperToast('✦ 退至雪景球外 · 隔窗听八音盒', 2200);
+      }
     });
   });
 
@@ -242,6 +328,7 @@ export function setupControls({
   function runAnimatedLeverDispense() {
     if (isDispensingAnim) return;
     if (cancelIntroIfActive) cancelIntroIfActive();
+    setOutroReveal(false, true);
     isDispensingAnim = true;
     state.isDraggingLever = true;
     wakeUI();
@@ -269,12 +356,16 @@ export function setupControls({
     runAnimatedLeverDispense();
   });
 
-  document.getElementById('superBurstBtn').addEventListener('click', (e) => {
-    e.stopPropagation();
-    wakeUI();
-    if (cancelIntroIfActive) cancelIntroIfActive();
-    triggerSuperMochiBurst();
-  });
+  const superBurstBtn = document.getElementById('superBurstBtn');
+  if (superBurstBtn) {
+    superBurstBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      wakeUI();
+      if (cancelIntroIfActive) cancelIntroIfActive();
+      setAtelierOpen(false);
+      triggerSuperMochiBurst();
+    });
+  }
 
   document.getElementById('cheersToastBtn').addEventListener('click', (e) => {
     e.stopPropagation();
@@ -397,12 +488,12 @@ export function setupControls({
       sound.unlockAndEnable();
       sound.playFoley('click');
       state.weatherMode = parseInt(btn.dataset.weather || '0', 10) || 0;
-      snowMat.size = state.weatherMode === 3 ? 0.19 : 0.135;
+      snowMat.size = state.weatherMode === 3 ? 0.175 : 0.125;
       syncPressedGroup('.weather-btn', btn);
     });
   });
 
-  // Auto Concert (unhurried dreamy rhythm + synced 3D constellation strings)
+  // Auto Concert (unhurried dreamy rhythm + Mirror Crossing on "go back in time" + Windowsill Outro at song end!)
   const autoConcertBtn = document.getElementById('autoConcertBtn');
   let autoMochiCursor = 0;
 
@@ -425,9 +516,17 @@ export function setupControls({
       }
     }
 
+    // "I wish I could go back in time" -> pierce the mirror lake & cross into the other season!
     if (noteInfo.climax) {
       triggerTimeMachineClimax();
-      sound.playTimeWarp(true);
+      setTimeWarp(!state.mirrorWorldActive);
+    }
+
+    // Song Outro -> pull back to reveal the Snow Globe sitting on a moonlit windowsill overlooking Earth!
+    if (noteInfo.isSongEnd) {
+      setTimeout(() => {
+        if (state.autoConcert) setOutroReveal(true);
+      }, 900);
     }
 
     const delayMs = Math.round((noteInfo.nextDelayMs || 420) * 1.18);
@@ -442,6 +541,7 @@ export function setupControls({
       state.concertTimer = null;
     }
     if (state.autoConcert) {
+      setOutroReveal(false, true);
       sound.cancelQuantizedQueue();
       constellations.resetChain();
       scheduleNextConcertStep();
@@ -467,12 +567,15 @@ export function setupControls({
 
   return {
     wakeUI,
+    showWhisperToast,
     setAtelierOpen,
     setAutoConcert,
     setGuideMode,
     selectSong,
     replayCinemaOpening,
     setTimeWarp,
+    setOutroReveal,
+    shakeSnowGlobe,
     runAnimatedLeverDispense,
     hideHudTip
   };

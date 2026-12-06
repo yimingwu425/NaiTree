@@ -45,72 +45,96 @@ export const GLAZE_TINTS = {
   berry:   { color: '#e57b96', alpha: 0.30, lid: '#f6b4a0' }
 };
 
+export const SNOW_GLOBE_CENTER_Y = 3.85;
+export const SNOW_GLOBE_RADIUS = 5.48;
+
 export const CAMERA_LENSES = [
-  { dist: 13.4, camY: 3.95, lookY: 3.55 },
-  { dist: 9.8,  camY: 1.45, lookY: 4.55 },
-  { dist: 6.4,  camY: 4.10, lookY: 4.00 }
+  { dist: 15.4, camY: 4.35, lookY: 3.55 }, // Outside snow globe (full sphere + mirror lake reflection)
+  { dist: 11.2, camY: 1.55, lookY: 4.05 }, // Low mirror-lake reflection angle
+  { dist: 4.45, camY: 3.95, lookY: 3.90 }  // Inside the crystal snow globe!
 ];
+
+// Chord-driven harmonic color grading (each chord breathes subtle atmospheric mood)
+export const CHORD_COLOR_MOODS = {
+  'G♭maj7': { skyTint: '#16284c', starTint: '#ffe394', fogTint: '#1a2f58', warmth: 0.85 },
+  'Fm7':    { skyTint: '#0e233d', starTint: '#9cefd8', fogTint: '#122c48', warmth: 0.45 },
+  'E♭m7':   { skyTint: '#161436', starTint: '#b8a8ff', fogTint: '#1d1946', warmth: 0.28 },
+  'A♭7':    { skyTint: '#1d1f3a', starTint: '#ffc478', fogTint: '#262445', warmth: 0.78 },
+  'D♭maj7': { skyTint: '#0c1c3a', starTint: '#ffebb0', fogTint: '#12264a', warmth: 0.68 },
+  'B♭7':    { skyTint: '#1b1634', starTint: '#f7b296', fogTint: '#251d42', warmth: 0.62 },
+  'G':      { skyTint: '#122446', starTint: '#ffe59c', fogTint: '#162c52', warmth: 0.80 },
+  'Gmaj7':  { skyTint: '#14284c', starTint: '#ffebad', fogTint: '#1a325c', warmth: 0.88 },
+  'D':      { skyTint: '#1a213d', starTint: '#ffd285', fogTint: '#222a4a', warmth: 0.76 },
+  'Em7':    { skyTint: '#121536', starTint: '#a6b4ff', fogTint: '#191d46', warmth: 0.32 },
+  'Em':     { skyTint: '#0f1330', starTint: '#9aa8f5', fogTint: '#151a3f', warmth: 0.25 },
+  'C':      { skyTint: '#0d223c', starTint: '#b5f0e0', fogTint: '#122b49', warmth: 0.52 },
+  'Csus2':  { skyTint: '#0f2542', starTint: '#c8f0ff', fogTint: '#142f52', warmth: 0.55 },
+  'Cmaj7':  { skyTint: '#102444', starTint: '#e2ecff', fogTint: '#152d54', warmth: 0.60 },
+  'B/D#':   { skyTint: '#1c1534', starTint: '#f5a8c8', fogTint: '#261c44', warmth: 0.58 },
+  'B7':     { skyTint: '#1e1832', starTint: '#ffba82', fogTint: '#281f3e', warmth: 0.72 },
+  'Cm':     { skyTint: '#14122e', starTint: '#c4b0ff', fogTint: '#1b183d', warmth: 0.22 }
+};
 
 export const HAUTE_PALETTES = [
   {
-    name: '哈尔星湖 · Starlake Twilight',
-    skyTop: '#071024', skyMid: '#13284a', auroraA: '#ffe599', auroraB: '#5de2c4', auroraC: '#f6a5b8',
-    foliage: ['#0c4f42', '#1fa67a', '#8cf0cc', '#ffe699', '#f79cb0', '#fff9ee'],
-    ribbons: ['#ffe699', '#8cf0cc', '#f9b49b'],
-    jewels: ['#f48ca3', '#ffe599', '#4dd8a8', '#f8b48c', '#7ab8ff', '#fff9ee'],
-    lakeGlow: '#ffe599', lakeSecondary: '#5de2c4', starCore: '#fff9dc', starEmissive: '#ffd978',
-    uiAccent: '#ffe599', uiSecondary: '#8cf0cc', uiTertiary: '#f6a5b8',
-    swatches: ['#0C4F42', '#1FA67A', '#FFE599', '#F6A5B8', '#FFF9EE']
+    name: '蓝调星湖 · Blue Hour Starlake',
+    skyTop: '#030816', skyMid: '#0b1b3a', auroraA: '#ffe08a', auroraB: '#48c8b0', auroraC: '#7b8cde',
+    foliage: ['#072624', '#0f4c42', '#2f8272', '#ffd87a', '#e8967c', '#fff4d4'],
+    ribbons: ['#ffd97d', '#68c8b2', '#e8a08a'],
+    jewels: ['#ffcf70', '#ffe7a0', '#4eb89a', '#f29e78', '#8ab4f8', '#fff5dc'],
+    lakeGlow: '#ffd87a', lakeSecondary: '#3b82b8', starCore: '#fff9e2', starEmissive: '#ffd56e',
+    uiAccent: '#ffe294', uiSecondary: '#7dd4c0', uiTertiary: '#e8a8be',
+    swatches: ['#072624', '#0F4C42', '#FFD87A', '#7B8CDE', '#FFF4D4']
   },
   {
     name: '千寻海原 · Sea Railway Dusk',
-    skyTop: '#091128', skyMid: '#1c2a54', auroraA: '#8ce8ff', auroraB: '#c2a6ff', auroraC: '#ffb0c8',
-    foliage: ['#193978', '#2eb8c4', '#8ce8ff', '#c9b0ff', '#ffa6c6', '#fff6d6'],
-    ribbons: ['#8ce8ff', '#d4b8ff', '#ffb0c8'],
-    jewels: ['#78d2ff', '#c9b0ff', '#ffa6c6', '#5eead4', '#ffe88c', '#f8fafc'],
-    lakeGlow: '#8ce8ff', lakeSecondary: '#c2a6ff', starCore: '#f6fbff', starEmissive: '#a8c2ff',
-    uiAccent: '#8ce8ff', uiSecondary: '#c9b0ff', uiTertiary: '#ffb0c8',
-    swatches: ['#193978', '#8CE8FF', '#C2A6FF', '#FFB0C8', '#FFF6D6']
+    skyTop: '#04091a', skyMid: '#101f42', auroraA: '#94caff', auroraB: '#9e8ee6', auroraC: '#f09eb8',
+    foliage: ['#0a1d42', '#173e6e', '#4c88b8', '#b8a2f0', '#e898b8', '#f6f0de'],
+    ribbons: ['#8ec4f5', '#baa6f2', '#e89cb8'],
+    jewels: ['#78beff', '#b8a2f0', '#f098b8', '#5cc8be', '#ffe08a', '#f2f6fc'],
+    lakeGlow: '#8cc4ff', lakeSecondary: '#9e8ee6', starCore: '#f6fbff', starEmissive: '#a6c4ff',
+    uiAccent: '#94caff', uiSecondary: '#b8a2f0', uiTertiary: '#f09eb8',
+    swatches: ['#0A1D42', '#8CC4FF', '#9E8EE6', '#F09EB8', '#F6F0DE']
   },
   {
     name: '天空之城 · Laputa Moonlit Mist',
-    skyTop: '#081726', skyMid: '#16354d', auroraA: '#7ef0d6', auroraB: '#8ccfff', auroraC: '#ffe9a6',
-    foliage: ['#124c68', '#2296b5', '#7ef0d6', '#a8e4ff', '#ffeba6', '#f6fcff'],
-    ribbons: ['#9be0ff', '#7ef0d6', '#ffeba6'],
-    jewels: ['#6ec8ff', '#5eead4', '#e8f7ff', '#a5b4fc', '#ffeba6', '#2aa4cc'],
-    lakeGlow: '#7ef0d6', lakeSecondary: '#8ccfff', starCore: '#f4fbff', starEmissive: '#7ef0d6',
-    uiAccent: '#7ef0d6', uiSecondary: '#9be0ff', uiTertiary: '#ffeba6',
-    swatches: ['#124C68', '#2296B5', '#7EF0D6', '#A8E4FF', '#FFEBA6']
+    skyTop: '#030b18', skyMid: '#0b2238', auroraA: '#6ed4c0', auroraB: '#7ab8f0', auroraC: '#ffe094',
+    foliage: ['#072838', '#114d64', '#3d8fa8', '#84c6de', '#f5d98c', '#eef8ff'],
+    ribbons: ['#8ec8ee', '#6ed4c0', '#f5d98c'],
+    jewels: ['#6ec2f0', '#58cbb8', '#dceeff', '#9ca8f0', '#f5d98c', '#2a84a8'],
+    lakeGlow: '#6ed4c0', lakeSecondary: '#7ab8f0', starCore: '#f4fbff', starEmissive: '#7edec8',
+    uiAccent: '#6ed4c0', uiSecondary: '#8ec8ee', uiTertiary: '#f5d98c',
+    swatches: ['#072838', '#114D64', '#6ED4C0', '#84C6DE', '#F5D98C']
   },
   {
     name: '龙猫萤森 · Totoro Firefly Night',
-    skyTop: '#08141c', skyMid: '#152e34', auroraA: '#ffea94', auroraB: '#6ee09e', auroraC: '#9fd8ff',
-    foliage: ['#114b34', '#289c62', '#82ebb0', '#ffea94', '#a8e0ff', '#fff9ea'],
-    ribbons: ['#ffea94', '#82ebb0', '#a8e0ff'],
-    jewels: ['#ffea94', '#5ee098', '#9fd8ff', '#f9c27a', '#fff9ea', '#2b9c6e'],
-    lakeGlow: '#ffea94', lakeSecondary: '#6ee09e', starCore: '#fff9dc', starEmissive: '#ffd86e',
-    uiAccent: '#ffea94', uiSecondary: '#82ebb0', uiTertiary: '#9fd8ff',
-    swatches: ['#114B34', '#289C62', '#82EBB0', '#FFEA94', '#FFF9EA']
+    skyTop: '#030a14', skyMid: '#0b1e2a', auroraA: '#ffdf82', auroraB: '#58c48c', auroraC: '#80b8e8',
+    foliage: ['#07261c', '#124c34', '#3c8c62', '#ffd878', '#84bce0', '#fff4dc'],
+    ribbons: ['#ffdf82', '#64c290', '#84bce0'],
+    jewels: ['#ffdf82', '#52c288', '#84bce0', '#eba868', '#fff4dc', '#247854'],
+    lakeGlow: '#ffdf82', lakeSecondary: '#58c48c', starCore: '#fff9de', starEmissive: '#ffd264',
+    uiAccent: '#ffdf82', uiSecondary: '#64c290', uiTertiary: '#84bce0',
+    swatches: ['#07261C', '#124C34', '#64C290', '#FFDF82', '#FFF4DC']
   },
   {
     name: '樱梦微光 · Sakura Starlight',
-    skyTop: '#120d24', skyMid: '#281d42', auroraA: '#ffb8d4', auroraB: '#c4abff', auroraC: '#ffe6a6',
-    foliage: ['#3f2961', '#c7628a', '#ffb8d4', '#c4abff', '#ffe6a6', '#fffaff'],
-    ribbons: ['#ffcce0', '#d0bdff', '#ffeba8'],
-    jewels: ['#f78bb8', '#c4abff', '#ffe699', '#fdb0bc', '#ffffff', '#7ee8c4'],
-    lakeGlow: '#ffb8d4', lakeSecondary: '#c4abff', starCore: '#fff7fb', starEmissive: '#fab8d8',
-    uiAccent: '#ffc2dc', uiSecondary: '#d0bdff', uiTertiary: '#ffe6a6',
-    swatches: ['#3F2961', '#C7628A', '#FFB8D4', '#C4ABFF', '#FFFAFF']
+    skyTop: '#090718', skyMid: '#1a1332', auroraA: '#f5a6c6', auroraB: '#a894e8', auroraC: '#ffe098',
+    foliage: ['#1d1234', '#522848', '#b8688c', '#a894e8', '#f5d68a', '#fff4f8'],
+    ribbons: ['#f5b6d0', '#b8a6f0', '#f5da96'],
+    jewels: ['#eb82ae', '#b29cf0', '#f5d68a', '#f0a0b0', '#fff6fa', '#68cfb0'],
+    lakeGlow: '#f5a6c6', lakeSecondary: '#a894e8', starCore: '#fff6fa', starEmissive: '#f0aac8',
+    uiAccent: '#f5b2ce', uiSecondary: '#b8a6f0', uiTertiary: '#f5da96',
+    swatches: ['#1D1234', '#522848', '#F5A6C6', '#A894E8', '#FFF4F8']
   },
   {
     name: '魔女暖灯 · Kiki Amber Harbor',
-    skyTop: '#120d1a', skyMid: '#2b1e2e', auroraA: '#ffe28c', auroraB: '#f59862', auroraC: '#78d4a0',
-    foliage: ['#1e5238', '#60bd78', '#eb7c52', '#f8b454', '#ffe594', '#fff6e4'],
-    ribbons: ['#ffe594', '#f8a862', '#82e6b8'],
-    jewels: ['#f08046', '#facc50', '#66d98c', '#f5768e', '#fffbeb', '#d97638'],
-    lakeGlow: '#ffcf6e', lakeSecondary: '#f59862', starCore: '#fff8de', starEmissive: '#f5b84c',
-    uiAccent: '#ffe594', uiSecondary: '#f8a862', uiTertiary: '#78d4a0',
-    swatches: ['#1E5238', '#60BD78', '#EB7C52', '#F8B454', '#FFE594']
+    skyTop: '#090714', skyMid: '#1a1428', auroraA: '#ffd87c', auroraB: '#e08652', auroraC: '#64b890',
+    foliage: ['#0e2a20', '#2b5e42', '#9e5438', '#e8a24a', '#ffd982', '#fff0d8'],
+    ribbons: ['#ffd982', '#e89658', '#68c89c'],
+    jewels: ['#e27640', '#f2be48', '#52be7c', '#e66c82', '#fff6e0', '#c26832'],
+    lakeGlow: '#ffc464', lakeSecondary: '#e08652', starCore: '#fff6dc', starEmissive: '#f0ae44',
+    uiAccent: '#ffd982', uiSecondary: '#e89658', uiTertiary: '#68c89c',
+    swatches: ['#0E2A20', '#2B5E42', '#E08652', '#E8A24A', '#FFD982']
   }
 ];
 
@@ -126,9 +150,9 @@ export const MOCHI_TIERS = [
 
 export const CARD_TEMPLATES = [
   { to: '致星夜里的你', body: 'Staring at stars, watching the moon — 愿所有温柔的心愿，终会乘着晚风回到你身边。', from: '远方旅人', paper: 'velvet', seal: 'moon' },
-  { to: '致此刻', body: '水晶穹顶映着湖面灯火，愿你今夜好梦如宫崎骏的夏夜。', from: '镜湖守灯人', paper: 'custard', seal: 'star' },
+  { to: '致此刻', body: '水晶雪景球映着湖面灯火，愿你今夜好梦如宫崎骏的夏夜。', from: '镜湖守灯人', paper: 'custard', seal: 'star' },
   { to: '致好友', body: 'In other words, give me all of you — 愿你接下来的每一日都从容明亮。', from: '安好', paper: 'mint', seal: 'clover' },
-  { to: '致未来的我们', body: '如果夜晚有魔法，愿枝头每一盏灯火都替你照亮回家的路。', from: 'MochiTree', paper: 'blush', seal: 'heart' }
+  { to: '致未来的我们', body: '如果夜晚有魔法，愿升空的每一盏天灯都化作照亮归途的星。', from: 'MochiTree', paper: 'blush', seal: 'heart' }
 ];
 
 export function getSpiralPoint(hNorm, phaseOffset = 0) {
@@ -168,10 +192,30 @@ export function createInitialState() {
     introProgress: 0,
     introActive: true,
     introElapsed: 0,
-    introDuration: 6.8,
+    introDuration: 6.4,
+
+    // Windowsill Outro Reveal ("Inception" snow globe on a moonlit windowsill)
+    outroActive: false,
+    outroBlend: 0,
+
+    // Real Snow Globe physics & audio inside/outside blend
+    globeShakeEnergy: 0,
+    insideGlobeFactor: 0,
+
+    // Lake Mirror World ("Another Season" Crossing + Time-Rewind Flip)
+    mirrorWorldActive: false,
+    mirrorFlipProgress: 0, // 0 = Winter Night Snow, 1 = Inverted Summer Sakura & Fireflies
+    mirrorCrossingPulse: 0,
+    seasonBlend: 0,
+
+    // Chord-driven harmonic color mood
+    activeChord: 'G♭maj7',
+
+    // Hidden Golden Nailong discovery state
+    goldenMochiFound: false,
 
     yaw: -0.62,
-    yawVel: 0.0016,
+    yawVel: 0.0014,
     pitchOffset: 0.0,
     targetPitchOffset: 0.0,
 
@@ -198,8 +242,8 @@ export function createInitialState() {
     auroraIdx: 0,
     paletteFlow: 0,
     paletteFlowTarget: 0,
-    auroraBoost: 0.78,
-    shimmerIntensity: 0.86,
+    auroraBoost: 0.45,
+    shimmerIntensity: 0.72,
     songId: 'time-machine',
 
     bloomEnabled: true,
@@ -211,7 +255,7 @@ export function createInitialState() {
     audioPulse: 0,
     energyWaveY: -2.0,
     energyWaveActive: true,
-    nextMeteorAt: 4.2,
+    nextMeteorAt: 4.8,
 
     // Time Machine Resonance & Time-Rewind Warp State
     timeWarpActive: false,

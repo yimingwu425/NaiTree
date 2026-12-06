@@ -13,6 +13,7 @@ export function setupInteraction({
   effects,
   mochiSystem,
   constellations,
+  letterConstellation,
   controls,
   modals,
   cancelIntroIfActive
@@ -48,8 +49,41 @@ export function setupInteraction({
   let lastPointerX = 0;
   let lastPointerY = 0;
   let lastWakeMoveMs = 0;
+  let lastShakeSoundMs = 0;
   let introCanceledOnDown = false;
   let isTouchBrushing = false;
+  let deviceMotionReady = false;
+
+  // Mobile DeviceMotion Snow-Globe Shake Detector
+  function handleDeviceMotion(e) {
+    if (state.introActive) return;
+    const acc = e.accelerationIncludingGravity || e.acceleration;
+    if (!acc) return;
+    const mag = Math.hypot(acc.x || 0, acc.y || 0, acc.z || 0);
+    // Gravity is ~9.8; strong shake spikes above 17.5
+    if (mag > 17.5) {
+      const impulse = clamp((mag - 16.5) / 14.0, 0.25, 1.0);
+      state.globeShakeEnergy = clamp((state.globeShakeEnergy || 0) + impulse * 0.45, 0, 1.45);
+      const now = performance.now();
+      if (now - lastShakeSoundMs > 420) {
+        lastShakeSoundMs = now;
+        sound.playFoley('shake', impulse);
+      }
+    }
+  }
+  if (typeof window !== 'undefined' && 'DeviceMotionEvent' in window) {
+    window.addEventListener('devicemotion', handleDeviceMotion, { passive: true });
+  }
+
+  function tryRequestMotionPermission() {
+    if (deviceMotionReady) return;
+    deviceMotionReady = true;
+    try {
+      if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+        DeviceMotionEvent.requestPermission().catch(() => {});
+      }
+    } catch (_) {}
+  }
 
   function updateNDC(clientX, clientY) {
     pointerNDC.x = (clientX / window.innerWidth) * 2 - 1;
@@ -117,6 +151,12 @@ export function setupInteraction({
     return vis.length ? raycaster.intersectObjects(vis, false) : [];
   }
 
+  function getConstellationStarHits() {
+    if (!letterConstellation || !letterConstellation.group.visible) return [];
+    const vis = letterConstellation.starHitMeshes.filter((m) => m.visible);
+    return vis.length ? raycaster.intersectObjects(vis, false) : [];
+  }
+
   function handleQuantizedNoteFired(m, noteInfo) {
     const isGuidedHit = Boolean(state.guideMode && constellations.getGuideTarget() === m);
 
@@ -146,14 +186,16 @@ export function setupInteraction({
       );
     }
 
+    // "I wish I could go back in time" climax -> cross through the lake surface into the opposite season!
     if (noteInfo.climax) {
       triggerTimeMachineClimax();
-      sound.playTimeWarp(true);
+      controls.setTimeWarp(!state.mirrorWorldActive);
     }
   }
 
   container.addEventListener('pointerdown', (e) => {
     controls.wakeUI();
+    tryRequestMotionPermission();
     const wasAudioSuspended = sound.isEnabled() && !sound.isAudioRunning();
     sound.unlockAndEnable();
     controls.setAtelierOpen(false);
@@ -219,7 +261,7 @@ export function setupInteraction({
 
   window.addEventListener('pointermove', (e) => {
     const nowMs = performance.now();
-    if (nowMs - lastWakeMoveMs > 300) {
+    if (nowMs - lastWakeMoveMs > 280) {
       lastWakeMoveMs = nowMs;
       controls.wakeUI();
     }
@@ -265,9 +307,20 @@ export function setupInteraction({
     if (state.isDraggingScene) {
       const dx = e.clientX - state.lastDragX;
       const dy = e.clientY - state.lastDragY;
-      state.movedDist += Math.hypot(dx, dy);
+      const dragDelta = Math.hypot(dx, dy);
+      state.movedDist += dragDelta;
       state.lastDragX = e.clientX;
       state.lastDragY = e.clientY;
+
+      // Vigorous rapid dragging shakes the Snow Globe and stirs the snowstorm inside!
+      if (dragDelta > 24 && !state.sitPovActive) {
+        const shakeKick = clamp((dragDelta - 22) / 55, 0.08, 0.42);
+        state.globeShakeEnergy = clamp((state.globeShakeEnergy || 0) + shakeKick, 0, 1.45);
+        if (nowMs - lastShakeSoundMs > 460) {
+          lastShakeSoundMs = nowMs;
+          sound.playFoley('shake', clamp(shakeKick * 2.2, 0.35, 1.0));
+        }
+      }
 
       if (state.sitPovActive) {
         state.sitLookYaw = clamp(state.sitLookYaw - dx * 0.0045, -1.35, 1.35);
@@ -283,18 +336,27 @@ export function setupInteraction({
     if (state.introActive || !worldPivot.visible) {
       container.classList.remove('hovering-interactive');
       constellations.clearHoverTouch();
+      if (letterConstellation) letterConstellation.setHoveredIndex(-1);
       lastHoveredMochi = null;
       return;
     }
 
     const frontMochi = findFrontMochiHit();
     let otherHover = false;
+    let hoveredStarIdx = -1;
     if (!frontMochi) {
-      otherHover =
-        raycaster.intersectObject(starHitMesh, false).length > 0 ||
-        getVisibleCardHits().length > 0 ||
-        getVisiblePhotoHits().length > 0;
+      const starHits = getConstellationStarHits();
+      if (starHits.length > 0) {
+        hoveredStarIdx = starHits[0].object.userData.letterConstellationIdx;
+        otherHover = true;
+      } else {
+        otherHover =
+          raycaster.intersectObject(starHitMesh, false).length > 0 ||
+          getVisibleCardHits().length > 0 ||
+          getVisiblePhotoHits().length > 0;
+      }
     }
+    if (letterConstellation) letterConstellation.setHoveredIndex(hoveredStarIdx);
     container.classList.toggle('hovering-interactive', Boolean(frontMochi) || otherHover);
 
     if (frontMochi) {
@@ -333,7 +395,7 @@ export function setupInteraction({
       if (state.movedDist < 7) {
         pokeMochi(m, { playNote: state.autoConcert });
         constellations.focusTouchMochi(m, { burst: true, hold: 2.3, hover: false });
-        if (!state.autoConcert) {
+        if (!state.autoConcert && !m.isGolden) {
           const pan = clamp(pointerNDC.x * 0.8, -0.8, 0.8);
           const noteInfo = sound.playTimeMachineStep(pan);
           handleQuantizedNoteFired(m, noteInfo);
@@ -361,12 +423,19 @@ export function setupInteraction({
         updateNDC(e.clientX, e.clientY);
         raycaster.setFromCamera(pointerNDC, camera);
 
+        // Clicking any star in the Wax-Seal Letter Constellation opens that letter!
+        const cStarHits = getConstellationStarHits();
+        if (cStarHits.length > 0) {
+          modals.openCardViewer(cStarHits[0].object.userData.letterConstellationIdx);
+          return;
+        }
+
         if (raycaster.intersectObject(starHitMesh, false).length > 0) {
           triggerMochiDominoWave();
           effects.launchFireworkVolley(3);
           const wp = new THREE.Vector3();
           starGroup.getWorldPosition(wp);
-          effects.spawnStardustBurst(wp, 36, false);
+          effects.spawnStardustBurst(wp, 32, false);
           return;
         }
 
@@ -438,6 +507,7 @@ export function setupInteraction({
     }
     state.isDraggingScene = false;
     constellations.clearHoverTouch();
+    if (letterConstellation) letterConstellation.setHoveredIndex(-1);
     lastHoveredMochi = null;
   });
 
@@ -445,13 +515,18 @@ export function setupInteraction({
     e.preventDefault();
     controls.wakeUI();
     if (cancelIntroIfActive) cancelIntroIfActive();
-    state.lensDists[state.lensIdx] = clamp(state.lensDists[state.lensIdx] + e.deltaY * 0.005, 5.0, 16.5);
+    if (state.outroActive && e.deltaY < 0) {
+      controls.setOutroReveal(false, true);
+    }
+    // Zoom seamlessly from outside the Snow Globe (17.5) right THROUGH the crystal glass to inside (3.6)!
+    state.lensDists[state.lensIdx] = clamp(state.lensDists[state.lensIdx] + e.deltaY * 0.005, 3.6, 17.5);
   }, { passive: false });
 
   window.addEventListener('keydown', (e) => {
     controls.wakeUI();
     const tag = (e.target && e.target.tagName) || '';
-    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+    const inputType = (e.target && e.target.type) || '';
+    if (tag === 'TEXTAREA' || (tag === 'INPUT' && !['checkbox', 'radio', 'range', 'button'].includes(inputType))) return;
     const k = e.key.toLowerCase();
     if (e.code === 'Escape') {
       controls.setAtelierOpen(false);
@@ -472,8 +547,10 @@ export function setupInteraction({
     else if (k === 'g') controls.setGuideMode(!state.guideMode);
     else if (k === 'o') controls.replayCinemaOpening();
     else if (k === 't') { if (cancelIntroIfActive) cancelIntroIfActive(); controls.setTimeWarp(!state.timeWarpActive); }
+    else if (k === 'e') { if (cancelIntroIfActive) cancelIntroIfActive(); controls.setOutroReveal(!state.outroActive); }
+    else if (k === 's') { if (cancelIntroIfActive) cancelIntroIfActive(); controls.shakeSnowGlobe(1.1); }
     else if (k === 'w') { if (cancelIntroIfActive) cancelIntroIfActive(); triggerMochiDominoWave(); }
-    else if (k === 'f') { if (cancelIntroIfActive) cancelIntroIfActive(); effects.launchFireworkVolley(4); }
+    else if (k === 'f') { if (cancelIntroIfActive) cancelIntroIfActive(); effects.launchFireworkVolley(3); }
     else if (k === 'm') { spawnShootingStar(); sound.playFoley('meteor', 0.75); }
   });
 }
