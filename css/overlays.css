@@ -665,31 +665,23 @@
   stroke-linejoin: round;
 }
 
-/* Coarse-Pointer Touch Targets */
+/* Hide hover-only micro-tooltips on touch devices */
+@media (hover: none) {
+  #appleHudTooltip {
+    display: none !important;
+  }
+}
+
+/* Touch-Friendly Hit Expansion Without Bloating Pill Heights */
 @media (pointer: coarse) {
-  .spatial-mode-btn,
-  .mood-btn,
-  .seg-pill,
-  .ghost-text-btn,
-  .btn-primary,
-  .btn-secondary-sm,
   .switch-row {
-    min-height: 44px;
-  }
-  .icon-circle-btn {
-    min-width: 44px;
-    min-height: 44px;
-  }
-  .icon-btn::after {
-    content: "";
-    position: absolute;
-    inset: -6px;
+    min-height: 40px;
   }
   .paper-dot::after,
   .cam-lens-btn::after {
     content: "";
     position: absolute;
-    inset: -14px;
+    inset: -12px;
   }
 }
 
@@ -702,10 +694,11 @@
   }
 }
 
+/* Tablet & Compact Laptop (<= 900px) */
 @media (max-width: 900px) {
   #topNavbar {
     grid-template-columns: auto 1fr auto;
-    height: 56px;
+    min-height: calc(56px + env(safe-area-inset-top));
     gap: 8px;
   }
   .nav-modes {
@@ -728,39 +721,322 @@
   .footer-moods { justify-self: center; }
   .cam-lens-group { display: none; }
   #timeMachineHud {
-    bottom: calc(130px + env(safe-area-inset-bottom));
+    bottom: calc(122px + env(safe-area-inset-bottom));
   }
 }
 
+/* Mobile Portrait & Small Phones (<= 640px) */
 @media (max-width: 640px) {
+  /* 1. Clean 2-Row Top Navigation (Zero Cramping / Full Notch Clearance) */
   #topNavbar {
-    padding: 0 12px;
-    gap: 6px;
+    grid-template-columns: auto 1fr;
+    grid-template-rows: auto auto;
+    row-gap: 6px;
+    column-gap: 8px;
+    padding: calc(8px + env(safe-area-inset-top)) 14px 6px;
+    min-height: 0;
   }
-  .brand-wordmark,
+
+  .nav-brand {
+    grid-row: 1;
+    grid-column: 1;
+    gap: 7px;
+  }
+
+  .brand-home-btn {
+    padding: 2px 4px 2px 0;
+    gap: 7px;
+  }
+
+  .brand-home-btn svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .brand-wordmark {
+    display: inline;
+    font-size: 15.5px;
+    letter-spacing: -0.025em;
+  }
+
   #nailongCountBadge {
+    height: 20px;
+    min-width: 28px;
+    padding: 0 7px;
+    font-size: 11px;
+  }
+
+  .nav-actions {
+    grid-row: 1;
+    grid-column: 2;
+    justify-self: end;
+    gap: 4px;
+  }
+
+  .icon-btn {
+    width: 34px;
+    height: 34px;
+  }
+
+  .btn-secondary-sm {
+    margin-left: 2px;
+    height: 32px;
+    padding: 0 12px;
+    font-size: 12.5px;
+  }
+
+  .nav-modes {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    justify-self: stretch;
+    width: 100%;
+    display: flex;
+    justify-content: flex-start;
+    gap: 2px;
+    padding: 3px 6px;
+    border-radius: var(--r-pill);
+    background: rgb(11 17 32 / 0.44);
+    border: 1px solid rgb(255 242 214 / 0.10);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    overflow-x: auto;
+    mask-image: none;
+    -webkit-mask-image: none;
+  }
+
+  .spatial-mode-btn {
+    height: 30px;
+    padding: 0 10px;
+    font-size: 12.5px;
+    flex-shrink: 0;
+  }
+
+  .spatial-mode-btn:first-child {
+    margin-left: auto;
+  }
+
+  .spatial-mode-btn:last-child {
+    margin-right: auto;
+  }
+
+  /* 2. Compact Translucent Floating Stage Footer Dock (Fits 320px–430px Cleanly) */
+  #stageFooter {
+    padding: 0 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    gap: 0;
+  }
+
+  .footer-primary {
+    max-width: 100%;
+  }
+
+  .primary-normal-row,
+  .party-active-row {
+    gap: 3px;
+    padding: 4px 5px;
+    border-radius: var(--r-pill);
+    background: rgb(12 18 34 / 0.58);
+    border: 1px solid rgb(255 242 214 / 0.13);
+    box-shadow: 0 10px 28px rgb(3 6 16 / 0.45);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    max-width: calc(100vw - 24px);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .primary-normal-row::-webkit-scrollbar,
+  .party-active-row::-webkit-scrollbar {
     display: none;
   }
-  .nav-actions {
-    gap: 2px;
+
+  .btn-primary {
+    height: 36px;
+    padding: 0 14px;
+    font-size: 13px;
+    box-shadow: 0 4px 14px rgb(4 8 20 / 0.32);
   }
-  .btn-secondary-sm {
-    padding: 0 12px;
+
+  .ghost-text-btn {
+    height: 36px;
+    padding: 0 10px;
+    font-size: 12.5px;
+    color: var(--text);
+    opacity: 0.86;
+  }
+
+  .footer-moods { display: none; }
+  .mobile-only-block { display: flex; }
+
+  /* 3. Poetic Lyric Whisper HUD above Mobile Footer Dock */
+  #timeMachineHud {
+    bottom: calc(74px + env(safe-area-inset-bottom));
+    width: calc(100vw - 28px);
+    gap: 4px;
+  }
+
+  .tm-lyric-line {
+    font-size: 14px;
+    line-height: 1.4;
+    max-width: 100%;
+    white-space: normal;
+    text-wrap: balance;
+  }
+
+  .tm-meta-row {
+    font-size: 11px;
+    gap: 8px;
+  }
+
+  .tm-resonance-track {
+    width: 68px;
+  }
+
+  /* 4. Native-Feel Bottom Sheet for 星光匣 Drawer */
+  #atelierDrawer {
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    max-height: 76dvh;
+    border-radius: 24px 24px 0 0;
+    border-left: none;
+    border-top: 1px solid var(--edge-glass);
+    transform: translate3d(0, 100%, 0);
+  }
+
+  #atelierDrawer::before {
+    content: "";
+    display: block;
+    width: 38px;
+    height: 4px;
+    border-radius: var(--r-pill);
+    background: rgb(255 244 220 / 0.24);
+    margin: 10px auto 0;
+    flex-shrink: 0;
+  }
+
+  #atelierDrawer.open {
+    transform: translate3d(0, 0, 0);
+  }
+
+  .drawer-header {
+    padding: 10px 18px 10px 22px;
+  }
+
+  .drawer-title {
+    font-size: 16.5px;
+  }
+
+  .drawer-body {
+    padding: 4px 22px calc(22px + env(safe-area-inset-bottom));
+    gap: 20px;
+  }
+
+  .drawer-section {
+    gap: 14px;
+  }
+
+  .seg-pill {
+    height: 34px;
+    padding: 0 13px;
     font-size: 13px;
   }
-  .spatial-mode-btn {
+
+  /* 5. Mobile-Safe Wax-Seal Letterbox Modal (Prevents iOS Safari 16px Auto-Zoom & Top Medallion Clip) */
+  .modal-backdrop {
+    padding: calc(34px + env(safe-area-inset-top)) 14px calc(18px + env(safe-area-inset-bottom));
+    align-items: center;
+  }
+
+  .couture-stationery {
+    width: 100%;
+    max-width: 392px;
+    padding: 30px 18px 18px;
+    border-radius: 20px;
+    max-block-size: none;
+  }
+
+  .letter-header-bar {
+    margin-bottom: 12px;
+  }
+
+  .letter-tab {
+    height: 32px;
     padding: 0 10px;
     font-size: 13px;
   }
-  .footer-moods { display: none; }
-  .mobile-only-block { display: flex; }
-  #timeMachineHud {
-    bottom: calc(96px + env(safe-area-inset-bottom));
+
+  .letter-craft-row {
+    gap: 6px;
+    margin-bottom: 10px;
   }
-  .tm-lyric-line {
+
+  .paper-dots {
+    gap: 7px;
+  }
+
+  .seal-pick-btn {
+    width: 30px;
+    height: 30px;
+  }
+
+  .icon-circle-btn {
+    width: 34px;
+    height: 34px;
+  }
+
+  .card-input-line,
+  .card-textarea {
+    font-size: 16px;
+  }
+
+  .card-textarea {
+    height: 96px;
+    line-height: 1.65;
+  }
+
+  .card-input-line--right {
+    max-width: 148px;
+  }
+
+  .card-footer-actions {
+    margin-top: 12px;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .letter-storage-hint {
+    font-size: 11px;
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .letter-submit-btn {
+    height: 38px;
+    padding: 0 16px;
     font-size: 13px;
-    max-width: calc(100vw - 32px);
-    white-space: normal;
-    text-wrap: balance;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+}
+
+/* Extra-Narrow Phones (<= 360px) */
+@media (max-width: 360px) {
+  .brand-wordmark {
+    display: none;
+  }
+  .btn-primary {
+    padding: 0 12px;
+    font-size: 12.5px;
+  }
+  .ghost-text-btn {
+    padding: 0 8px;
+    font-size: 12px;
+  }
+  .spatial-mode-btn {
+    padding: 0 8px;
+    font-size: 12px;
   }
 }

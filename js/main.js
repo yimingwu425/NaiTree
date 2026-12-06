@@ -16,7 +16,7 @@ import { createTreeArchitecture } from './scene/tree.js?v=7';
 import { createEffectsSystem } from './scene/effects.js';
 import { createMochiSystem } from './scene/mochiSystem.js?v=7';
 import { createConstellationSystem } from './scene/constellations.js?v=4';
-import { setupControls } from './ui/controls.js?v=6';
+import { setupControls } from './ui/controls.js?v=8';
 import { setupModals } from './ui/modals.js?v=6';
 import { setupInteraction } from './ui/interaction.js?v=7';
 
@@ -388,7 +388,7 @@ function bootstrap() {
     // 3-Act Cosmic Pullback: Planet Earth -> Shrinks into the Universe -> MochiTree Blooms Right There!
     const lens = CAMERA_LENSES[state.lensIdx] || CAMERA_LENSES[0];
     const lensDist = state.lensDists[state.lensIdx] ?? lens.dist;
-    const portraitBoost = camera.aspect < 0.85 ? 2.4 : 0.0;
+    const portraitBoost = camera.aspect < 0.85 ? clamp((0.85 - camera.aspect) * 8.2 + 1.8, 1.8, 5.0) : 0.0;
     let diveVeil = 0;
     let spaceDarkness = 0;
     let orbitOffsetX = 0;

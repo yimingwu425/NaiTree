@@ -379,7 +379,10 @@ export function setupControls({
   }
 
   document.querySelectorAll('button, [data-tip]').forEach((el) => {
-    el.addEventListener('pointerenter', () => showHudTip(el));
+    el.addEventListener('pointerenter', (e) => {
+      if (e.pointerType === 'touch') return;
+      showHudTip(el);
+    });
     el.addEventListener('pointerleave', hideHudTip);
     el.addEventListener('pointerdown', hideHudTip);
     el.addEventListener('focus', () => {
