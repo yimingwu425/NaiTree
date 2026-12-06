@@ -110,6 +110,64 @@
   font-weight: 600;
 }
 
+.song-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.song-pick-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 34px;
+  padding: 6px 12px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--font-sans);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 130ms var(--ease-hover), color 130ms ease, border-color 130ms ease;
+}
+
+.song-pick-btn:hover {
+  background: var(--subtle);
+  color: var(--text);
+}
+
+.song-pick-btn.active {
+  background: var(--selection-bg);
+  color: var(--selection-fg);
+}
+
+.song-pick-title {
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.song-pick-btn.active .song-pick-title {
+  font-weight: 600;
+}
+
+.song-pick-artist {
+  font-size: 11px;
+  opacity: 0.65;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.song-pick-btn.active .song-pick-artist {
+  opacity: 0.82;
+}
+
 .switch-row {
   display: flex;
   align-items: center;

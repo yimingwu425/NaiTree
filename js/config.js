@@ -73,7 +73,27 @@ export const CHORD_COLOR_MOODS = {
   'Cmaj7':  { skyTint: '#0c1e3e', starTint: '#fff2cc', fogTint: '#10264c', warmth: 0.66 },
   'B/D#':   { skyTint: '#0c1936', starTint: '#ffdca0', fogTint: '#102042', warmth: 0.64 },
   'B7':     { skyTint: '#0e1c3a', starTint: '#ffd484', fogTint: '#122244', warmth: 0.74 },
-  'Cm':     { skyTint: '#08132c', starTint: '#f0da9e', fogTint: '#0b1936', warmth: 0.40 }
+  'Cm':     { skyTint: '#08132c', starTint: '#f0da9e', fogTint: '#0b1936', warmth: 0.40 },
+  'G/B':    { skyTint: '#0e2042', starTint: '#ffe8a8', fogTint: '#12274e', warmth: 0.78 },
+  'D♭':     { skyTint: '#0c1c3c', starTint: '#ffebb2', fogTint: '#102348', warmth: 0.76 },
+  'B♭m7':   { skyTint: '#08142e', starTint: '#eed89c', fogTint: '#0b1a38', warmth: 0.42 },
+  'F7':     { skyTint: '#101f3f', starTint: '#ffd278', fogTint: '#14264a', warmth: 0.80 },
+  'G♭':     { skyTint: '#0e1e3e', starTint: '#ffe498', fogTint: '#12254a', warmth: 0.82 },
+  'G♭m':    { skyTint: '#08132b', starTint: '#ead49a', fogTint: '#0b1936', warmth: 0.38 },
+  'A♭':     { skyTint: '#0f1f40', starTint: '#ffd984', fogTint: '#13264c', warmth: 0.78 },
+  'B♭':     { skyTint: '#0d1e3e', starTint: '#ffe6a0', fogTint: '#11254a', warmth: 0.76 },
+  'Dm7':    { skyTint: '#091632', starTint: '#f2dea6', fogTint: '#0d1d3d', warmth: 0.48 },
+  'Gm7':    { skyTint: '#08142f', starTint: '#efd89e', fogTint: '#0c1b3a', warmth: 0.44 },
+  'E♭':     { skyTint: '#0c1d3d', starTint: '#ffe8ad', fogTint: '#102448', warmth: 0.72 },
+  'Cm7':    { skyTint: '#091530', starTint: '#f0dc9e', fogTint: '#0c1b3b', warmth: 0.46 },
+  'F':      { skyTint: '#0d1e3d', starTint: '#ffe296', fogTint: '#112548', warmth: 0.74 },
+  'Fmaj7':  { skyTint: '#0e2040', starTint: '#ffebb0', fogTint: '#12274c', warmth: 0.78 },
+  'Bm7':    { skyTint: '#081430', starTint: '#eedba4', fogTint: '#0c1b3c', warmth: 0.46 },
+  'A7':     { skyTint: '#0f1f40', starTint: '#ffd680', fogTint: '#13264b', warmth: 0.80 },
+  'A':      { skyTint: '#0e1e3e', starTint: '#ffdc8c', fogTint: '#122549', warmth: 0.76 },
+  'C/E':    { skyTint: '#0b1c3b', starTint: '#ffe9b2', fogTint: '#0f2346', warmth: 0.66 },
+  'Am':     { skyTint: '#08132d', starTint: '#eedaa2', fogTint: '#0b1938', warmth: 0.40 },
+  'Am7':    { skyTint: '#091530', starTint: '#f2e0ac', fogTint: '#0c1c3c', warmth: 0.45 }
 };
 
 // Restrained Deep Prussian Indigo + Warm Candlelit Gold palettes (cyan kept strictly for glass dispersion!)

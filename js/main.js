@@ -10,7 +10,7 @@ import {
   createInitialState,
   createPaletteTargets
 } from './config.js?v=13';
-import { createSoundEngine } from './audio/soundEngine.js?v=10';
+import { createSoundEngine } from './audio/soundEngine.js?v=11';
 import { createPostFX } from './scene/postfx.js?v=14';
 import { createMochiAtlas } from './scene/mochiAtlas.js';
 import { createEnvironment } from './scene/environment.js?v=14';
@@ -22,7 +22,7 @@ import { createEffectsSystem } from './scene/effects.js';
 import { createMochiSystem } from './scene/mochiSystem.js?v=13';
 import { createConstellationSystem } from './scene/constellations.js?v=13';
 import { createLetterConstellation } from './scene/letterConstellation.js?v=13';
-import { setupControls } from './ui/controls.js?v=13';
+import { setupControls } from './ui/controls.js?v=14';
 import { setupModals } from './ui/modals.js?v=13';
 import { setupInteraction } from './ui/interaction.js?v=13';
 

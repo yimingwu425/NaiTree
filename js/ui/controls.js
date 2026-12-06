@@ -95,7 +95,7 @@ export function setupControls({
     });
   }
 
-  // Song Selector (Time Machine / Ed Sheeran — In Other Words)
+  // Song Selector (8-Song Music-Box Repertoire)
   function selectSong(songId, { preview = true } = {}) {
     const song = sound.setSong(songId);
     if (!song) return;
@@ -111,6 +111,7 @@ export function setupControls({
     pulseAura();
 
     if (preview) {
+      showWhisperToast(`✦《${song.title}》— ${song.artist}`, 2600);
       if (state.autoConcert) {
         if (state.concertTimer) {
           clearTimeout(state.concertTimer);
@@ -124,6 +125,7 @@ export function setupControls({
           target.squishVel -= 2.6;
           target.hopVel = 1.1;
           target.hoverGlow = 1.0;
+          if (lightUpMochi) lightUpMochi(target);
           constellations.onTimeMachineNotePlayed(target, noteInfo, { isGuidedHit: true });
         } else {
           constellations.showLyricHud(noteInfo);

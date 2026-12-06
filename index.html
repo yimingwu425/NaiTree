@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="./css/tokens.css?v=13" />
   <link rel="stylesheet" href="./css/base.css?v=13" />
   <link rel="stylesheet" href="./css/chrome.css?v=13" />
-  <link rel="stylesheet" href="./css/overlays.css?v=13" />
+  <link rel="stylesheet" href="./css/overlays.css?v=14" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
 </head>
@@ -105,10 +105,40 @@
         </div>
 
         <div class="prop-block">
-          <span class="prop-label">曲目</span>
-          <div class="pill-row" role="group" aria-label="演奏曲目">
-            <button type="button" class="seg-pill song-pick-btn active" aria-pressed="true" data-song="time-machine">Time Machine</button>
-            <button type="button" class="seg-pill song-pick-btn" aria-pressed="false" data-song="in-other-words">In Other Words</button>
+          <span class="prop-label">曲目 · 八音盒歌单</span>
+          <div class="song-list" role="group" aria-label="演奏曲目">
+            <button type="button" class="song-pick-btn active" aria-pressed="true" data-song="time-machine">
+              <span class="song-pick-title">Time Machine</span>
+              <span class="song-pick-artist">mj apanay</span>
+            </button>
+            <button type="button" class="song-pick-btn" aria-pressed="false" data-song="in-other-words">
+              <span class="song-pick-title">In Other Words</span>
+              <span class="song-pick-artist">Ed Sheeran</span>
+            </button>
+            <button type="button" class="song-pick-btn" aria-pressed="false" data-song="all-i-want">
+              <span class="song-pick-title">All I Want for Christmas Is You</span>
+              <span class="song-pick-artist">Mariah Carey</span>
+            </button>
+            <button type="button" class="song-pick-btn" aria-pressed="false" data-song="snowman">
+              <span class="song-pick-title">Snowman</span>
+              <span class="song-pick-artist">Sia</span>
+            </button>
+            <button type="button" class="song-pick-btn" aria-pressed="false" data-song="christmas-without-you">
+              <span class="song-pick-title">Christmas Without You</span>
+              <span class="song-pick-artist">Ava Max</span>
+            </button>
+            <button type="button" class="song-pick-btn" aria-pressed="false" data-song="christmas-list">
+              <span class="song-pick-title">Christmas List</span>
+              <span class="song-pick-artist">Anson Seabra</span>
+            </button>
+            <button type="button" class="song-pick-btn" aria-pressed="false" data-song="last-christmas">
+              <span class="song-pick-title">Last Christmas</span>
+              <span class="song-pick-artist">Wham!</span>
+            </button>
+            <button type="button" class="song-pick-btn" aria-pressed="false" data-song="under-the-tree">
+              <span class="song-pick-title">Under the Tree</span>
+              <span class="song-pick-artist">Ed Sheeran</span>
+            </button>
           </div>
         </div>
 
@@ -300,6 +330,6 @@
     </div>
   </div>
 
-  <script type="module" src="./js/main.js?v=14"></script>
+  <script type="module" src="./js/main.js?v=15"></script>
 </body>
 </html>

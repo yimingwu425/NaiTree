@@ -1,5 +1,5 @@
 import { clamp, midiToHz, midiToName } from '../utils.js';
-import { CHORD_VOICINGS, SONG_LIBRARY } from './timeMachineScore.js?v=5';
+import { CHORD_VOICINGS, SONG_LIBRARY } from './timeMachineScore.js?v=6';
 
 export function createSoundEngine({ onAudioPulse, onHarmonicShift } = {}) {
   let ctx = null;
@@ -483,27 +483,29 @@ export function createSoundEngine({ onAudioPulse, onHarmonicShift } = {}) {
     });
   }
 
-  // Lead voice: switches character gracefully between dreamy Rhodes ('rhodes') & warm Felt Piano / Acoustic Harp ('piano')
+  // Lead voice: switches character gracefully between dreamy Rhodes ('rhodes'),
+  // warm Felt Piano ('piano'), and crystalline Snow-Globe Celesta ('celesta')!
   function synthTimeMachineLead(midi, ac, now, panX = 0, isChorus = false, isClimax = false) {
     const freq = midiToHz(midi);
     const isPiano = currentSong.timbre === 'piano';
+    const isCelesta = currentSong.timbre === 'celesta';
 
     const fund = ac.createOscillator();
     const tine = ac.createOscillator();
     const sparkle = ac.createOscillator();
 
     fund.type = isPiano ? 'triangle' : 'sine';
-    tine.type = isPiano ? 'sine' : 'triangle';
+    tine.type = isPiano ? 'sine' : (isCelesta ? 'sine' : 'triangle');
     sparkle.type = 'sine';
 
     fund.frequency.setValueAtTime(freq, now);
     tine.frequency.setValueAtTime(freq * 2.0, now);
-    sparkle.frequency.setValueAtTime(freq * (isPiano ? 3.01 : 3.0), now);
+    sparkle.frequency.setValueAtTime(freq * (isCelesta ? 4.005 : (isPiano ? 3.01 : 3.0)), now);
 
     const lfo = ac.createOscillator();
     const lfoGain = ac.createGain();
-    lfo.frequency.value = isPiano ? 0.65 : 1.3;
-    lfoGain.gain.value = freq * (isPiano ? 0.00055 : 0.0012);
+    lfo.frequency.value = isCelesta ? 0.45 : (isPiano ? 0.65 : 1.3);
+    lfoGain.gain.value = freq * (isCelesta ? 0.00035 : (isPiano ? 0.00055 : 0.0012));
     lfo.connect(lfoGain).connect(fund.frequency);
 
     const fundGain = ac.createGain();
@@ -512,24 +514,27 @@ export function createSoundEngine({ onAudioPulse, onHarmonicShift } = {}) {
     const voiceBus = ac.createGain();
 
     const amp = isClimax ? 0.23 : (isChorus ? 0.205 : 0.185);
-    const tail = isClimax ? 2.85 : (isPiano ? 2.10 : 1.65);
+    const tail = isClimax ? 2.85 : (isCelesta ? 2.35 : (isPiano ? 2.10 : 1.65));
 
     fundGain.gain.setValueAtTime(0.0008, now);
-    fundGain.gain.linearRampToValueAtTime(amp, now + (isPiano ? 0.008 : 0.014));
+    fundGain.gain.linearRampToValueAtTime(amp, now + (isCelesta ? 0.004 : (isPiano ? 0.008 : 0.014)));
     fundGain.gain.exponentialRampToValueAtTime(0.0008, now + tail);
 
     tineGain.gain.setValueAtTime(0.0006, now);
-    tineGain.gain.linearRampToValueAtTime(amp * (isPiano ? 0.56 : 0.36), now + 0.007);
-    tineGain.gain.exponentialRampToValueAtTime(0.0005, now + (isPiano ? 0.78 : 0.36));
+    tineGain.gain.linearRampToValueAtTime(amp * (isCelesta ? 0.44 : (isPiano ? 0.56 : 0.36)), now + 0.005);
+    tineGain.gain.exponentialRampToValueAtTime(0.0005, now + (isCelesta ? 1.10 : (isPiano ? 0.78 : 0.36)));
 
     spGain.gain.setValueAtTime(0.0004, now);
-    spGain.gain.linearRampToValueAtTime(amp * (isPiano ? 0.20 : (isChorus ? 0.14 : 0.085)), now + 0.005);
-    spGain.gain.exponentialRampToValueAtTime(0.0004, now + (isPiano ? 0.34 : 0.22));
+    spGain.gain.linearRampToValueAtTime(amp * (isCelesta ? (isChorus ? 0.28 : 0.20) : (isPiano ? 0.20 : (isChorus ? 0.14 : 0.085))), now + 0.004);
+    spGain.gain.exponentialRampToValueAtTime(0.0004, now + (isCelesta ? 0.56 : (isPiano ? 0.34 : 0.22)));
 
     const toneFilter = ac.createBiquadFilter();
     toneFilter.type = 'lowpass';
-    toneFilter.frequency.setValueAtTime(isPiano ? (isChorus ? 4200 : 3400) : (isChorus ? 4600 : 3500), now);
-    toneFilter.frequency.exponentialRampToValueAtTime(isPiano ? 1250 : 1250, now + tail);
+    toneFilter.frequency.setValueAtTime(
+      isCelesta ? (isChorus ? 6400 : 5200) : (isPiano ? (isChorus ? 4200 : 3400) : (isChorus ? 4600 : 3500)),
+      now
+    );
+    toneFilter.frequency.exponentialRampToValueAtTime(isCelesta ? 1850 : 1250, now + tail);
 
     fund.connect(fundGain).connect(toneFilter);
     tine.connect(tineGain).connect(toneFilter);
